@@ -1,0 +1,118 @@
+//! a validated model plus entry points for both modes: a full round-robin run,
+//! or one announcement at a time with the speaker chosen by the caller. holds
+//! no history: callers pass the current state in and keep the rounds they get
+//! back
+
+use std::collections::BTreeSet;
+
+use serde::{Deserialize, Serialize};
+
+use crate::engine::{self, State, Step};
+use crate::error::{ModelError, StepError};
+use crate::model::{Model, ModelInput};
+use crate::trace::{self, Round, Trace};
+
+/// the part of a round needed to continue from it. a serialized `Round`
+/// deserializes into this directly, since extra fields are ignored
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StateInput {
+    pub round: usize,
+    pub public_set: Vec<String>,
+}
+
+impl From<&Round> for StateInput {
+    fn from(round: &Round) -> Self {
+        StateInput {
+            round: round.round,
+            public_set: round.public_set.clone(),
+        }
+    }
+}
+
+pub struct Engine {
+    model: Model,
+}
+
+impl Engine {
+    pub fn new(input: &ModelInput) -> Result<Self, ModelError> {
+        Ok(Engine {
+            model: Model::from_input(input)?,
+        })
+    }
+
+    pub fn model(&self) -> &Model {
+        &self.model
+    }
+
+    /// default mode: the whole run from round 0, agents alternating
+    pub fn run(&self) -> Trace {
+        trace::build_trace(&self.model, &engine::run_to_end(&self.model))
+    }
+
+    pub fn initial(&self) -> Round {
+        trace::build_round(
+            &self.model,
+            &Step {
+                state: engine::initial_state(&self.model),
+                announcement: None,
+            },
+        )
+    }
+
+    /// interactive mode: `agent` announces from `state`
+    pub fn step(&self, state: &StateInput, agent: usize) -> Result<Round, StepError> {
+        self.check_agent(agent)?;
+        let state = self.state(state)?;
+        let (next, announcement) = engine::announce(&self.model, &state, agent);
+        Ok(trace::build_round(
+            &self.model,
+            &Step {
+                state: next,
+                announcement: Some(announcement),
+            },
+        ))
+    }
+
+    /// finish automatically from `state` in round-robin order, starting with
+    /// `first_speaker`. returns only the new rounds
+    pub fn run_from(&self, state: &StateInput, first_speaker: usize) -> Result<Vec<Round>, StepError> {
+        self.check_agent(first_speaker)?;
+        let state = self.state(state)?;
+        Ok(engine::run_from(&self.model, &state, first_speaker)
+            .iter()
+            .map(|step| trace::build_round(&self.model, step))
+            .collect())
+    }
+
+    fn check_agent(&self, agent: usize) -> Result<(), StepError> {
+        let num_agents = self.model.num_agents();
+        if agent < num_agents {
+            Ok(())
+        } else {
+            Err(StepError::UnknownAgent { agent, num_agents })
+        }
+    }
+
+    fn state(&self, input: &StateInput) -> Result<State, StepError> {
+        let public_set = input
+            .public_set
+            .iter()
+            .map(|label| {
+                self.model
+                    .labels
+                    .iter()
+                    .position(|l| l == label)
+                    .ok_or_else(|| StepError::UnknownWorld(label.clone()))
+            })
+            .collect::<Result<BTreeSet<usize>, StepError>>()?;
+        if !public_set.contains(&self.model.true_world) {
+            return Err(StepError::TrueWorldMissing(
+                self.model.labels[self.model.true_world].clone(),
+            ));
+        }
+        Ok(State {
+            public_set,
+            round: input.round,
+        })
+    }
+}

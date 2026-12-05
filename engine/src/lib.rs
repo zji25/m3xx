@@ -1,0 +1,23 @@
+//! m3xx engine: aumann agreement dynamics with exact rational arithmetic
+
+pub mod engine;
+pub mod error;
+pub mod model;
+pub mod ratio;
+pub mod session;
+pub mod trace;
+
+#[cfg(target_arch = "wasm32")]
+mod wasm;
+
+pub use error::{ModelError, StepError};
+pub use model::{Model, ModelInput};
+pub use ratio::Q;
+pub use session::{Engine, StateInput};
+pub use trace::{Announcement, Round, Trace};
+
+/// validates the model, runs the dynamics to the end, and returns the full
+/// trace
+pub fn run(input: &ModelInput) -> Result<Trace, ModelError> {
+    Ok(Engine::new(input)?.run())
+}

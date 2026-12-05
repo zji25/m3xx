@@ -1,0 +1,115 @@
+use m3xx_engine::{run, ModelInput, Trace};
+
+fn model(json: &str) -> ModelInput {
+    serde_json::from_str(json).expect("valid model json")
+}
+
+fn labels(xs: &[&str]) -> Vec<String> {
+    xs.iter().map(|s| s.to_string()).collect()
+}
+
+fn announcements(trace: &Trace) -> Vec<(usize, String, Vec<String>)> {
+    trace
+        .rounds
+        .iter()
+        .filter_map(|r| r.announcement.as_ref())
+        .map(|a| (a.agent, a.value.to_string(), a.removed.clone()))
+        .collect()
+}
+
+fn posteriors(trace: &Trace) -> Vec<Vec<String>> {
+    trace
+        .rounds
+        .iter()
+        .map(|r| r.posteriors.iter().map(|q| q.to_string()).collect())
+        .collect()
+}
+
+const EXAMPLE_A: &str = r#"{
+    "worlds": ["1","2","3","4","5","6","7","8","9"],
+    "prior": ["1/9","1/9","1/9","1/9","1/9","1/9","1/9","1/9","1/9"],
+    "partitions": [
+        [["1","2","3"],["4","5","6"],["7","8","9"]],
+        [["1","2","3","4"],["5","6","7","8"],["9"]]
+    ],
+    "event": ["3","4"],
+    "true_world": "1"
+}"#;
+
+const EXAMPLE_B: &str = r#"{
+    "worlds": ["1","2","3","4"],
+    "prior": ["1/4","1/4","1/4","1/4"],
+    "partitions": [
+        [["1","2"],["3","4"]],
+        [["1","2"],["3","4"]]
+    ],
+    "event": ["1","3"],
+    "true_world": "1"
+}"#;
+
+#[test]
+fn example_a_announcements() {
+    let trace = run(&model(EXAMPLE_A)).unwrap();
+    assert_eq!(
+        announcements(&trace),
+        vec![
+            (0, "1/3".to_string(), labels(&["7", "8", "9"])),
+            (1, "1/2".to_string(), labels(&["5", "6"])),
+            (0, "1/3".to_string(), labels(&["4"])),
+            (1, "1/3".to_string(), labels(&[])),
+        ]
+    );
+}
+
+#[test]
+fn example_a_public_sets_and_posteriors() {
+    let trace = run(&model(EXAMPLE_A)).unwrap();
+    let sets: Vec<Vec<String>> = trace.rounds.iter().map(|r| r.public_set.clone()).collect();
+    assert_eq!(
+        sets,
+        vec![
+            labels(&["1", "2", "3", "4", "5", "6", "7", "8", "9"]),
+            labels(&["1", "2", "3", "4", "5", "6"]),
+            labels(&["1", "2", "3", "4"]),
+            labels(&["1", "2", "3"]),
+            labels(&["1", "2", "3"]),
+        ]
+    );
+    assert_eq!(
+        posteriors(&trace),
+        vec![
+            labels(&["1/3", "1/2"]),
+            labels(&["1/3", "1/2"]),
+            labels(&["1/3", "1/2"]),
+            labels(&["1/3", "1/3"]),
+            labels(&["1/3", "1/3"]),
+        ]
+    );
+    assert!(trace.agreed);
+}
+
+#[test]
+fn example_a_common_knowledge_is_whole_public_set() {
+    let trace = run(&model(EXAMPLE_A)).unwrap();
+    for round in &trace.rounds {
+        assert_eq!(round.common_knowledge, round.public_set, "round {}", round.round);
+    }
+}
+
+#[test]
+fn example_b_instant_agreement() {
+    let trace = run(&model(EXAMPLE_B)).unwrap();
+    assert_eq!(announcements(&trace), vec![(0, "1/2".to_string(), labels(&[]))]);
+    assert_eq!(posteriors(&trace).last().unwrap(), &labels(&["1/2", "1/2"]));
+    assert_eq!(trace.rounds.last().unwrap().common_knowledge, labels(&["1", "2"]));
+    assert!(trace.agreed);
+}
+
+#[test]
+fn trace_round_trips_through_json() {
+    let trace = run(&model(EXAMPLE_A)).unwrap();
+    let json = serde_json::to_string(&trace).unwrap();
+    assert!(json.contains(r#""value":"1/3""#));
+    let back: Trace = serde_json::from_str(&json).unwrap();
+    assert_eq!(back, trace);
+}
