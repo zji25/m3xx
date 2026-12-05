@@ -6,6 +6,7 @@
 use std::collections::BTreeSet;
 
 use num_rational::BigRational;
+use num_traits::Zero;
 
 use crate::model::Model;
 
@@ -46,7 +47,22 @@ pub fn round_robin(previous_speaker: usize, num_agents: usize) -> usize {
 /// qi(ω) = μ(E ∩ Πi(ω) ∩ S) / μ(Πi(ω) ∩ S).
 /// `world` must be in S, so the denominator is never zero
 pub fn posterior(model: &Model, state: &State, agent: usize, world: usize) -> BigRational {
-    todo!("posterior of the event for `agent` at `world`, given the public set")
+    debug_assert!(state.public_set.contains(&world));
+    cell_posterior(model, state, model.cell(agent, world))
+        .expect("a world in S keeps its cell non-empty")
+}
+
+/// μ(E ∩ cell ∩ S) / μ(cell ∩ S), or `None` when the cell misses S
+fn cell_posterior(model: &Model, state: &State, cell: &[usize]) -> Option<BigRational> {
+    let mut in_event = BigRational::zero();
+    let mut total = BigRational::zero();
+    for &w in cell.iter().filter(|w| state.public_set.contains(w)) {
+        total += &model.prior[w];
+        if model.event.contains(&w) {
+            in_event += &model.prior[w];
+        }
+    }
+    (!total.is_zero()).then(|| in_event / total)
 }
 
 /// posterior of `agent` on each of its cells, indexed like
@@ -58,7 +74,26 @@ pub fn cell_posteriors(
     state: &State,
     agent: usize,
 ) -> Vec<Option<BigRational>> {
-    todo!("one posterior per cell of `agent` that still meets S")
+    model.cells[agent]
+        .iter()
+        .map(|cell| cell_posterior(model, state, cell))
+        .collect()
+}
+
+/// `posteriors` must come from `cell_posteriors` for the same state and agent
+fn level_set_of(
+    model: &Model,
+    state: &State,
+    agent: usize,
+    posteriors: &[Option<BigRational>],
+    value: &BigRational,
+) -> BTreeSet<usize> {
+    state
+        .public_set
+        .iter()
+        .copied()
+        .filter(|&w| posteriors[model.cell_of[agent][w]].as_ref() == Some(value))
+        .collect()
 }
 
 /// L = { ω in S : q_agent(ω) = value }
@@ -68,27 +103,55 @@ pub fn level_set(
     agent: usize,
     value: &BigRational,
 ) -> BTreeSet<usize> {
-    todo!("worlds in S where `agent` would announce `value`")
+    let posteriors = cell_posteriors(model, state, agent);
+    level_set_of(model, state, agent, &posteriors, value)
 }
 
 /// what `agent` would publicly announce now (its posterior at the true world)
-/// and which worlds of S that would rule out, without applying it
+/// and which worlds of S that would rule out, without applying it. S must
+/// contain the true world
 pub fn preview(model: &Model, state: &State, agent: usize) -> RawAnnouncement {
-    todo!("value at the true world, and S minus its level set")
+    debug_assert!(state.public_set.contains(&model.true_world));
+    let posteriors = cell_posteriors(model, state, agent);
+    let value = posteriors[model.cell_of[agent][model.true_world]]
+        .clone()
+        .expect("the true world is always in S");
+    let kept = level_set_of(model, state, agent, &posteriors, &value);
+    RawAnnouncement {
+        agent,
+        value,
+        removed: state.public_set.difference(&kept).copied().collect(),
+    }
 }
 
 /// `agent` publicly announces its posterior at the true world. returns the
 /// next state (S minus the removed worlds, round + 1) and the record, which
 /// equals `preview` for the same inputs
 pub fn announce(model: &Model, state: &State, agent: usize) -> (State, RawAnnouncement) {
-    todo!("apply preview to the state")
+    let announcement = preview(model, state, agent);
+    let next = State {
+        public_set: state
+            .public_set
+            .difference(&announcement.removed)
+            .copied()
+            .collect(),
+        round: state.round + 1,
+    };
+    (next, announcement)
 }
 
 /// true when, for each agent separately, its posterior takes a single value
 /// on S, so no further announcement can remove anything. the agents' values
 /// may differ from each other
 pub fn is_stable(model: &Model, state: &State) -> bool {
-    todo!("check every agent's posterior is constant on S")
+    (0..model.num_agents()).all(|agent| {
+        let posteriors = cell_posteriors(model, state, agent);
+        let mut values = posteriors.iter().flatten();
+        match values.next() {
+            Some(first) => values.all(|v| v == first),
+            None => true,
+        }
+    })
 }
 
 /// worlds of S connected to `world` through chains of "some agent can't tell
@@ -99,7 +162,28 @@ pub fn common_knowledge_component(
     state: &State,
     world: usize,
 ) -> BTreeSet<usize> {
-    todo!("connected component of `world` in the indistinguishability graph on S")
+    debug_assert!(state.public_set.contains(&world));
+    let mut expanded: Vec<Vec<bool>> = model
+        .cells
+        .iter()
+        .map(|partition| vec![false; partition.len()])
+        .collect();
+    let mut component = BTreeSet::from([world]);
+    let mut frontier = vec![world];
+    while let Some(w) = frontier.pop() {
+        for agent in 0..model.num_agents() {
+            let cell = model.cell_of[agent][w];
+            if std::mem::replace(&mut expanded[agent][cell], true) {
+                continue;
+            }
+            for &v in &model.cells[agent][cell] {
+                if state.public_set.contains(&v) && component.insert(v) {
+                    frontier.push(v);
+                }
+            }
+        }
+    }
+    component
 }
 
 /// the steps after `start` under round robin, beginning with `first_speaker`.
@@ -107,7 +191,23 @@ pub fn common_knowledge_component(
 /// stop right after an announcement that removed nothing when the resulting
 /// state is stable. must end within 2 × |S| announcements
 pub fn run_from(model: &Model, start: &State, first_speaker: usize) -> Vec<Step> {
-    todo!("announce in round-robin order until the stop rule holds")
+    let mut steps = Vec::new();
+    let mut state = start.clone();
+    let mut speaker = first_speaker;
+    loop {
+        let (next, announcement) = announce(model, &state, speaker);
+        let done = announcement.removed.is_empty() && is_stable(model, &next);
+        steps.push(Step {
+            state: next.clone(),
+            announcement: Some(announcement),
+        });
+        if done {
+            return steps;
+        }
+        debug_assert!(steps.len() < 2 * start.public_set.len());
+        state = next;
+        speaker = round_robin(speaker, model.num_agents());
+    }
 }
 
 /// full history starting with round 0, with agent 0 speaking first

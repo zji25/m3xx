@@ -1,9 +1,10 @@
 //! the model: json input format, and the validated index-based form the
 //! engine works on
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use num_rational::BigRational;
+use num_traits::{One, Zero};
 use serde::{Deserialize, Serialize};
 
 use crate::error::ModelError;
@@ -48,7 +49,112 @@ impl Model {
     /// listed more than once in one agent's partition (same or different
     /// cells); a world in no cell of some agent. an empty event is valid
     pub fn from_input(input: &ModelInput) -> Result<Self, ModelError> {
-        todo!("validate input and build Model")
+        if input.worlds.is_empty() {
+            return Err(ModelError::NoWorlds);
+        }
+        let mut index: HashMap<&str, usize> = HashMap::new();
+        for (i, label) in input.worlds.iter().enumerate() {
+            if index.insert(label.as_str(), i).is_some() {
+                return Err(ModelError::DuplicateWorld(label.clone()));
+            }
+        }
+        let n = input.worlds.len();
+
+        if input.prior.len() != n {
+            return Err(ModelError::PriorLength {
+                expected: n,
+                got: input.prior.len(),
+            });
+        }
+        for (label, weight) in input.worlds.iter().zip(&input.prior) {
+            if weight.0 <= BigRational::zero() {
+                return Err(ModelError::NonPositiveWeight(label.clone()));
+            }
+        }
+        let sum = input
+            .prior
+            .iter()
+            .fold(BigRational::zero(), |acc, weight| acc + &weight.0);
+        if !sum.is_one() {
+            return Err(ModelError::PriorSum(sum.to_string()));
+        }
+
+        if input.partitions.len() != NUM_AGENTS {
+            return Err(ModelError::AgentCount {
+                expected: NUM_AGENTS,
+                got: input.partitions.len(),
+            });
+        }
+
+        let lookup = |place: &str, label: &String| {
+            index
+                .get(label.as_str())
+                .copied()
+                .ok_or_else(|| ModelError::UnknownWorld {
+                    place: place.to_string(),
+                    world: label.clone(),
+                })
+        };
+        let cells = input
+            .partitions
+            .iter()
+            .enumerate()
+            .map(|(agent, partition)| {
+                let place = format!("partition of agent {agent}");
+                partition
+                    .iter()
+                    .map(|cell| {
+                        cell.iter()
+                            .map(|label| lookup(&place, label))
+                            .collect::<Result<Vec<usize>, _>>()
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let event = input
+            .event
+            .iter()
+            .map(|label| lookup("event", label))
+            .collect::<Result<BTreeSet<usize>, _>>()?;
+        let true_world = lookup("true world", &input.true_world)?;
+
+        for (agent, partition) in cells.iter().enumerate() {
+            if partition.iter().any(|cell| cell.is_empty()) {
+                return Err(ModelError::EmptyCell { agent });
+            }
+        }
+
+        let mut cell_of = vec![vec![usize::MAX; n]; NUM_AGENTS];
+        for (agent, partition) in cells.iter().enumerate() {
+            for (c, cell) in partition.iter().enumerate() {
+                for &world in cell {
+                    if cell_of[agent][world] != usize::MAX {
+                        return Err(ModelError::OverlappingCells {
+                            agent,
+                            world: input.worlds[world].clone(),
+                        });
+                    }
+                    cell_of[agent][world] = c;
+                }
+            }
+        }
+        for (agent, of) in cell_of.iter().enumerate() {
+            if let Some(world) = of.iter().position(|&c| c == usize::MAX) {
+                return Err(ModelError::UncoveredWorld {
+                    agent,
+                    world: input.worlds[world].clone(),
+                });
+            }
+        }
+
+        Ok(Model {
+            labels: input.worlds.clone(),
+            prior: input.prior.iter().map(|q| q.0.clone()).collect(),
+            cells,
+            cell_of,
+            event,
+            true_world,
+        })
     }
 
     pub fn num_worlds(&self) -> usize {

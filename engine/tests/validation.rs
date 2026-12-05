@@ -128,6 +128,79 @@ fn rejects_world_repeated_in_one_cell() {
 }
 
 #[test]
+fn rejects_negative_weight_before_bad_sum() {
+    let mut m = valid();
+    m.prior[0] = "-1/4".parse().unwrap();
+    assert_eq!(run(&m).unwrap_err(), ModelError::NonPositiveWeight(s("1")));
+}
+
+#[test]
+fn rejects_duplicate_world_before_prior_length() {
+    let mut m = valid();
+    m.worlds[3] = s("1");
+    m.prior.pop();
+    assert_eq!(run(&m).unwrap_err(), ModelError::DuplicateWorld(s("1")));
+}
+
+#[test]
+fn rejects_wrong_agent_count_before_unknown_world() {
+    let mut m = valid();
+    m.partitions.pop();
+    m.partitions[0][0].push(s("9"));
+    assert_eq!(run(&m).unwrap_err(), ModelError::AgentCount { expected: 2, got: 1 });
+}
+
+#[test]
+fn reports_unknown_worlds_in_partitions_then_event_then_true_world() {
+    let mut m = valid();
+    m.partitions[1][0].push(s("7"));
+    m.event.push(s("8"));
+    m.true_world = s("9");
+    assert!(matches!(run(&m).unwrap_err(), ModelError::UnknownWorld { world, .. } if world == "7"));
+    m.partitions[1][0].pop();
+    assert!(matches!(run(&m).unwrap_err(), ModelError::UnknownWorld { world, .. } if world == "8"));
+    m.event.pop();
+    assert!(matches!(run(&m).unwrap_err(), ModelError::UnknownWorld { world, .. } if world == "9"));
+}
+
+#[test]
+fn rejects_unknown_world_before_empty_cell() {
+    let mut m = valid();
+    m.partitions[0].push(vec![]);
+    m.event.push(s("9"));
+    assert!(matches!(run(&m).unwrap_err(), ModelError::UnknownWorld { world, .. } if world == "9"));
+}
+
+#[test]
+fn rejects_empty_cell_of_any_agent_before_overlap() {
+    let mut m = valid();
+    m.partitions[0][1].push(s("1"));
+    m.partitions[1].push(vec![]);
+    assert_eq!(run(&m).unwrap_err(), ModelError::EmptyCell { agent: 1 });
+}
+
+#[test]
+fn rejects_overlap_of_any_agent_before_uncovered_world() {
+    let mut m = valid();
+    m.partitions[0][1].retain(|w| w != "4");
+    m.partitions[1][1].push(s("1"));
+    assert_eq!(
+        run(&m).unwrap_err(),
+        ModelError::OverlappingCells { agent: 1, world: s("1") }
+    );
+}
+
+#[test]
+fn rejects_agent_with_no_cells() {
+    let mut m = valid();
+    m.partitions[1].clear();
+    assert_eq!(
+        run(&m).unwrap_err(),
+        ModelError::UncoveredWorld { agent: 1, world: s("1") }
+    );
+}
+
+#[test]
 fn rejects_uncovered_world() {
     let mut m = valid();
     m.partitions[1][1].retain(|w| w != "4");

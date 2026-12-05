@@ -104,6 +104,22 @@ fn run_from_finishes_after_manual_steps() {
 }
 
 #[test]
+fn run_from_respects_first_speaker() {
+    let e = engine();
+    let rest = e.run_from(&StateInput::from(&e.initial()), 1).unwrap();
+    let said_rest: Vec<_> = rest.iter().map(said).collect();
+    assert_eq!(
+        said_rest,
+        vec![
+            (1, "1/2".to_string(), labels(&["5", "6", "7", "8", "9"])),
+            (0, "1/3".to_string(), labels(&["4"])),
+            (1, "1/3".to_string(), labels(&[])),
+        ]
+    );
+    assert_eq!(rest.iter().map(|r| r.round).collect::<Vec<_>>(), vec![1, 2, 3]);
+}
+
+#[test]
 fn engine_run_matches_run() {
     assert_eq!(engine().run(), run(&input()).unwrap());
 }
@@ -130,6 +146,13 @@ fn rejects_unknown_agent() {
 fn rejects_unknown_world_in_state() {
     let state = StateInput { round: 0, public_set: labels(&["1", "10"]) };
     assert_eq!(engine().step(&state, 0).unwrap_err(), StepError::UnknownWorld("10".to_string()));
+}
+
+#[test]
+fn rejects_round_too_large() {
+    let state = StateInput { round: usize::MAX, public_set: labels(&["1", "2"]) };
+    assert_eq!(engine().step(&state, 0).unwrap_err(), StepError::RoundTooLarge(usize::MAX));
+    assert_eq!(engine().run_from(&state, 0).unwrap_err(), StepError::RoundTooLarge(usize::MAX));
 }
 
 #[test]

@@ -32,4 +32,6 @@ pub enum StepError {
     UnknownWorld(String),
     #[error("state does not contain the true world {0}")]
     TrueWorldMissing(String),
+    #[error("round {0} is too large to continue from")]
+    RoundTooLarge(usize),
 }

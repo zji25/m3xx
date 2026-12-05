@@ -106,6 +106,26 @@ fn example_b_instant_agreement() {
 }
 
 #[test]
+fn common_knowledge_does_not_chain_through_ruled_out_worlds() {
+    let trace = run(&model(
+        r#"{
+            "worlds": ["1","2","3","4"],
+            "prior": ["1/4","1/4","1/4","1/4"],
+            "partitions": [
+                [["4"],["1","3"],["2"]],
+                [["1","4"],["2","3"]]
+            ],
+            "event": ["2","3","4"],
+            "true_world": "2"
+        }"#,
+    ))
+    .unwrap();
+    let r1 = &trace.rounds[1];
+    assert_eq!(r1.public_set, labels(&["2", "4"]));
+    assert_eq!(r1.common_knowledge, labels(&["2"]));
+}
+
+#[test]
 fn trace_round_trips_through_json() {
     let trace = run(&model(EXAMPLE_A)).unwrap();
     let json = serde_json::to_string(&trace).unwrap();
