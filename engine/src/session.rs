@@ -110,7 +110,7 @@ impl Engine {
                 self.model.labels[self.model.true_world].clone(),
             ));
         }
-        // run_from adds at most num_agents × |S| rounds
+        // run_from adds at most num_agents × |Sₜ| rounds
         if input
             .round
             .checked_add(self.model.num_agents() * public_set.len())

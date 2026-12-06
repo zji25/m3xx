@@ -66,6 +66,13 @@ impl Model {
                 got: input.prior.len(),
             });
         }
+        // every world must have strictly positive prior. this is intentional
+        // and stronger than the theorem needs: aumann only requires the join
+        // cells (intersections Pi ∩ Pj) to be nonnull. requiring every world
+        // positive is simpler and buys two things:
+        // - a world that can never be the truth is dropped from S rather than
+        //   kept at weight 0
+        // - every posterior denominator p(Pi(ω) ∩ Sₜ) is guaranteed nonzero
         for (label, weight) in input.worlds.iter().zip(&input.prior) {
             if weight.0 <= BigRational::zero() {
                 return Err(ModelError::NonPositiveWeight(label.clone()));

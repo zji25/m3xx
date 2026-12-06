@@ -12,7 +12,7 @@ use crate::model::Model;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct State {
-    /// S: worlds not yet ruled out by announcements
+    /// Sₜ: worlds not yet ruled out by announcements
     pub public_set: BTreeSet<usize>,
     pub round: usize,
 }
@@ -44,15 +44,19 @@ pub fn round_robin(previous_speaker: usize, num_agents: usize) -> usize {
     (previous_speaker + 1) % num_agents
 }
 
-/// qi(ω) = μ(E ∩ Πi(ω) ∩ S) / μ(Πi(ω) ∩ S).
-/// `world` must be in S, so the denominator is never zero
+/// qi(ω) = p(A ∩ Pi(ω) ∩ Sₜ) / p(Pi(ω) ∩ Sₜ).
+/// `world` must be in Sₜ, so the denominator is never zero.
+/// note: aumann's static posterior is p(A ∩ Pi(ω)) / p(Pi(ω)), with no Sₜ.
+/// intersecting with Sₜ is intentional and is what makes this the dynamic
+/// (announce-and-revise) version: Sₜ is public, so each agent conditions on
+/// its own cell AND on everything the announcements have ruled out
 pub fn posterior(model: &Model, state: &State, agent: usize, world: usize) -> BigRational {
     debug_assert!(state.public_set.contains(&world));
     cell_posterior(model, state, model.cell(agent, world))
-        .expect("a world in S keeps its cell non-empty")
+        .expect("a world in Sₜ keeps its cell non-empty")
 }
 
-/// μ(E ∩ cell ∩ S) / μ(cell ∩ S), or `None` when the cell misses S
+/// p(A ∩ cell ∩ Sₜ) / p(cell ∩ Sₜ), or `None` when the cell misses Sₜ
 fn cell_posterior(model: &Model, state: &State, cell: &[usize]) -> Option<BigRational> {
     let mut in_event = BigRational::zero();
     let mut total = BigRational::zero();
@@ -66,7 +70,7 @@ fn cell_posterior(model: &Model, state: &State, cell: &[usize]) -> Option<BigRat
 }
 
 /// posterior of `agent` on each of its cells, indexed like
-/// `model.cells[agent]`, or `None` for cells with no world in S. computes
+/// `model.cells[agent]`, or `None` for cells with no world in Sₜ. computes
 /// each cell once, so `level_set` and `is_stable` should build on this
 /// instead of calling `posterior` per world
 pub fn cell_posteriors(
@@ -96,7 +100,7 @@ fn level_set_of(
         .collect()
 }
 
-/// L = { ω in S : q_agent(ω) = value }
+/// L = { ω in Sₜ : q_agent(ω) = value }
 pub fn level_set(
     model: &Model,
     state: &State,
@@ -108,14 +112,14 @@ pub fn level_set(
 }
 
 /// what `agent` would publicly announce now (its posterior at the true world)
-/// and which worlds of S that would rule out, without applying it. S must
+/// and which worlds of Sₜ that would rule out, without applying it. Sₜ must
 /// contain the true world
 pub fn preview(model: &Model, state: &State, agent: usize) -> RawAnnouncement {
     debug_assert!(state.public_set.contains(&model.true_world));
     let posteriors = cell_posteriors(model, state, agent);
     let value = posteriors[model.cell_of[agent][model.true_world]]
         .clone()
-        .expect("the true world is always in S");
+        .expect("the true world is always in Sₜ");
     let kept = level_set_of(model, state, agent, &posteriors, &value);
     RawAnnouncement {
         agent,
@@ -125,7 +129,7 @@ pub fn preview(model: &Model, state: &State, agent: usize) -> RawAnnouncement {
 }
 
 /// `agent` publicly announces its posterior at the true world. returns the
-/// next state (S minus the removed worlds, round + 1) and the record, which
+/// next state (Sₜ minus the removed worlds, round + 1) and the record, which
 /// equals `preview` for the same inputs
 pub fn announce(model: &Model, state: &State, agent: usize) -> (State, RawAnnouncement) {
     let announcement = preview(model, state, agent);
@@ -141,7 +145,7 @@ pub fn announce(model: &Model, state: &State, agent: usize) -> (State, RawAnnoun
 }
 
 /// true when, for each agent separately, its posterior takes a single value
-/// on S, so no further announcement can remove anything. the agents' values
+/// on Sₜ, so no further announcement can remove anything. the agents' values
 /// may differ from each other
 pub fn is_stable(model: &Model, state: &State) -> bool {
     (0..model.num_agents()).all(|agent| {
@@ -154,9 +158,9 @@ pub fn is_stable(model: &Model, state: &State) -> bool {
     })
 }
 
-/// worlds of S connected to `world` through chains of "some agent can't tell
-/// these apart" (same cell, restricted to S). this is the meet cell of the
-/// two partitions within S
+/// worlds of Sₜ connected to `world` through chains of "some agent can't tell
+/// these apart" (same cell, restricted to Sₜ). this is the meet cell of the
+/// two partitions within Sₜ
 pub fn common_knowledge_component(
     model: &Model,
     state: &State,
@@ -189,7 +193,7 @@ pub fn common_knowledge_component(
 /// the steps after `start` under round robin, beginning with `first_speaker`.
 /// `start` itself is not included. there is always at least one announcement.
 /// stop right after an announcement that removed nothing when the resulting
-/// state is stable. must end within num_agents × |S| announcements
+/// state is stable. must end within num_agents × |Sₜ| announcements
 pub fn run_from(model: &Model, start: &State, first_speaker: usize) -> Vec<Step> {
     let mut steps = Vec::new();
     let mut state = start.clone();
