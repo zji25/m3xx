@@ -1,5 +1,5 @@
-import { agentColor } from '../colors'
-import { parseQ, type Round } from '../trace'
+import { agentColor } from '../../colors'
+import { parseQ, type Round } from '../../trace'
 
 // the current round's distinct posteriors, printed up one side (left by
 // default) at their height. one agent's value takes its colour; a shared
