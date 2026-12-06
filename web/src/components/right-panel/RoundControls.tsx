@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useArrowKeys } from '../../useKeys'
 
 // the round clicker: first / prev / next / last with a "round i / n" readout.
 // steps on the left / right arrow keys
@@ -12,55 +12,25 @@ export function RoundControls(props: {
 }) {
   const { roundIndex, roundCount, onFirst, onPrev, onNext, onLast } = props
 
-  // hold the latest handlers in a ref so the window listener binds once yet
-  // always calls the current closures (which clamp at the bounds)
-  const handlers = useRef({ onPrev, onNext })
-  handlers.current = { onPrev, onNext }
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      // leave browser/app shortcuts and focused form fields alone
-      if (e.metaKey || e.ctrlKey || e.altKey) return
-      const t = e.target as HTMLElement | null
-      if (
-        t &&
-        (t.tagName === 'INPUT' ||
-          t.tagName === 'SELECT' ||
-          t.tagName === 'TEXTAREA' ||
-          t.isContentEditable)
-      )
-        return
-      const h = handlers.current
-      switch (e.key) {
-        case 'ArrowLeft':
-          h.onPrev()
-          break
-        case 'ArrowRight':
-          h.onNext()
-          break
-        default:
-          return
-      }
-      e.preventDefault()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  useArrowKeys({ axis: 'horizontal', onPrev, onNext })
+
+  const btn = { font: 'inherit' }
 
   return (
     <span>
-      <button onClick={onFirst} disabled={roundIndex === 0}>
+      <button onClick={onFirst} disabled={roundIndex === 0} style={btn}>
         |&lt;
       </button>
-      <button onClick={onPrev} disabled={roundIndex === 0}>
+      <button onClick={onPrev} disabled={roundIndex === 0} style={btn}>
         &lt;
       </button>
       <span style={{ margin: '0 6px' }}>
         round {roundIndex} / {roundCount - 1}
       </span>
-      <button onClick={onNext} disabled={roundIndex >= roundCount - 1}>
+      <button onClick={onNext} disabled={roundIndex >= roundCount - 1} style={btn}>
         &gt;
       </button>
-      <button onClick={onLast} disabled={roundIndex >= roundCount - 1}>
+      <button onClick={onLast} disabled={roundIndex >= roundCount - 1} style={btn}>
         &gt;|
       </button>
     </span>

@@ -1,5 +1,5 @@
 import type { Round } from '../../trace'
-import { placeholderStyle } from '../../styles'
+import { FONT, placeholderStyle } from '../../styles'
 import { Timeline } from './Timeline'
 import { ConvergenceFunnel } from './ConvergenceFunnel'
 import { RoundControls } from './RoundControls'
@@ -11,29 +11,17 @@ export function RightPanel(props: {
   rounds: Round[]
   roundIndex: number
   roundCount: number
-  mode: 'auto' | 'manual'
-  onMode: (mode: 'auto' | 'manual') => void
   onFirst: () => void
   onPrev: () => void
   onNext: () => void
   onLast: () => void
 }) {
-  const {
-    rounds,
-    roundIndex,
-    roundCount,
-    mode,
-    onMode,
-    onFirst,
-    onPrev,
-    onNext,
-    onLast,
-  } = props
+  const { rounds, roundIndex, roundCount, onFirst, onPrev, onNext, onLast } =
+    props
 
   return (
     <div
       style={{
-        marginLeft: 'auto',
         display: 'flex',
         flexDirection: 'column',
         gap: '12px',
@@ -42,27 +30,15 @@ export function RightPanel(props: {
       <Timeline rounds={rounds} roundIndex={roundIndex} />
       <ConvergenceFunnel rounds={rounds} roundIndex={roundIndex} />
 
-      {/* mode switch: manual is out of scope for v1, disabled */}
-      <span>
+      {/* mode switch: read-only. auto is fixed, manual is out of scope in v1 */}
+      <span style={{ fontSize: `${FONT.body}px` }}>
         mode:{' '}
         <label>
-          <input
-            type="radio"
-            name="mode"
-            checked={mode === 'auto'}
-            disabled
-            onChange={() => onMode('auto')}
-          />
+          <input type="radio" name="mode" checked disabled readOnly />
           auto
         </label>{' '}
-        <label style={placeholderStyle()}>
-          <input
-            type="radio"
-            name="mode"
-            checked={mode === 'manual'}
-            disabled
-            onChange={() => onMode('manual')}
-          />
+        <label style={placeholderStyle}>
+          <input type="radio" name="mode" checked={false} disabled readOnly />
           manual (later)
         </label>
       </span>

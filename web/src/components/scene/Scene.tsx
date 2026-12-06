@@ -1,0 +1,46 @@
+import type { ModelInput } from '../../model'
+import type { Round } from '../../trace'
+import { FONT, placeholderStyle } from '../../styles'
+import { WorldView, stageWidth } from './WorldView'
+import { Conversation } from './Conversation'
+
+// the scene: the stage, the conversation, then the reserved "who speaks next"
+// slot (out of scope for v1)
+export function Scene(props: {
+  model: ModelInput
+  round: Round
+  rounds: Round[]
+  currentIndex: number
+  agreed: boolean
+}) {
+  const { model, round, rounds, currentIndex, agreed } = props
+
+  // a little wider than the stage, so its long lines wrap rather than stretch
+  const convWidth = stageWidth(model.partitions.length) + 120
+
+  return (
+    <div>
+      <WorldView model={model} round={round} />
+
+      <div style={{ width: convWidth }}>
+        <Conversation
+          model={model}
+          rounds={rounds}
+          currentIndex={currentIndex}
+          agreed={agreed}
+        />
+      </div>
+
+      <div
+        style={{
+          ...placeholderStyle,
+          border: '1px dashed',
+          padding: '4px',
+          fontSize: `${FONT.body}px`,
+        }}
+      >
+        who speaks next (later)
+      </div>
+    </div>
+  )
+}
