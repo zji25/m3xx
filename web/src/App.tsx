@@ -1,56 +1,61 @@
 import { useState } from 'react'
 
-import { EXAMPLE_A, EXAMPLE_A_NAME } from './model'
+import { EXAMPLES } from './model'
 import { useTrace } from './useEngine'
 import { TopBar } from './components/TopBar'
 import { WorldView } from './components/WorldView'
-import { AgentPanel } from './components/AgentPanel'
 import { Conversation } from './components/Conversation'
 import { Timeline } from './components/Timeline'
 
-// v1 layout: top bar, then the stage (agent 1 panel, the
-// bipartite world view, agent 2 panel), then the conversation, then the
-// reserved "who speaks next" slot (empty in v1), then the timeline and chart.
-// auto mode only: the trace is computed once and the ui chooses which round
-// to show
+// v1 layout: top bar, then the stage (the world view with
+// each agent's readout merged into its own column), then the conversation,
+// then the reserved "who speaks next" slot (empty in v1), then the timeline
+// and chart. auto mode only: the trace is computed once per model and the ui
+// chooses which round to show. works for any number of agents >= 2
 function App() {
-  const { trace, error } = useTrace(EXAMPLE_A)
+  const [selected, setSelected] = useState(EXAMPLES[0].name)
   const [roundIndex, setRoundIndex] = useState(0)
   const [mode, setMode] = useState<'auto' | 'manual'>('auto')
+
+  const model = (EXAMPLES.find((e) => e.name === selected) ?? EXAMPLES[0]).model
+  const { trace, error } = useTrace(model)
 
   if (error) return <pre style={{ color: 'crimson' }}>{error}</pre>
   if (!trace) return <div>loading&hellip;</div>
 
   const roundCount = trace.rounds.length
   const clamp = (i: number) => Math.max(0, Math.min(roundCount - 1, i))
-  const round = trace.rounds[roundIndex]
+  // clamp on read too: after switching models the old roundIndex may overrun
+  const index = clamp(roundIndex)
+  const round = trace.rounds[index]
 
   return (
     <main style={{ fontFamily: 'ui-monospace, monospace' }}>
       <TopBar
-        modelName={EXAMPLE_A_NAME}
-        model={EXAMPLE_A}
+        examples={EXAMPLES}
+        selected={selected}
+        onSelect={(name) => {
+          setSelected(name)
+          setRoundIndex(0)
+        }}
+        model={model}
         mode={mode}
         onMode={setMode}
-        roundIndex={roundIndex}
+        roundIndex={index}
         roundCount={roundCount}
         onFirst={() => setRoundIndex(0)}
-        onPrev={() => setRoundIndex((i) => clamp(i - 1))}
-        onNext={() => setRoundIndex((i) => clamp(i + 1))}
+        onPrev={() => setRoundIndex(clamp(index - 1))}
+        onNext={() => setRoundIndex(clamp(index + 1))}
         onLast={() => setRoundIndex(roundCount - 1)}
       />
 
-      {/* stage: three columns */}
-      <div style={{ display: 'flex', alignItems: 'flex-start' }}>
-        <AgentPanel model={EXAMPLE_A} round={round} agent={0} />
-        <WorldView model={EXAMPLE_A} round={round} />
-        <AgentPanel model={EXAMPLE_A} round={round} agent={1} />
-      </div>
+      {/* stage: the world view with each agent's readout in its own column */}
+      <WorldView model={model} round={round} />
 
       <Conversation
-        model={EXAMPLE_A}
+        model={model}
         rounds={trace.rounds}
-        currentIndex={roundIndex}
+        currentIndex={index}
         agreed={trace.agreed}
       />
 
@@ -62,7 +67,7 @@ function App() {
 
       <Timeline
         rounds={trace.rounds}
-        roundIndex={roundIndex}
+        roundIndex={index}
         onPick={(i) => setRoundIndex(clamp(i))}
       />
     </main>

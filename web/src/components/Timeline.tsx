@@ -20,6 +20,13 @@ export function Timeline(props: {
     maxRound === 0 ? pad : pad + (i * (w - 2 * pad)) / maxRound
   const yFor = (v: number) => h - pad - v * (h - 2 * pad)
 
+  // agents are told apart by stroke dash, not colour. cycles if there are
+  // more agents than patterns
+  const dashes = [undefined, '4 3', '1 2', '6 2 1 2', '2 4']
+  const dashFor = (agent: number) => dashes[agent % dashes.length]
+  const dashName = (agent: number) =>
+    agent === 0 ? 'solid' : `dash ${dashFor(agent)}`
+
   return (
     <div>
       <div>
@@ -50,7 +57,7 @@ export function Timeline(props: {
             key={agent}
             fill="none"
             stroke="black"
-            strokeDasharray={agent === 0 ? undefined : '4 3'}
+            strokeDasharray={dashFor(agent)}
             points={rounds
               .map((r) => `${xFor(r.round)},${yFor(parseQ(r.posteriors[agent]))}`)
               .join(' ')}
@@ -67,7 +74,12 @@ export function Timeline(props: {
         />
       </svg>
       <div style={{ fontSize: '11px' }}>
-        posterior by round (solid: agent 1, dashed: agent 2)
+        posterior by round (
+        {Array.from(
+          { length: numAgents },
+          (_, a) => `${dashName(a)}: agent ${a + 1}`,
+        ).join(', ')}
+        )
       </div>
     </div>
   )
