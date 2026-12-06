@@ -1,6 +1,6 @@
-import { chartGeom } from '../chart'
-import { agentColor } from '../colors'
-import { parseQ, type Round } from '../trace'
+import { chartGeom } from '../../chart'
+import { agentColor } from '../../colors'
+import { parseQ, type Round } from '../../trace'
 import { PosteriorGuides } from './PosteriorGuides'
 
 // the same posteriors by round, read for agreement: a grey band between the

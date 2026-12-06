@@ -1,6 +1,6 @@
-import { chartGeom } from '../chart'
-import { agentColor } from '../colors'
-import { parseQ, type Round } from '../trace'
+import { chartGeom } from '../../chart'
+import { agentColor } from '../../colors'
+import { parseQ, type Round } from '../../trace'
 import { PosteriorGuides } from './PosteriorGuides'
 
 // each agent's posterior at the true world by round, one colour per agent
