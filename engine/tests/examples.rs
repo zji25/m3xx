@@ -25,6 +25,23 @@ fn posteriors(trace: &Trace) -> Vec<Vec<String>> {
         .collect()
 }
 
+fn cell_posteriors(trace: &Trace) -> Vec<Vec<Vec<Option<String>>>> {
+    trace
+        .rounds
+        .iter()
+        .map(|r| {
+            r.cell_posteriors
+                .iter()
+                .map(|agent| agent.iter().map(|q| q.as_ref().map(|v| v.to_string())).collect())
+                .collect()
+        })
+        .collect()
+}
+
+fn some(s: &str) -> Option<String> {
+    Some(s.to_string())
+}
+
 const EXAMPLE_A: &str = r#"{
     "worlds": ["1","2","3","4","5","6","7","8","9"],
     "prior": ["1/9","1/9","1/9","1/9","1/9","1/9","1/9","1/9","1/9"],
@@ -86,6 +103,26 @@ fn example_a_public_sets_and_posteriors() {
         ]
     );
     assert!(trace.agreed);
+}
+
+#[test]
+fn example_a_cell_posteriors() {
+    let trace = run(&model(EXAMPLE_A)).unwrap();
+    let cells = cell_posteriors(&trace);
+    assert_eq!(
+        cells.first().unwrap(),
+        &vec![
+            vec![some("1/3"), some("1/3"), some("0")],
+            vec![some("1/2"), some("0"), some("0")],
+        ]
+    );
+    assert_eq!(
+        cells.last().unwrap(),
+        &vec![
+            vec![some("1/3"), None, None],
+            vec![some("1/3"), None, None],
+        ]
+    );
 }
 
 #[test]

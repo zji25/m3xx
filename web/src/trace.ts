@@ -15,6 +15,9 @@ export interface Round {
   public_set: string[]
   // one per agent, at the true world
   posteriors: Q[]
+  // per agent, per cell (partition order): that agent's posterior for A on
+  // the cell restricted to Sₜ, or null when the cell is empty in Sₜ
+  cell_posteriors: (Q | null)[][]
   common_knowledge: string[]
   stable: boolean
   // one per agent: what it would announce next and what that removes
