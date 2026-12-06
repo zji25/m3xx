@@ -19,6 +19,11 @@ export interface Round {
   // the cell restricted to Sₜ, or null when the cell is empty in Sₜ
   cell_posteriors: (Q | null)[][]
   common_knowledge: string[]
+  // one per agent: Pi(ω*) ∩ Sₜ, the worlds agent i still considers possible
+  info_cells: string[][]
+  // belief_cells[i][j]: the distinct cells of j (within Sₜ) that agent i
+  // considers possible at ω*. the diagonal i == j is i's own cell
+  belief_cells: string[][][][]
   stable: boolean
   // one per agent: what it would announce next and what that removes
   previews: Announcement[]

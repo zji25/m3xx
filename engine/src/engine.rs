@@ -190,6 +190,45 @@ pub fn common_knowledge_component(
     component
 }
 
+/// Pi(ω) ∩ Sₜ: `agent`'s information cell at `world` restricted to the public
+/// set — the worlds it still considers possible. `world` must be in Sₜ, so
+/// the result always contains `world` and is never empty.
+/// the ∩ Sₜ is the same dynamic convention as `posterior`: Sₜ is public, so
+/// `agent` reads its cell within it, not as the static Pi
+pub fn info_cell(model: &Model, state: &State, agent: usize, world: usize) -> BTreeSet<usize> {
+    debug_assert!(state.public_set.contains(&world));
+    model
+        .cell(agent, world)
+        .iter()
+        .copied()
+        .filter(|w| state.public_set.contains(w))
+        .collect()
+}
+
+/// the distinct cells of j that agent i considers possible at `world`: take
+/// i's own `info_cell`, group it by j's cell, and give each group as j's
+/// `info_cell`. one entry when i knows which cell j is in, several when i
+/// can't tell them apart — i's belief about j's information. `world` must be
+/// in Sₜ, so every cell is nonempty; i == j gives just i's own cell
+pub fn belief_cells(
+    model: &Model,
+    state: &State,
+    i: usize,
+    j: usize,
+    world: usize,
+) -> Vec<BTreeSet<usize>> {
+    let mut seen = vec![false; model.cells[j].len()];
+    let mut out = Vec::new();
+    for w in info_cell(model, state, i, world) {
+        let j_cell = model.cell_of[j][w];
+        if std::mem::replace(&mut seen[j_cell], true) {
+            continue;
+        }
+        out.push(info_cell(model, state, j, w));
+    }
+    out
+}
+
 /// the steps after `start` under round robin, beginning with `first_speaker`.
 /// `start` itself is not included. there is always at least one announcement.
 /// stop right after an announcement that removed nothing when the resulting

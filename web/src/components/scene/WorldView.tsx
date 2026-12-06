@@ -130,11 +130,8 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
   const weightShade = (i: number) =>
     maxWeight > 0 ? 0.12 + 0.76 * (weights[i] / maxWeight) : 0
 
-  // Ki: the worlds the focused agent still considers possible
-  const possible =
-    focus === null
-      ? null
-      : new Set(cellOf(model, focus, model.true_world).filter((w) => inS.has(w)))
+  // Ki: the worlds the focused agent still considers possible (Pi(ω*) ∩ Sₜ)
+  const possible = focus === null ? null : new Set(round.info_cells[focus])
 
   // one step out from Ki: worlds the focused agent thinks another agent might
   // still consider
@@ -162,24 +159,6 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
   // a cell label is as visible as its most-emphasised world
   const cellOpacity = (cell: string[]) =>
     focus === null ? 1 : Math.max(...cell.map(lens))
-
-  // the distinct cells agent i thinks agent j might be in: group Ki by j's
-  // cell, restricted to Sₜ. one entry when i knows j's cell, several when i
-  // cannot tell them apart
-  const beliefCells = (i: number, j: number): string[][] => {
-    const ki = cellOf(model, i, model.true_world).filter((w) => inS.has(w))
-    const seen = new Set<string>()
-    const out: string[][] = []
-    for (const w of ki) {
-      const cell = cellOf(model, j, w).filter((v) => inS.has(v))
-      const key = cell.join(',')
-      if (!seen.has(key)) {
-        seen.add(key)
-        out.push(cell)
-      }
-    }
-    return out
-  }
 
   // extra room on the right so the event-A corner label is not clipped
   const svgW = totalW + 2 * aPad + 12
@@ -418,7 +397,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
               {others.map((j) => (
                 <div key={j}>
                   thinks a{j + 1}:{' '}
-                  {beliefCells(a, j).map(asSet).join(' or ')}
+                  {round.belief_cells[a][j].map(asSet).join(' or ')}
                 </div>
               ))}
             </div>
