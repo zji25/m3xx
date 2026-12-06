@@ -20,6 +20,10 @@ pub struct Round {
     pub public_set: Vec<String>,
     /// one per agent, at the true world
     pub posteriors: Vec<Q>,
+    /// per agent, per cell (in partition order): that agent's posterior for A
+    /// on the cell restricted to Sₜ, or null when the cell has no world left
+    /// in Sₜ
+    pub cell_posteriors: Vec<Vec<Option<Q>>>,
     /// common-knowledge component of the true world
     pub common_knowledge: Vec<String>,
     /// no announcement by any agent can remove a world any more
@@ -51,6 +55,14 @@ pub fn build_round(model: &Model, step: &Step) -> Round {
         public_set: model.labels_of(&state.public_set),
         posteriors: (0..model.num_agents())
             .map(|agent| Q(engine::posterior(model, state, agent, model.true_world)))
+            .collect(),
+        cell_posteriors: (0..model.num_agents())
+            .map(|agent| {
+                engine::cell_posteriors(model, state, agent)
+                    .into_iter()
+                    .map(|q| q.map(Q))
+                    .collect()
+            })
             .collect(),
         common_knowledge: model.labels_of(&engine::common_knowledge_component(
             model,

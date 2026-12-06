@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { EXAMPLES } from './model'
+import { EXAMPLES } from './examples'
 import { useTrace } from './useEngine'
 import { TopBar } from './components/TopBar'
 import { WorldView } from './components/WorldView'
@@ -49,27 +49,31 @@ function App() {
         onLast={() => setRoundIndex(roundCount - 1)}
       />
 
-      {/* stage: the world view with each agent's readout in its own column */}
-      <WorldView model={model} round={round} />
+      {/* body: stage and conversation on the left, the posterior-by-round
+          chart pushed to the top-right corner */}
+      <div style={{ display: 'flex', alignItems: 'flex-start' }}>
+        <div>
+          {/* stage: the world view with each agent's readout per column */}
+          <WorldView model={model} round={round} />
 
-      <Conversation
-        model={model}
-        rounds={trace.rounds}
-        currentIndex={index}
-        agreed={trace.agreed}
-      />
+          <Conversation
+            model={model}
+            rounds={trace.rounds}
+            currentIndex={index}
+            agreed={trace.agreed}
+          />
 
-      {/* reserved slot: the "who speaks next" menu is v1-out-of-scope, kept
-          empty and disabled so the layout does not shift when it arrives */}
-      <div style={{ border: '1px dashed', padding: '4px', opacity: 0.5 }}>
-        who speaks next (coming later)
+          {/* reserved slot: the "who speaks next" menu is v1-out-of-scope,
+              kept empty and disabled so the layout does not shift later */}
+          <div style={{ border: '1px dashed', padding: '4px', opacity: 0.5 }}>
+            who speaks next (later)
+          </div>
+        </div>
+
+        <div style={{ marginLeft: 'auto' }}>
+          <Timeline rounds={trace.rounds} roundIndex={index} />
+        </div>
       </div>
-
-      <Timeline
-        rounds={trace.rounds}
-        roundIndex={index}
-        onPick={(i) => setRoundIndex(clamp(i))}
-      />
     </main>
   )
 }

@@ -1,15 +1,11 @@
 import { parseQ, type Round } from '../trace'
 
-// round chips plus the posterior chart. clicking a chip rewinds to that
-// round. the chart plots each agent's posterior at the true world by round;
-// agents are told apart by stroke dash, not colour (schematic v1). a vertical
-// marker shows the current round
-export function Timeline(props: {
-  rounds: Round[]
-  roundIndex: number
-  onPick: (i: number) => void
-}) {
-  const { rounds, roundIndex, onPick } = props
+// the posterior chart. it plots each agent's posterior at the true world by
+// round; agents are told apart by stroke dash, not colour (schematic v1). a
+// vertical marker shows the current round. round navigation lives in the top
+// bar
+export function Timeline(props: { rounds: Round[]; roundIndex: number }) {
+  const { rounds, roundIndex } = props
   const numAgents = rounds[0].posteriors.length
   const maxRound = rounds.length - 1
 
@@ -29,18 +25,6 @@ export function Timeline(props: {
 
   return (
     <div>
-      <div>
-        {rounds.map((r) => (
-          <button
-            key={r.round}
-            onClick={() => onPick(r.round)}
-            style={{ fontWeight: r.round === roundIndex ? 'bold' : 'normal' }}
-          >
-            {r.round}
-          </button>
-        ))}
-      </div>
-
       <svg width={w} height={h} style={{ border: '1px solid' }}>
         {/* axes: posterior 0 at the bottom, 1 at the top */}
         <line x1={pad} y1={yFor(0)} x2={w - pad} y2={yFor(0)} stroke="black" />
@@ -73,7 +57,7 @@ export function Timeline(props: {
           strokeDasharray="1 2"
         />
       </svg>
-      <div style={{ fontSize: '11px' }}>
+      <div style={{ fontSize: '11px', width: w }}>
         posterior by round (
         {Array.from(
           { length: numAgents },
