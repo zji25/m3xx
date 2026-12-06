@@ -1,0 +1,64 @@
+import { asSet, cellOf, type ModelInput } from '../model'
+import type { Round } from '../trace'
+
+// the conversation log, below the stage. rounds after the current one are
+// hidden, so rewinding hides them again.
+//   - a system line for round 0: what each agent privately sees (its cell of
+//     the true world) and its starting posterior
+//   - one message per announcement: agent 1 on the left, agent 2 on the
+//     right, "my estimate is v", plus a reasoning line naming the worlds it
+//     rules out
+//   - a closing system line once the run is stable and the shown rounds
+//     reach the end
+//
+// the richer reasoning line ("in {7,8,9} i would have said 0")
+// needs a per-world recomputation; for v1 the removed set stands in for it
+export function Conversation(props: {
+  model: ModelInput
+  rounds: Round[]
+  currentIndex: number
+  agreed: boolean
+}) {
+  const { model, rounds, currentIndex, agreed } = props
+  const shown = rounds.slice(0, currentIndex + 1)
+  const round0 = rounds[0]
+  const atEnd = currentIndex === rounds.length - 1
+  const last = shown[shown.length - 1]
+
+  const sees = (agent: number) =>
+    `agent ${agent + 1} sees ${asSet(cellOf(model, agent, model.true_world))}, posterior ${round0.posteriors[agent]}`
+
+  return (
+    <div style={{ border: '1px solid', padding: '4px' }}>
+      <div style={{ fontStyle: 'italic' }}>
+        round 0: {sees(0)}; {sees(1)}
+      </div>
+
+      {shown.map((r) => {
+        if (!r.announcement) return null
+        const a = r.announcement
+        const side = a.agent === 0 ? 'left' : 'right'
+        return (
+          <div key={r.round} style={{ textAlign: side, marginTop: '4px' }}>
+            <div>
+              agent {a.agent + 1}: my estimate is {a.value}
+            </div>
+            <div style={{ fontSize: '11px' }}>
+              {a.removed.length > 0
+                ? `rules out ${asSet(a.removed)}`
+                : 'rules out nothing'}
+            </div>
+          </div>
+        )
+      })}
+
+      {atEnd && last?.stable && (
+        <div style={{ fontStyle: 'italic', marginTop: '4px' }}>
+          {agreed
+            ? `agents agree on ${last.posteriors[0]}`
+            : 'stable, but the agents disagree'}
+        </div>
+      )}
+    </div>
+  )
+}
