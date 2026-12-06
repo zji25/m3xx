@@ -4,3 +4,18 @@
 const agentHues = ['#3b6ea5', '#a65420', '#3f7d4e', '#6d4aa0', '#596673']
 
 export const agentColor = (agent: number) => agentHues[agent % agentHues.length]
+
+// mix a hue toward its own grey by `keep` in [0, 1]: keep = 1 leaves the
+// colour untouched, keep = 0 collapses it to its luminance grey. the agent's
+// view uses this so the perspective lens lives in saturation (vivid = in the
+// focused agent's mind) while opacity stays free to mean confidence
+export const desaturate = (hex: string, keep: number) => {
+  const n = parseInt(hex.slice(1), 16)
+  const r = (n >> 16) & 255
+  const g = (n >> 8) & 255
+  const b = n & 255
+  const grey = 0.299 * r + 0.587 * g + 0.114 * b
+  const mix = (c: number) => Math.round(grey + keep * (c - grey))
+  const hex2 = (c: number) => c.toString(16).padStart(2, '0')
+  return `#${hex2(mix(r))}${hex2(mix(g))}${hex2(mix(b))}`
+}

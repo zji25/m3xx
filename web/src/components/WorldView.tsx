@@ -1,34 +1,26 @@
 import { useState } from 'react'
 
-import { agentColor } from '../colors'
+import { agentColor, desaturate } from '../colors'
 import { asSet, cellOf, type ModelInput } from '../model'
 import { parseQ, type Round } from '../trace'
 
-// the stage, with the agent readouts merged into the world view (one column
-// per agent, shared by the view and the panels, so the agent count only
-// scales the layout once). for each agent, top to bottom in its column:
-//   - a header: the agent and its posterior at the true world. clicking it
-//     "views from" that agent (the perspective lens, below)
-//   - the bipartite/n-partite threads: every world is a polyline from its
-//     label (left) across to the cell it belongs to in each agent's column
-//   - a footer: the worlds it still considers possible (its own cell, with
-//     worlds ruled out by announcements struck through) and, for each other
-//     agent, the distinct cells it thinks that agent might be in
+// the stage: two boxes over a shared left region (the prior gutter p(ω) and
+// the world-label column ω) and shared columns, one per agent. top to bottom:
+//   - god's view: the fixed structure. each partition is one {…} set per cell
+//     at a flat tint in the agent's hue; worlds sharing a cell are the ones
+//     that agent cannot tell apart. ω* is highlighted
+//   - per-agent buttons over each posterior qᵢ: clicking one focuses the lens
+//     below on that agent
+//   - agent's view: the same cells under the lens, plus the event A bracket
+//   - a footer: per agent, the worlds it still considers and the cells it
+//     thinks each other agent might be in
 //
-// perspective lens: the god view (no agent focused) is unchanged. focusing
-// agent i dims the diagram to what the world looks like to i:
-//   - full emphasis: Ki, the worlds i still considers possible (its own cell
-//     of the true world, restricted to Sₜ)
-//   - half emphasis: the worlds i thinks some other agent might still
-//     consider (one step out: the other agents' cells of the worlds in Ki).
-//     these are exactly the worlds i is unsure about at the next level, and
-//     they fade away as announcements make the agents agree
-//   - everything else is dimmed right down
+// perspective lens: focusing agent i grades the agent's view by distance from
+// i's mind — full colour for Ki (i's cell of ω* within Sₜ), half grey one step
+// out (others' cells of Ki, fading as they agree), grey beyond
 //
-// worlds removed from Sₜ are dashed, faded and struck. the true world is
-// marked *, event worlds with an open dot. three probability overlays (see
-// below): a grayscale prior gutter, a per-agent hue, and a per-cell
-// posterior tint
+// worlds out of Sₜ are faded and struck; ω* is marked *. the posterior tint
+// (darker = surer of A) is in the agent's view only
 export function WorldView(props: { model: ModelInput; round: Round }) {
   const { model, round } = props
   const inS = new Set(round.public_set)
@@ -36,12 +28,11 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
   const numAgents = model.partitions.length
   const agents = model.partitions.map((_, a) => a)
 
-  // the agent whose perspective is active, or null for the god view
+  // the agent whose perspective is active, or null for the god's view
   const [focus, setFocus] = useState<number | null>(null)
 
-  // the left region is two columns, each with its own header: the prior
-  // gutter (p(ω)) and the world-label column (ω). leftW is where the agent
-  // columns begin
+  // the left region: the prior gutter p(ω) and the world-label column ω.
+  // leftW is where the agent columns begin
   const priorW = 40
   const labelW = 38
   const leftW = priorW + labelW
@@ -50,16 +41,69 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
   const colCenter = (agent: number) => leftW + colW * agent + colW / 2
 
   const rowGap = 34
-  const top = 12
-  // the last row extends rowGap/2 below its centre, not a full rowGap, so
-  // stop just past it (+4 margin) rather than reserving an empty row
-  const svgHeight = top + (model.worlds.length - 1) * rowGap + rowGap / 2 + 4
+  // breathing room above the first and below the last row, so the row bands
+  // and event bracket are not clipped
+  const vPad = 6
+  const top = rowGap / 2 + vPad
+  const svgHeight =
+    top + (model.worlds.length - 1) * rowGap + rowGap / 2 + vPad
 
   const worldY = new Map(model.worlds.map((w, i) => [w, top + i * rowGap]))
   const cellYOf = (cell: string[]) =>
     cell.reduce((s, w) => s + (worldY.get(w) ?? 0), 0) / cell.length
-  const cellYForWorld = (agent: number, w: string) =>
-    cellYOf(model.partitions[agent].find((c) => c.includes(w))!)
+
+  // cell geometry: a per-row rect, inset by cellPad so cells float on a white
+  // margin. an outer edge takes the full pad, an edge shared with a neighbour
+  // takes half (so the two halves match); rows inside a cell stay seamless
+  const cellPad = 4
+  const half = cellPad / 2
+  const sameCell = (agent: number, i: number, j: number) =>
+    j >= 0 &&
+    j < model.worlds.length &&
+    cellOf(model, agent, model.worlds[i]).includes(model.worlds[j])
+  const cellRect = (agent: number, i: number) => {
+    const left = agent === 0 ? cellPad : half
+    const right = agent === numAgents - 1 ? cellPad : half
+    const topInset = i === 0 ? cellPad : sameCell(agent, i, i - 1) ? 0 : half
+    const botInset =
+      i === model.worlds.length - 1 ? cellPad : sameCell(agent, i, i + 1) ? 0 : half
+    const y0 = worldY.get(model.worlds[i])! - rowGap / 2
+    return {
+      x: leftW + colW * agent + left,
+      width: colW - left - right,
+      y: y0 + topInset,
+      height: rowGap - topInset - botInset,
+    }
+  }
+  // posterior tint for the cell of `agent` that holds `w`: 0 when the cell is
+  // empty in Sₜ, else 0.05..0.35 by its posterior for A (darker = surer)
+  const cellTint = (agent: number, w: string) => {
+    const cellIdx = model.partitions[agent].findIndex((c) => c.includes(w))
+    const q = round.cell_posteriors?.[agent]?.[cellIdx] ?? null
+    return q === null ? 0 : 0.05 + 0.3 * parseQ(q)
+  }
+  // event A (agent's view only): A can be non-contiguous, so bracket each
+  // maximal run of A rows
+  const eventColor = '#555'
+  const aPad = 6
+  const eventRuns: string[][] = []
+  model.worlds.forEach((w, i) => {
+    if (!inE.has(w)) return
+    if (i > 0 && inE.has(model.worlds[i - 1]))
+      eventRuns[eventRuns.length - 1].push(w)
+    else eventRuns.push([w])
+  })
+  // a run's bracket box: full row height, aPad wider each side than the inner
+  // box so it tucks behind it
+  const eventRunBox = (run: string[]) => {
+    const y = worldY.get(run[0])! - rowGap / 2
+    const yBot = worldY.get(run[run.length - 1])! + rowGap / 2
+    return { x: leftW - aPad, y, w: totalW - leftW + 2 * aPad, h: yBot - y }
+  }
+
+  // true-world ω* highlight band (god's view)
+  const trueColor = '#000'
+  const trueBand = rowGap / 2
 
   const struck = (present: boolean) =>
     present ? undefined : { textDecoration: 'line-through' as const }
@@ -68,8 +112,8 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
   const sub = (n: number) => String(n).replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[+d])
 
 
-  // prior weight per world, a grayscale gutter block: darker = more probable,
-  // normalised to the heaviest world. independent of the lens and removals
+  // prior weight per world: a grayscale gutter block, darker = more probable,
+  // normalised to the heaviest world
   const weights = model.prior.map(parseQ)
   const maxWeight = Math.max(...weights)
   const weightShade = (i: number) =>
@@ -94,22 +138,23 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
           ),
         )
 
-  // lens opacity for a world: the god view leaves everything at 1
+  // lens weight in [0, 1]: sets the cell hue's saturation and fades labels in
+  // the agent's view; always 1 in the god's view
   const lens = (w: string): number => {
     if (focus === null) return 1
     if (possible!.has(w)) return 1
     if (reachable!.has(w)) return 0.5
     return 0.12
   }
-  const worldOpacity = (w: string) => (inS.has(w) ? 1 : 0.35) * lens(w)
+  // base opacity, lens-free: full unless the world has left Sₜ
+  const baseOpacity = (w: string) => (inS.has(w) ? 1 : 0.35)
   // a cell label is as visible as its most-emphasised world
   const cellOpacity = (cell: string[]) =>
     focus === null ? 1 : Math.max(...cell.map(lens))
 
   // the distinct cells agent i thinks agent j might be in: group Ki by j's
   // cell, restricted to Sₜ. one entry when i knows j's cell, several when i
-  // cannot tell them apart. replaces the old line, which showed j's cell of
-  // the true world (where j actually is) instead of i's belief about j
+  // cannot tell them apart
   const beliefCells = (i: number, j: number): string[][] => {
     const ki = cellOf(model, i, model.true_world).filter((w) => inS.has(w))
     const seen = new Set<string>()
@@ -125,13 +170,61 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
     return out
   }
 
+  // extra room on the right so the event-A corner label is not clipped
+  const svgW = totalW + 2 * aPad + 12
+
+  // cell backgrounds: one inset rect per (agent, world), hue from `fill` and
+  // alpha from `opacity` (the posterior tint by default)
+  const cellBackgrounds = (
+    fill: (agent: number, w: string) => string,
+    opacity: (agent: number, w: string) => number = cellTint,
+  ) =>
+    agents.map((agent) =>
+      model.worlds.map((w, i) => (
+        <rect
+          key={`cell-bg-${agent}-${w}`}
+          {...cellRect(agent, i)}
+          fill={fill(agent, w)}
+          fillOpacity={opacity(agent, w)}
+          stroke="none"
+        />
+      )),
+    )
+
+  // cell labels: the {…} set centred on each cell, faded by `opacity`
+  const cellLabels = (opacity: (cell: string[]) => number) =>
+    model.partitions.map((partition, agent) =>
+      partition.map((cell) => (
+        <text
+          key={`${agent}-${cell.join()}`}
+          x={colCenter(agent)}
+          y={cellYOf(cell) + 4}
+          textAnchor="middle"
+          fontSize={12}
+          fill="black"
+          opacity={opacity(cell)}
+        >
+          {`{${cell.join(',')}}`}
+        </text>
+      )),
+    )
+
+  // border around just the agent columns, past the left region
+  const columnsBorder = () => (
+    <rect
+      x={leftW}
+      y={vPad + 0.5}
+      width={totalW - leftW - 0.5}
+      height={svgHeight - 2 * vPad - 1}
+      fill="none"
+      stroke="black"
+    />
+  )
+
   return (
     <div style={{ width: totalW }}>
-      {/* header row: agent + posterior over each column. click to view from */}
+      {/* god's-view header: the p(ω) and ω glyphs over the left region */}
       <div style={{ display: 'flex' }}>
-        {/* headers for the two left columns, aligned to the gutter and the
-            world-label column below. each glyph names the channel; the
-            darker = larger p(ω) reading is left to the gutter itself */}
         <div
           style={{
             width: priorW,
@@ -152,6 +245,68 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
         >
           &omega;
         </div>
+      </div>
+
+      {/* god's view: prior gutter, ω labels, and each partition as flat {…}
+          cells, ω* highlighted */}
+      <svg width={svgW} height={svgHeight}>
+        {/* prior weight: a grayscale block per world in the gutter */}
+        {model.worlds.map((w, i) => (
+          <rect
+            key={`weight-${w}`}
+            x={(priorW - 12) / 2}
+            y={worldY.get(w)! - 9}
+            width={12}
+            height={18}
+            fill="black"
+            fillOpacity={weightShade(i)}
+            stroke="black"
+            strokeOpacity={0.25}
+          />
+        ))}
+        {/* flat fill in each agent's hue: the god's view is fixed structure,
+            not posterior (that tint is in the agent's view below) */}
+        {cellBackgrounds(
+          (agent) => agentColor(agent),
+          () => 0.15,
+        )}
+        {/* ω* highlight: a band behind the ω* row, wider than the box */}
+        <rect
+          x={leftW - aPad}
+          y={worldY.get(model.true_world)! - trueBand / 2}
+          width={totalW - leftW + 2 * aPad}
+          height={trueBand}
+          fill={trueColor}
+          fillOpacity={0.25}
+          stroke="none"
+        />
+        {model.worlds.map((w) => {
+          const y = worldY.get(w)!
+          const present = inS.has(w)
+          const label = w + (w === model.true_world ? '*' : '')
+          return (
+            <text
+              key={w}
+              x={priorW + labelW / 2}
+              y={y + 4}
+              textAnchor="middle"
+              fontSize={11}
+              fill="black"
+              opacity={baseOpacity(w)}
+              style={struck(present)}
+            >
+              {label}
+            </text>
+          )
+        })}
+
+        {cellLabels(() => 1)}
+        {columnsBorder()}
+      </svg>
+
+      {/* agent's-view header: a focus button per agent over its qᵢ */}
+      <div style={{ display: 'flex' }}>
+        <div style={{ width: leftW }} />
         {agents.map((a) => (
           <div key={a} style={{ width: colW, textAlign: 'center' }}>
             <button
@@ -170,102 +325,55 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
             <div style={{ fontSize: '18px' }}>
               q{sub(a + 1)} = {round.posteriors[a]}
             </div>
-            <div>at &omega;* = {model.true_world}</div>
           </div>
         ))}
       </div>
 
-      {/* threads: worlds as edges across the agents' columns */}
-      <svg width={totalW} height={svgHeight} style={{ border: '1px solid' }}>
-        {/* prior weight: a grayscale block per world in the gutter */}
-        {model.worlds.map((w, i) => (
-          <rect
-            key={`weight-${w}`}
-            x={(priorW - 12) / 2}
-            y={worldY.get(w)! - 9}
-            width={12}
-            height={18}
-            fill="black"
-            fillOpacity={weightShade(i)}
-            stroke="black"
-            strokeOpacity={0.25}
-          />
-        ))}
-        {/* cell background: per-row tint in the agent's hue, opacity = its
-            posterior for A (darker = surer). before the threads, so behind */}
-        {agents.map((agent) =>
-          model.worlds.map((w) => {
-            const cellIdx = model.partitions[agent].findIndex((c) =>
-              c.includes(w),
-            )
-            const q = round.cell_posteriors?.[agent]?.[cellIdx] ?? null
-            const tint = q === null ? 0 : 0.05 + 0.3 * parseQ(q)
-            return (
-              <rect
-                key={`cell-bg-${agent}-${w}`}
-                x={leftW + colW * agent}
-                y={worldY.get(w)! - rowGap / 2}
-                width={colW}
-                height={rowGap}
-                fill={agentColor(agent)}
-                fillOpacity={tint * lens(w)}
-                stroke="none"
-              />
-            )
-          }),
-        )}
-        {model.worlds.map((w) => {
-          const y = worldY.get(w)!
-          const present = inS.has(w)
-          const points = [
-            `${leftW},${y}`,
-            ...agents.map((a) => `${colCenter(a)},${cellYForWorld(a, w)}`),
-          ].join(' ')
-          const label =
-            w +
-            (w === model.true_world ? '*' : '') +
-            (inE.has(w) ? '\u00b0' : '')
+      {/* agent's view: the same cells under the lens (full when none), no
+          gutter or ω labels */}
+      <svg width={svgW} height={svgHeight}>
+        {/* cells under the lens: vivid = in the focused agent's mind */}
+        {cellBackgrounds((agent, w) => desaturate(agentColor(agent), lens(w)))}
+        {cellLabels(cellOpacity)}
+        {/* event A: a border-only bracket per run, before the box border so
+            they tuck behind where they overlap */}
+        {eventRuns.map((run) => {
+          const b = eventRunBox(run)
           return (
-            <g
-              key={w}
-              stroke="black"
-              strokeDasharray={present ? undefined : '3 3'}
-              opacity={worldOpacity(w)}
-            >
-              <polyline points={points} fill="none" />
-              <text
-                x={priorW + labelW / 2}
-                y={y + 4}
-                textAnchor="middle"
-                fontSize={11}
-                stroke="none"
-                fill="black"
-                style={struck(present)}
-              >
-                {label}
-              </text>
-            </g>
+            <rect
+              key={`eventA-border-${run.join(',')}`}
+              x={b.x}
+              y={b.y}
+              width={b.w}
+              height={b.h}
+              fill="none"
+              stroke={eventColor}
+              strokeWidth={2}
+            />
           )
         })}
-
-        {model.partitions.map((partition, agent) =>
-          partition.map((cell) => (
-            <text
-              key={`${agent}-${cell.join()}`}
-              x={colCenter(agent)}
-              y={cellYOf(cell) + 4}
-              textAnchor="middle"
-              fontSize={12}
-              fill="black"
-              opacity={cellOpacity(cell)}
-            >
-              {`{${cell.join(',')}}`}
-            </text>
-          )),
-        )}
+        {/* an A at the top bracket's top-right corner (only the top run) */}
+        {eventRuns.length > 0 &&
+          (() => {
+            const b = eventRunBox(eventRuns[0])
+            return (
+              <text
+                x={b.x + b.w + 3}
+                y={b.y + 2}
+                textAnchor="start"
+                dominantBaseline="hanging"
+                fontSize={12}
+                fontWeight="bold"
+                fill={eventColor}
+              >
+                A
+              </text>
+            )
+          })()}
+        {columnsBorder()}
       </svg>
 
-      {/* footer row: what each agent considers possible and thinks of others */}
+      {/* footer: per agent, what it considers and thinks of others */}
       <div style={{ display: 'flex', alignItems: 'flex-start' }}>
         <div style={{ width: leftW }} />
         {agents.map((a) => {
