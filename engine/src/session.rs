@@ -110,8 +110,12 @@ impl Engine {
                 self.model.labels[self.model.true_world].clone(),
             ));
         }
-        // run_from adds at most 2 × |S| rounds
-        if input.round.checked_add(2 * public_set.len()).is_none() {
+        // run_from adds at most num_agents × |S| rounds
+        if input
+            .round
+            .checked_add(self.model.num_agents() * public_set.len())
+            .is_none()
+        {
             return Err(StepError::RoundTooLarge(input.round));
         }
         Ok(State {

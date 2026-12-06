@@ -189,7 +189,7 @@ pub fn common_knowledge_component(
 /// the steps after `start` under round robin, beginning with `first_speaker`.
 /// `start` itself is not included. there is always at least one announcement.
 /// stop right after an announcement that removed nothing when the resulting
-/// state is stable. must end within 2 × |S| announcements
+/// state is stable. must end within num_agents × |S| announcements
 pub fn run_from(model: &Model, start: &State, first_speaker: usize) -> Vec<Step> {
     let mut steps = Vec::new();
     let mut state = start.clone();
@@ -204,7 +204,7 @@ pub fn run_from(model: &Model, start: &State, first_speaker: usize) -> Vec<Step>
         if done {
             return steps;
         }
-        debug_assert!(steps.len() < 2 * start.public_set.len());
+        debug_assert!(steps.len() < model.num_agents() * start.public_set.len());
         state = next;
         speaker = round_robin(speaker, model.num_agents());
     }

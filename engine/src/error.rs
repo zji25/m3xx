@@ -12,7 +12,7 @@ pub enum ModelError {
     NonPositiveWeight(String),
     #[error("prior weights sum to {0}, expected 1")]
     PriorSum(String),
-    #[error("expected {expected} partitions (one per agent), got {got}")]
+    #[error("expected at least {expected} partitions (one per agent), got {got}")]
     AgentCount { expected: usize, got: usize },
     #[error("{place} mentions unknown world {world}")]
     UnknownWorld { place: String, world: String },
