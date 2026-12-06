@@ -1,8 +1,9 @@
-import { asSet, cellOf, type ModelInput } from '../model'
-import type { Round } from '../trace'
+import { asSet, cellOf, type ModelInput } from '../../model'
+import type { Round } from '../../trace'
+import { FONT } from '../../styles'
 
-// the conversation log, below the stage. rounds after the current one are
-// hidden, so rewinding hides them again.
+// the conversation log. rounds after the current one are hidden, so rewinding
+// hides them again.
 //   - a system line for round 0: what each agent privately sees (its cell of
 //     the true world) and its starting posterior
 //   - one message per announcement: agent 1 on the left, agent 2 on the
@@ -38,7 +39,7 @@ export function Conversation(props: {
   }
 
   return (
-    <div style={{ border: '1px solid', padding: '4px' }}>
+    <div style={{ border: '1px solid', padding: '4px', fontSize: `${FONT.body}px` }}>
       <div style={{ fontStyle: 'italic' }}>
         round 0:{' '}
         {model.partitions.map((_, a) => (a === 0 ? '' : '; ') + sees(a)).join('')}
@@ -53,7 +54,7 @@ export function Conversation(props: {
             <div>
               agent {a.agent + 1}: my estimate is {a.value}
             </div>
-            <div style={{ fontSize: '11px' }}>
+            <div style={{ fontSize: `${FONT.small}px` }}>
               {a.removed.length > 0
                 ? `rules out ${asSet(a.removed)}`
                 : 'rules out nothing'}

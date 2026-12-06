@@ -1,5 +1,6 @@
 import { agentColor } from '../../colors'
 import { parseQ, type Round } from '../../trace'
+import { FONT } from '../../styles'
 
 // the current round's distinct posteriors, printed up one side (left by
 // default) at their height. one agent's value takes its colour; a shared
@@ -32,7 +33,7 @@ export function PosteriorGuides(props: {
           key={q}
           x={x}
           y={yFor(g.v) + 4}
-          fontSize={10}
+          fontSize={FONT.small}
           textAnchor={anchor}
           fill={g.shared ? 'black' : agentColor(g.agent)}
         >

@@ -1,7 +1,7 @@
 // per-agent palette, shared by the stage and timelines so each agent keeps
 // one colour. cycles when agents outnumber hues
 
-const agentHues = ['#3b6ea5', '#a65420', '#3f7d4e', '#6d4aa0', '#596673']
+const agentHues = ['#FA0080', '#00DDFA', '#FADD00', '#A59837', '#7A3D5D', '#3D737A']
 
 export const agentColor = (agent: number) => agentHues[agent % agentHues.length]
 

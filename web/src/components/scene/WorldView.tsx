@@ -1,8 +1,10 @@
 import { useState } from 'react'
 
-import { agentColor, desaturate } from '../colors'
-import { asSet, cellOf, type ModelInput } from '../model'
-import { parseQ, type Round } from '../trace'
+import { agentColor, desaturate } from '../../colors'
+import { asSet, cellOf, type ModelInput } from '../../model'
+import { parseQ, type Round } from '../../trace'
+import { FONT } from '../../styles'
+import { useNumberKeys } from '../../useKeys'
 
 // the stage: two boxes over a shared left region (the prior gutter p(ω) and
 // the world-label column ω) and shared columns, one per agent. top to bottom:
@@ -21,6 +23,18 @@ import { parseQ, type Round } from '../trace'
 //
 // worlds out of Sₜ are faded and struck; ω* is marked *. the posterior tint
 // (darker = surer of A) is in the agent's view only
+
+// stage geometry: the left region (prior gutter + ω labels) then one
+// fixed-width column per agent. leftW is where the columns begin
+const priorW = 58
+const labelW = 38
+const colW = 180
+const leftW = priorW + labelW
+
+export function stageWidth(numAgents: number) {
+  return leftW + numAgents * colW
+}
+
 export function WorldView(props: { model: ModelInput; round: Round }) {
   const { model, round } = props
   const inS = new Set(round.public_set)
@@ -30,17 +44,14 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
 
   // the agent whose perspective is active, or null for the god's view
   const [focus, setFocus] = useState<number | null>(null)
+  // number keys 1..n focus an agent, toggling off when it is already focused
+  const toggleFocus = (a: number) => setFocus((f) => (f === a ? null : a))
+  useNumberKeys(numAgents, toggleFocus)
 
-  // the left region: the prior gutter p(ω) and the world-label column ω.
-  // leftW is where the agent columns begin
-  const priorW = 40
-  const labelW = 38
-  const leftW = priorW + labelW
-  const colW = 130
-  const totalW = leftW + numAgents * colW
+  const totalW = stageWidth(numAgents)
   const colCenter = (agent: number) => leftW + colW * agent + colW / 2
 
-  const rowGap = 34
+  const rowGap = 40
   // breathing room above the first and below the last row, so the row bands
   // and event bracket are not clipped
   const vPad = 6
@@ -200,7 +211,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
           x={colCenter(agent)}
           y={cellYOf(cell) + 4}
           textAnchor="middle"
-          fontSize={12}
+          fontSize={FONT.label}
           fill="black"
           opacity={opacity(cell)}
         >
@@ -228,7 +239,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
         <div
           style={{
             width: priorW,
-            fontSize: '11px',
+            fontSize: `${FONT.small}px`,
             textAlign: 'center',
             alignSelf: 'flex-end',
           }}
@@ -238,7 +249,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
         <div
           style={{
             width: labelW,
-            fontSize: '11px',
+            fontSize: `${FONT.small}px`,
             textAlign: 'center',
             alignSelf: 'flex-end',
           }}
@@ -250,6 +261,20 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
       {/* god's view: prior gutter, ω labels, and each partition as flat {…}
           cells, ω* highlighted */}
       <svg width={svgW} height={svgHeight}>
+        {/* prior probability: the exact p(ω) value, faded, left of the block */}
+        {model.worlds.map((w, i) => (
+          <text
+            key={`prior-${w}`}
+            x={(priorW - 12) / 2 - 6}
+            y={worldY.get(w)! + 3}
+            textAnchor="end"
+            fontSize={FONT.tiny}
+            fill="#999"
+            opacity={baseOpacity(w)}
+          >
+            {model.prior[i]}
+          </text>
+        ))}
         {/* prior weight: a grayscale block per world in the gutter */}
         {model.worlds.map((w, i) => (
           <rect
@@ -290,7 +315,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
               x={priorW + labelW / 2}
               y={y + 4}
               textAnchor="middle"
-              fontSize={11}
+              fontSize={FONT.small}
               fill="black"
               opacity={baseOpacity(w)}
               style={struck(present)}
@@ -310,7 +335,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
         {agents.map((a) => (
           <div key={a} style={{ width: colW, textAlign: 'center' }}>
             <button
-              onClick={() => setFocus((f) => (f === a ? null : a))}
+              onClick={() => toggleFocus(a)}
               style={{
                 fontWeight: focus === a ? 'bold' : 'normal',
                 color: 'black',
@@ -362,7 +387,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
                 y={b.y + 2}
                 textAnchor="start"
                 dominantBaseline="hanging"
-                fontSize={12}
+                fontSize={FONT.label}
                 fontWeight="bold"
                 fill={eventColor}
               >
@@ -380,7 +405,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
           const ownCell = cellOf(model, a, model.true_world)
           const others = agents.filter((j) => j !== a)
           return (
-            <div key={a} style={{ width: colW, padding: '2px' }}>
+            <div key={a} style={{ width: colW, padding: '2px', fontSize: `${FONT.small}px` }}>
               <div>
                 considers:{' '}
                 {ownCell.map((w, i) => (

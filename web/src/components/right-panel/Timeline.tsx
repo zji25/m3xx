@@ -1,6 +1,7 @@
 import { chartGeom } from '../../chart'
 import { agentColor } from '../../colors'
 import { parseQ, type Round } from '../../trace'
+import { FONT } from '../../styles'
 import { PosteriorGuides } from './PosteriorGuides'
 
 // each agent's posterior at the true world by round, one colour per agent
@@ -15,10 +16,10 @@ export function Timeline(props: { rounds: Round[]; roundIndex: number }) {
         {/* axes: posterior 0 at the bottom, 1 at the top */}
         <line x1={pad} y1={yFor(0)} x2={w - pad} y2={yFor(0)} stroke="black" />
         <line x1={pad} y1={yFor(0)} x2={pad} y2={yFor(1)} stroke="black" />
-        <text x={2} y={yFor(1) + 4} fontSize={10}>
+        <text x={2} y={yFor(1) + 4} fontSize={FONT.small}>
           1
         </text>
-        <text x={2} y={yFor(0) + 4} fontSize={10}>
+        <text x={2} y={yFor(0) + 4} fontSize={FONT.small}>
           0
         </text>
 
@@ -54,7 +55,7 @@ export function Timeline(props: { rounds: Round[]; roundIndex: number }) {
       </svg>
       <div
         style={{
-          fontSize: '11px',
+          fontSize: `${FONT.small}px`,
           width: w,
           display: 'flex',
           flexWrap: 'wrap',
