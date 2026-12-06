@@ -32,7 +32,7 @@ export function TopBar(props: {
     onLast,
   } = props
 
-  const summary = `E = ${asSet(model.event)} \u00b7 \u03c9* = ${model.true_world}`
+  const summary = `A = ${asSet(model.event)} \u00b7 \u03c9* = ${model.true_world}`
 
   return (
     <div style={{ borderBottom: '1px solid', padding: '4px' }}>

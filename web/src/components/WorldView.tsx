@@ -17,14 +17,14 @@ import type { Round } from '../trace'
 // perspective lens: the god view (no agent focused) is unchanged. focusing
 // agent i dims the diagram to what the world looks like to i:
 //   - full emphasis: Ki, the worlds i still considers possible (its own cell
-//     of the true world, restricted to S)
+//     of the true world, restricted to Sₜ)
 //   - half emphasis: the worlds i thinks some other agent might still
 //     consider (one step out: the other agents' cells of the worlds in Ki).
 //     these are exactly the worlds i is unsure about at the next level, and
 //     they fade away as announcements make the agents agree
 //   - everything else is dimmed right down
 //
-// worlds removed from S are dashed, faded and struck. the true world is
+// worlds removed from Sₜ are dashed, faded and struck. the true world is
 // marked *, event worlds with an open dot. schematic only: no colour, the
 // lens is pure opacity
 export function WorldView(props: { model: ModelInput; round: Round }) {
@@ -54,6 +54,9 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
 
   const struck = (present: boolean) =>
     present ? undefined : { textDecoration: 'line-through' as const }
+
+  // agent number as a subscript, so the readout reads q₁, q₂, …
+  const sub = (n: number) => String(n).replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[+d])
 
   // Ki: the worlds the focused agent still considers possible
   const possible =
@@ -87,7 +90,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
     focus === null ? 1 : Math.max(...cell.map(lens))
 
   // the distinct cells agent i thinks agent j might be in: group Ki by j's
-  // cell, restricted to S. one entry when i knows j's cell, several when i
+  // cell, restricted to Sₜ. one entry when i knows j's cell, several when i
   // cannot tell them apart. replaces the old line, which showed j's cell of
   // the true world (where j actually is) instead of i's belief about j
   const beliefCells = (i: number, j: number): string[][] => {
@@ -118,7 +121,9 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
             >
               {focus === a ? '\u25b8 ' : ''}agent {a + 1}
             </button>
-            <div style={{ fontSize: '18px' }}>{round.posteriors[a]}</div>
+            <div style={{ fontSize: '18px' }}>
+              q{sub(a + 1)} = {round.posteriors[a]}
+            </div>
             <div>at &omega;* = {model.true_world}</div>
           </div>
         ))}
