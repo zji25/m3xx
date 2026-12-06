@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use crate::error::ModelError;
 use crate::ratio::Q;
 
-/// v1 supports exactly two agents
-pub const NUM_AGENTS: usize = 2;
+/// the dynamics need at least two agents
+pub const MIN_AGENTS: usize = 2;
 
 /// the model as it arrives from json. worlds are referred to by label.
 /// agents are indexed from 0: index 0 is agent 1 in mathematical notation
@@ -44,7 +44,7 @@ impl Model {
     /// checks the input and builds the index-based model. must reject, with
     /// the matching `ModelError` and checked in this order: no worlds;
     /// duplicate labels; prior length mismatch; non-positive weights; weights
-    /// not summing to exactly 1; partition count other than `NUM_AGENTS`;
+    /// not summing to exactly 1; fewer than `MIN_AGENTS` partitions;
     /// unknown labels in partitions, event or true world; empty cells; a world
     /// listed more than once in one agent's partition (same or different
     /// cells); a world in no cell of some agent. an empty event is valid
@@ -79,9 +79,9 @@ impl Model {
             return Err(ModelError::PriorSum(sum.to_string()));
         }
 
-        if input.partitions.len() != NUM_AGENTS {
+        if input.partitions.len() < MIN_AGENTS {
             return Err(ModelError::AgentCount {
-                expected: NUM_AGENTS,
+                expected: MIN_AGENTS,
                 got: input.partitions.len(),
             });
         }
@@ -124,7 +124,7 @@ impl Model {
             }
         }
 
-        let mut cell_of = vec![vec![usize::MAX; n]; NUM_AGENTS];
+        let mut cell_of = vec![vec![usize::MAX; n]; input.partitions.len()];
         for (agent, partition) in cells.iter().enumerate() {
             for (c, cell) in partition.iter().enumerate() {
                 for &world in cell {
