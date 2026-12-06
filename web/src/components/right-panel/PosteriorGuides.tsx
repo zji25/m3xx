@@ -35,7 +35,7 @@ export function PosteriorGuides(props: {
           y={yFor(g.v) + 4}
           fontSize={FONT.small}
           textAnchor={anchor}
-          fill={g.shared ? 'black' : agentColor(g.agent)}
+          fill={g.shared ? 'black' : agentColor(g.agent, round.posteriors.length)}
         >
           {q}
         </text>

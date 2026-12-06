@@ -52,7 +52,7 @@ export function ConvergenceFunnel(props: { rounds: Round[]; roundIndex: number }
           <polyline
             key={agent}
             fill="none"
-            stroke={agentColor(agent)}
+            stroke={agentColor(agent, numAgents)}
             strokeWidth={2.5}
             points={rounds
               .map((r) => `${xFor(r.round)},${yFor(parseQ(r.posteriors[agent]))}`)

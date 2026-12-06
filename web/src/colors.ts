@@ -1,9 +1,19 @@
 // per-agent palette, shared by the stage and timelines so each agent keeps
 // one colour. cycles when agents outnumber hues
 
-const agentHues = ['#FA0080', '#00DDFA', '#FADD00', '#A59837', '#7A3D5D', '#3D737A']
+const agentHues = ['#3D737A', '#7A3D5D', '#A59837', '#FA0080', '#00DDFA', '#FADD00']
 
-export const agentColor = (agent: number) => agentHues[agent % agentHues.length]
+// start hue per model size: the triangular number n*(n-1)/2 mod hue count
+const startHue = (numAgents: number) =>
+  ((numAgents * (numAgents - 1)) / 2) % agentHues.length
+
+// precomputed start for n = 1..9
+const startHues = Array.from({ length: 9 }, (_, i) => startHue(i + 1))
+
+export const agentColor = (agent: number, numAgents: number) => {
+  const start = startHues[numAgents - 1] ?? startHue(numAgents)
+  return agentHues[(start + agent) % agentHues.length]
+}
 
 // mix a hue toward its own grey by `keep` in [0, 1]: keep = 1 leaves the
 // colour untouched, keep = 0 collapses it to its luminance grey. the agent's

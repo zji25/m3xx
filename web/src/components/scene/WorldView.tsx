@@ -271,7 +271,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
         {/* flat fill in each agent's hue: the god's view is fixed structure,
             not posterior (that tint is in the agent's view below) */}
         {cellBackgrounds(
-          (agent) => agentColor(agent),
+          (agent) => agentColor(agent, numAgents),
           () => 0.15,
         )}
         {/* ω* highlight: a band behind the ω* row, wider than the box */}
@@ -318,7 +318,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
               style={{
                 fontWeight: focus === a ? 'bold' : 'normal',
                 color: 'black',
-                background: agentColor(a),
+                background: agentColor(a, numAgents),
                 border: '1px solid black',
                 borderRadius: '3px',
                 padding: '2px 8px',
@@ -337,7 +337,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
           gutter or ω labels */}
       <svg width={svgW} height={svgHeight}>
         {/* cells under the lens: vivid = in the focused agent's mind */}
-        {cellBackgrounds((agent, w) => desaturate(agentColor(agent), lens(w)))}
+        {cellBackgrounds((agent, w) => desaturate(agentColor(agent, numAgents), lens(w)))}
         {cellLabels(cellOpacity)}
         {/* event A: a border-only bracket per run, before the box border so
             they tuck behind where they overlap */}
