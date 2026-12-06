@@ -11,17 +11,18 @@ export function useTrace(model: ModelInput): {
   trace: Trace | null
   error: string | null
 } {
-  const [trace, setTrace] = useState<Trace | null>(null)
+  const [result, setResult] = useState<{ model: ModelInput; trace: Trace } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     init()
       .then(() => {
         const json = run_json(JSON.stringify(model))
-        setTrace(JSON.parse(json) as Trace)
+        setResult({ model, trace: JSON.parse(json) as Trace })
       })
       .catch((e) => setError(String(e)))
   }, [model])
 
-  return { trace, error }
+  // a stale trace may not fit the new model
+  return { trace: result?.model === model ? result.trace : null, error }
 }

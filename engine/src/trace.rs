@@ -26,6 +26,13 @@ pub struct Round {
     pub cell_posteriors: Vec<Vec<Option<Q>>>,
     /// common-knowledge component of the true world
     pub common_knowledge: Vec<String>,
+    /// one per agent: Pi(ω*) ∩ Sₜ, the worlds agent i still considers possible.
+    /// the single cell of the diagonal `belief_cells[i][i]`
+    pub info_cells: Vec<Vec<String>>,
+    /// `belief_cells[i][j]` = the distinct cells of j, restricted to Sₜ, that
+    /// agent i considers possible at ω*: i's belief about j's information,
+    /// each cell a list of worlds. the diagonal i == j is i's own cell
+    pub belief_cells: Vec<Vec<Vec<Vec<String>>>>,
     /// no announcement by any agent can remove a world any more
     pub stable: bool,
     /// one per agent: what it would announce next and what that would remove
@@ -69,6 +76,21 @@ pub fn build_round(model: &Model, step: &Step) -> Round {
             state,
             model.true_world,
         )),
+        info_cells: (0..model.num_agents())
+            .map(|agent| model.labels_of(&engine::info_cell(model, state, agent, model.true_world)))
+            .collect(),
+        belief_cells: (0..model.num_agents())
+            .map(|i| {
+                (0..model.num_agents())
+                    .map(|j| {
+                        engine::belief_cells(model, state, i, j, model.true_world)
+                            .iter()
+                            .map(|cell| model.labels_of(cell))
+                            .collect()
+                    })
+                    .collect()
+            })
+            .collect(),
         stable: engine::is_stable(model, state),
         previews: (0..model.num_agents())
             .map(|agent| announcement(model, &engine::preview(model, state, agent)))

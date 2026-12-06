@@ -134,6 +134,37 @@ fn example_a_common_knowledge_is_whole_public_set() {
 }
 
 #[test]
+fn example_a_belief_cells_sharpen_as_public_set_shrinks() {
+    let trace = run(&model(EXAMPLE_A)).unwrap();
+    let r0 = &trace.rounds[0];
+    assert_eq!(r0.belief_cells[0][1], vec![labels(&["1", "2", "3", "4"])]);
+    assert_eq!(
+        r0.belief_cells[1][0],
+        vec![labels(&["1", "2", "3"]), labels(&["4", "5", "6"])]
+    );
+    let last = trace.rounds.last().unwrap();
+    assert_eq!(last.belief_cells[0][1], vec![labels(&["1", "2", "3"])]);
+    assert_eq!(last.belief_cells[1][0], vec![labels(&["1", "2", "3"])]);
+}
+
+#[test]
+fn example_a_info_cells_shrink_with_public_set() {
+    let trace = run(&model(EXAMPLE_A)).unwrap();
+    let r0 = &trace.rounds[0];
+    assert_eq!(r0.info_cells[0], labels(&["1", "2", "3"]));
+    assert_eq!(r0.info_cells[1], labels(&["1", "2", "3", "4"]));
+    let last = trace.rounds.last().unwrap();
+    assert_eq!(last.public_set, labels(&["1", "2", "3"]));
+    assert_eq!(last.info_cells[0], labels(&["1", "2", "3"]));
+    assert_eq!(last.info_cells[1], labels(&["1", "2", "3"]));
+    for round in &trace.rounds {
+        for (i, cell) in round.info_cells.iter().enumerate() {
+            assert_eq!(vec![cell.clone()], round.belief_cells[i][i], "round {}", round.round);
+        }
+    }
+}
+
+#[test]
 fn example_b_instant_agreement() {
     let trace = run(&model(EXAMPLE_B)).unwrap();
     assert_eq!(announcements(&trace), vec![(0, "1/2".to_string(), labels(&[]))]);
