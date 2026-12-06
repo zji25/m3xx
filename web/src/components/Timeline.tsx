@@ -1,27 +1,13 @@
+import { chartGeom } from '../chart'
+import { agentColor } from '../colors'
 import { parseQ, type Round } from '../trace'
+import { PosteriorGuides } from './PosteriorGuides'
 
-// the posterior chart. it plots each agent's posterior at the true world by
-// round; agents are told apart by stroke dash, not colour (schematic v1). a
-// vertical marker shows the current round. round navigation lives in the top
-// bar
+// each agent's posterior at the true world by round, one colour per agent
+// (shared with the stage). a vertical marker shows the current round
 export function Timeline(props: { rounds: Round[]; roundIndex: number }) {
   const { rounds, roundIndex } = props
-  const numAgents = rounds[0].posteriors.length
-  const maxRound = rounds.length - 1
-
-  const w = 320
-  const h = 120
-  const pad = 24
-  const xFor = (i: number) =>
-    maxRound === 0 ? pad : pad + (i * (w - 2 * pad)) / maxRound
-  const yFor = (v: number) => h - pad - v * (h - 2 * pad)
-
-  // agents are told apart by stroke dash, not colour. cycles if there are
-  // more agents than patterns
-  const dashes = [undefined, '4 3', '1 2', '6 2 1 2', '2 4']
-  const dashFor = (agent: number) => dashes[agent % dashes.length]
-  const dashName = (agent: number) =>
-    agent === 0 ? 'solid' : `dash ${dashFor(agent)}`
+  const { w, h, pad, numAgents, xFor, yFor } = chartGeom(rounds)
 
   return (
     <div>
@@ -36,12 +22,21 @@ export function Timeline(props: { rounds: Round[]; roundIndex: number }) {
           0
         </text>
 
+        {/* current-round posteriors, up the right axis */}
+        <PosteriorGuides
+          round={rounds[roundIndex]}
+          w={w}
+          h={h}
+          pad={pad}
+          side="right"
+        />
+
         {Array.from({ length: numAgents }, (_, agent) => (
           <polyline
             key={agent}
             fill="none"
-            stroke="black"
-            strokeDasharray={dashFor(agent)}
+            stroke={agentColor(agent)}
+            strokeWidth={2.5}
             points={rounds
               .map((r) => `${xFor(r.round)},${yFor(parseQ(r.posteriors[agent]))}`)
               .join(' ')}
@@ -57,13 +52,16 @@ export function Timeline(props: { rounds: Round[]; roundIndex: number }) {
           strokeDasharray="1 2"
         />
       </svg>
-      <div style={{ fontSize: '11px', width: w }}>
-        posterior by round (
-        {Array.from(
-          { length: numAgents },
-          (_, a) => `${dashName(a)}: agent ${a + 1}`,
-        ).join(', ')}
-        )
+      <div
+        style={{
+          fontSize: '11px',
+          width: w,
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '2px 10px',
+        }}
+      >
+        <span>posterior by round</span>
       </div>
     </div>
   )
