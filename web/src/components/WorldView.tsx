@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { agentColor } from '../colors'
 import { asSet, cellOf, type ModelInput } from '../model'
 import { parseQ, type Round } from '../trace'
 
@@ -66,10 +67,6 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
   // agent number as a subscript, so the readout reads q₁, q₂, …
   const sub = (n: number) => String(n).replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[+d])
 
-  // colour encodes agent identity: one muted hue per agent, cycled when there
-  // are more agents than hues
-  const agentHues = ['#3b6ea5', '#a65420', '#3f7d4e', '#6d4aa0', '#596673']
-  const agentColor = (agent: number) => agentHues[agent % agentHues.length]
 
   // prior weight per world, a grayscale gutter block: darker = more probable,
   // normalised to the heaviest world. independent of the lens and removals

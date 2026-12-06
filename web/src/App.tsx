@@ -6,12 +6,14 @@ import { TopBar } from './components/TopBar'
 import { WorldView } from './components/WorldView'
 import { Conversation } from './components/Conversation'
 import { Timeline } from './components/Timeline'
+import { ConvergenceFunnel } from './components/ConvergenceFunnel'
 
 // v1 layout: top bar, then the stage (the world view with
 // each agent's readout merged into its own column), then the conversation,
-// then the reserved "who speaks next" slot (empty in v1), then the timeline
-// and chart. auto mode only: the trace is computed once per model and the ui
-// chooses which round to show. works for any number of agents >= 2
+// then the reserved "who speaks next" slot (empty in v1). the right column
+// stacks the line chart over the convergence funnel. auto mode only: the
+// trace is computed once per model and the ui chooses which round to show.
+// works for any number of agents >= 2
 function App() {
   const [selected, setSelected] = useState(EXAMPLES[0].name)
   const [roundIndex, setRoundIndex] = useState(0)
@@ -70,8 +72,17 @@ function App() {
           </div>
         </div>
 
-        <div style={{ marginLeft: 'auto' }}>
+        {/* right column: line chart over convergence funnel */}
+        <div
+          style={{
+            marginLeft: 'auto',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+          }}
+        >
           <Timeline rounds={trace.rounds} roundIndex={index} />
+          <ConvergenceFunnel rounds={trace.rounds} roundIndex={index} />
         </div>
       </div>
     </main>
