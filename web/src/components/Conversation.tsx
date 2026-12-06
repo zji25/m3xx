@@ -22,22 +22,32 @@ export function Conversation(props: {
   const { model, rounds, currentIndex, agreed } = props
   const shown = rounds.slice(0, currentIndex + 1)
   const round0 = rounds[0]
+  const numAgents = model.partitions.length
   const atEnd = currentIndex === rounds.length - 1
   const last = shown[shown.length - 1]
 
   const sees = (agent: number) =>
     `agent ${agent + 1} sees ${asSet(cellOf(model, agent, model.true_world))}, posterior ${round0.posteriors[agent]}`
 
+  // spread speakers left to right by index: agent 0 left, last agent right,
+  // the rest in between
+  const sideOf = (agent: number): 'left' | 'center' | 'right' => {
+    if (numAgents <= 1) return 'left'
+    const t = agent / (numAgents - 1)
+    return t < 0.5 ? 'left' : t > 0.5 ? 'right' : 'center'
+  }
+
   return (
     <div style={{ border: '1px solid', padding: '4px' }}>
       <div style={{ fontStyle: 'italic' }}>
-        round 0: {sees(0)}; {sees(1)}
+        round 0:{' '}
+        {model.partitions.map((_, a) => (a === 0 ? '' : '; ') + sees(a)).join('')}
       </div>
 
       {shown.map((r) => {
         if (!r.announcement) return null
         const a = r.announcement
-        const side = a.agent === 0 ? 'left' : 'right'
+        const side = sideOf(a.agent)
         return (
           <div key={r.round} style={{ textAlign: side, marginTop: '4px' }}>
             <div>

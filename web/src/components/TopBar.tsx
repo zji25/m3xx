@@ -1,10 +1,12 @@
 import { asSet, type ModelInput } from '../model'
 
-// top bar: app name, the model name and a one-line summary, the mode switch
-// (auto / manual, manual disabled in v1) and the step controls. all plain
-// for now; layout polish comes later
+// top bar, two lines: first the app name, the example picker and the model
+// summary; then the mode switch (auto / manual, manual disabled in v1) and
+// the step controls. all plain for now; layout polish comes later
 export function TopBar(props: {
-  modelName: string
+  examples: { name: string }[]
+  selected: string
+  onSelect: (name: string) => void
   model: ModelInput
   mode: 'auto' | 'manual'
   onMode: (mode: 'auto' | 'manual') => void
@@ -16,7 +18,9 @@ export function TopBar(props: {
   onLast: () => void
 }) {
   const {
-    modelName,
+    examples,
+    selected,
+    onSelect,
     model,
     mode,
     onMode,
@@ -28,14 +32,31 @@ export function TopBar(props: {
     onLast,
   } = props
 
-  const summary = `${modelName} \u00b7 E = ${asSet(model.event)} \u00b7 \u03c9* = ${model.true_world}`
+  const summary = `E = ${asSet(model.event)} \u00b7 \u03c9* = ${model.true_world}`
 
   return (
     <div style={{ borderBottom: '1px solid', padding: '4px' }}>
-      <b>m3xx</b>
-      <span style={{ marginLeft: '12px' }}>{summary}</span>
-      <span style={{ marginLeft: '12px' }}>
-        mode:{' '}
+      {/* app name, example picker, model summary */}
+      <div>
+        <b>m3xx</b>
+        <select
+          value={selected}
+          onChange={(e) => onSelect(e.target.value)}
+          style={{ marginLeft: '12px' }}
+        >
+          {examples.map((e) => (
+            <option key={e.name} value={e.name}>
+              {e.name}
+            </option>
+          ))}
+        </select>
+        <span style={{ marginLeft: '12px' }}>{summary}</span>
+      </div>
+
+      {/* mode switch and step controls */}
+      <div>
+        <span>
+          mode:{' '}
         <label>
           <input
             type="radio"
@@ -73,6 +94,7 @@ export function TopBar(props: {
           &gt;|
         </button>
       </span>
+      </div>
     </div>
   )
 }
