@@ -6,6 +6,7 @@ import { TopBar } from './components/TopBar'
 import { LeftPanel } from './components/LeftPanel'
 import { Scene } from './components/scene/Scene'
 import { RightPanel } from './components/right-panel/RightPanel'
+import { RawDump } from './components/RawDump'
 
 // wires the trace to the ui. auto mode only: the trace is computed once per
 // model and the ui just picks which round to show. any number of agents >= 1
@@ -14,7 +15,7 @@ function App() {
   const [roundIndex, setRoundIndex] = useState(0)
 
   const model = (EXAMPLES.find((e) => e.name === selected) ?? EXAMPLES[0]).model
-  const { trace, error } = useTrace(model)
+  const { trace, calls, error } = useTrace(model)
 
   if (error) return <pre style={{ color: 'crimson' }}>{error}</pre>
   if (!trace) return <div>loading&hellip;</div>
@@ -58,6 +59,8 @@ function App() {
             currentIndex={index}
             agreed={trace.agreed}
           />
+
+          <RawDump calls={calls} roundIndex={index} />
 
           <RightPanel
             rounds={trace.rounds}
