@@ -3,7 +3,7 @@
 //! all functions are pure. who speaks is always an input: protocols such as
 //! round robin, or a user clicking an agent, live outside these functions
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 
 use num_rational::BigRational;
 use num_traits::Zero;
@@ -188,6 +188,48 @@ pub fn common_knowledge_component(
         }
     }
     component
+}
+
+/// the knowledge regress of `agent` at `world`: the depth at which each world
+/// enters it, indexed by world. depth 1 is Pi(ω) ∩ Sₜ, and depth k + 1 adds
+/// every agent's cell, within Sₜ, of each world at depth k. an event is known
+/// to depth k ("i knows that everyone knows that …", k levels) iff it holds
+/// every world of depth ≤ k. the reached worlds are exactly
+/// `common_knowledge_component`; all others get `None`
+pub fn knowledge_depths(
+    model: &Model,
+    state: &State,
+    agent: usize,
+    world: usize,
+) -> Vec<Option<usize>> {
+    let mut depth = vec![None; model.num_worlds()];
+    let mut expanded: Vec<Vec<bool>> = model
+        .cells
+        .iter()
+        .map(|partition| vec![false; partition.len()])
+        .collect();
+    expanded[agent][model.cell_of[agent][world]] = true;
+    let mut queue = VecDeque::new();
+    for w in info_cell(model, state, agent, world) {
+        depth[w] = Some(1);
+        queue.push_back(w);
+    }
+    while let Some(w) = queue.pop_front() {
+        let next = depth[w].expect("queued worlds have a depth") + 1;
+        for j in 0..model.num_agents() {
+            let cell = model.cell_of[j][w];
+            if std::mem::replace(&mut expanded[j][cell], true) {
+                continue;
+            }
+            for &v in &model.cells[j][cell] {
+                if state.public_set.contains(&v) && depth[v].is_none() {
+                    depth[v] = Some(next);
+                    queue.push_back(v);
+                }
+            }
+        }
+    }
+    depth
 }
 
 /// Pi(ω) ∩ Sₜ: `agent`'s information cell at `world` restricted to the public

@@ -24,6 +24,10 @@ export interface Round {
   // belief_cells[i][j]: the distinct cells of j (within Sₜ) that agent i
   // considers possible at ω*. the diagonal i == j is i's own cell
   belief_cells: string[][][][]
+  // knowledge_depths[i][w]: the depth at which world w (model order) enters
+  // agent i's knowledge regress at ω*, or null when never. the reached worlds
+  // are common_knowledge
+  knowledge_depths: (number | null)[][]
   stable: boolean
   // one per agent: what it would announce next and what that removes
   previews: Announcement[]

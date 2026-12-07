@@ -33,6 +33,10 @@ pub struct Round {
     /// agent i considers possible at ω*: i's belief about j's information,
     /// each cell a list of worlds. the diagonal i == j is i's own cell
     pub belief_cells: Vec<Vec<Vec<Vec<String>>>>,
+    /// `knowledge_depths[i][w]` = the depth at which world w (in model order)
+    /// enters agent i's knowledge regress at ω*, or null when it never does.
+    /// the reached worlds are `common_knowledge`
+    pub knowledge_depths: Vec<Vec<Option<usize>>>,
     /// no announcement by any agent can remove a world any more
     pub stable: bool,
     /// one per agent: what it would announce next and what that would remove
@@ -90,6 +94,9 @@ pub fn build_round(model: &Model, step: &Step) -> Round {
                     })
                     .collect()
             })
+            .collect(),
+        knowledge_depths: (0..model.num_agents())
+            .map(|agent| engine::knowledge_depths(model, state, agent, model.true_world))
             .collect(),
         stable: engine::is_stable(model, state),
         previews: (0..model.num_agents())

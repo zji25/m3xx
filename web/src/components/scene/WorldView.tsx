@@ -17,12 +17,15 @@ import { useNumberKeys } from '../../useKeys'
 //   - a footer: per agent, the worlds it still considers and the cells it
 //     thinks each other agent might be in
 //
-// perspective lens: focusing agent i grades the agent's view by distance from
-// i's mind — full colour for Ki (i's cell of ω* within Sₜ), half grey one step
-// out (others' cells of Ki, fading as they agree), grey beyond
+// perspective lens: focusing agent i grades the agent's view by i's knowledge
+// regress at depth k — full colour for Ki (i's cell of ω* within Sₜ, depth
+// 1), half grey up to depth k (some agent's cell of a world one depth less),
+// grey beyond. at k = ∞ the lit worlds are Mₜ, the common-knowledge
+// component; worlds of Sₜ outside it are never lit
 //
-// worlds out of Sₜ are faded and struck; ω* is marked *. the posterior tint
-// (darker = surer of A) is in the agent's view only
+// god's view only: ω*, marked *.
+// agent's view only: Sₜ (worlds out of it are struck) and the posterior tint
+// (darker = surer of A)
 
 // stage geometry: the left region (prior gutter + ω labels) then one
 // fixed-width column per agent. leftW is where the columns begin
@@ -47,6 +50,8 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
   // number keys 1..n focus an agent, toggling off when it is already focused
   const toggleFocus = (a: number) => setFocus((f) => (f === a ? null : a))
   useNumberKeys(numAgents, toggleFocus)
+  // lens depth k, Infinity for ∞. 2 by default: Ki and one step out
+  const [depth, setDepth] = useState(2)
 
   const totalW = stageWidth(numAgents)
   const colCenter = (agent: number) => leftW + colW * agent + colW / 2
@@ -130,32 +135,23 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
   const weightShade = (i: number) =>
     maxWeight > 0 ? 0.12 + 0.76 * (weights[i] / maxWeight) : 0
 
-  // Ki: the worlds the focused agent still considers possible (Pi(ω*) ∩ Sₜ)
-  const possible = focus === null ? null : new Set(round.info_cells[focus])
-
-  // one step out from Ki: worlds the focused agent thinks another agent might
-  // still consider
-  const reachable =
-    focus === null || possible === null
-      ? null
-      : new Set(
-          [...possible].flatMap((w) =>
-            agents
-              .filter((j) => j !== focus)
-              .flatMap((j) => cellOf(model, j, w).filter((v) => inS.has(v))),
-          ),
-        )
+  // depth at which each world enters the focused agent's knowledge regress,
+  // or null when it never does (outside Mₜ). depth 1 is Ki
+  const depths = focus === null ? null : round.knowledge_depths[focus]
+  const depthOf = (w: string) => depths?.[model.worlds.indexOf(w)] ?? null
+  // the regress reaches Mₜ at maxDepth, so any deeper k shows the same
+  const maxDepth = Math.max(1, ...(depths ?? []).map((d) => d ?? 0))
+  const k = Math.min(depth, maxDepth)
 
   // lens weight in [0, 1]: sets the cell hue's saturation and fades labels in
   // the agent's view; always 1 in the god's view
   const lens = (w: string): number => {
     if (focus === null) return 1
-    if (possible!.has(w)) return 1
-    if (reachable!.has(w)) return 0.5
+    const d = depthOf(w)
+    if (d === 1) return 1
+    if (d !== null && d <= k) return 0.5
     return 0.12
   }
-  // base opacity, lens-free: full unless the world has left Sₜ
-  const baseOpacity = (w: string) => (inS.has(w) ? 1 : 0.35)
   // a cell label is as visible as its most-emphasised world
   const cellOpacity = (cell: string[]) =>
     focus === null ? 1 : Math.max(...cell.map(lens))
@@ -249,7 +245,6 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
             textAnchor="end"
             fontSize={FONT.tiny}
             fill="#999"
-            opacity={baseOpacity(w)}
           >
             {model.prior[i]}
           </text>
@@ -284,25 +279,18 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
           fillOpacity={0.25}
           stroke="none"
         />
-        {model.worlds.map((w) => {
-          const y = worldY.get(w)!
-          const present = inS.has(w)
-          const label = w + (w === model.true_world ? '*' : '')
-          return (
-            <text
-              key={w}
-              x={priorW + labelW / 2}
-              y={y + 4}
-              textAnchor="middle"
-              fontSize={FONT.small}
-              fill="black"
-              opacity={baseOpacity(w)}
-              style={struck(present)}
-            >
-              {label}
-            </text>
-          )
-        })}
+        {model.worlds.map((w) => (
+          <text
+            key={w}
+            x={priorW + labelW / 2}
+            y={worldY.get(w)! + 4}
+            textAnchor="middle"
+            fontSize={FONT.small}
+            fill="black"
+          >
+            {w + (w === model.true_world ? '*' : '')}
+          </text>
+        ))}
 
         {cellLabels(() => 1)}
         {columnsBorder()}
@@ -333,9 +321,93 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
         ))}
       </div>
 
-      {/* agent's view: the same cells under the lens (full when none), no
-          gutter or ω labels */}
+      {/* the k and ω glyphs, sitting right above the stage as in the god's
+          view, then the depth control. always rendered so focusing does not
+          shift the stage */}
+      <div
+        style={{
+          display: 'flex',
+          height: '24px',
+          fontSize: `${FONT.small}px`,
+        }}
+      >
+        <div style={{ width: priorW, textAlign: 'center', alignSelf: 'flex-end' }}>
+          {focus === null ? '' : 'k'}
+        </div>
+        <div style={{ width: labelW, textAlign: 'center', alignSelf: 'flex-end' }}>
+          &omega;
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+          {focus === null ? (
+            <span style={{ color: '#999' }}>
+              focus an agent to step through its knowledge depths
+            </span>
+          ) : (
+            <>
+              depth k:
+              {[...Array.from({ length: maxDepth - 1 }, (_, i) => i + 1), Infinity].map(
+                (n) => {
+                  const active = n === Infinity ? k === maxDepth : k === n
+                  return (
+                    <button
+                      key={n}
+                      onClick={() => setDepth(n)}
+                      style={{
+                        fontWeight: active ? 'bold' : 'normal',
+                        color: 'black',
+                        background: active ? '#ddd' : 'white',
+                        border: '1px solid black',
+                        borderRadius: '3px',
+                        padding: '0 6px',
+                      }}
+                    >
+                      {n === Infinity ? '\u221e' : n}
+                    </button>
+                  )
+                },
+              )}
+              <span style={{ color: '#999' }}>
+                &infin; = M{sub(round.round)}, reached at depth {maxDepth}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* agent's view: ω labels and cells under the lens (full when none) */}
       <svg width={svgW} height={svgHeight}>
+        {/* depth k at which each world enters the focused agent's regress,
+            grey past the chosen k */}
+        {model.worlds.map((w) => {
+          const d = depthOf(w)
+          return d === null ? null : (
+            <text
+              key={`depth-${w}`}
+              x={priorW / 2}
+              y={worldY.get(w)! + 4}
+              textAnchor="middle"
+              fontSize={FONT.tiny}
+              fill={d <= k ? 'black' : '#bbb'}
+            >
+              {d}
+            </text>
+          )
+        })}
+        {/* struck when out of Sₜ, faded by the lens only */}
+        {model.worlds.map((w) => (
+          <text
+            key={`agent-label-${w}`}
+            x={priorW + labelW / 2}
+            y={worldY.get(w)! + 4}
+            textAnchor="middle"
+            fontSize={FONT.small}
+            fill="black"
+            opacity={lens(w)}
+            style={struck(inS.has(w))}
+          >
+            {w}
+          </text>
+        ))}
         {/* cells under the lens: vivid = in the focused agent's mind */}
         {cellBackgrounds((agent, w) => desaturate(agentColor(agent, numAgents), lens(w)))}
         {cellLabels(cellOpacity)}
