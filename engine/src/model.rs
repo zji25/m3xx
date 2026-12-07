@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use crate::error::ModelError;
 use crate::ratio::Q;
 
-/// the dynamics need at least two agents
-pub const MIN_AGENTS: usize = 2;
+/// the dynamics need at least one agent
+pub const MIN_AGENTS: usize = 1;
 
 /// the model as it arrives from json. worlds are referred to by label.
 /// agents are indexed from 0: index 0 is agent 1 in mathematical notation

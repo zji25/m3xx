@@ -8,7 +8,7 @@ import { Scene } from './components/scene/Scene'
 import { RightPanel } from './components/right-panel/RightPanel'
 
 // wires the trace to the ui. auto mode only: the trace is computed once per
-// model and the ui just picks which round to show. any number of agents >= 2
+// model and the ui just picks which round to show. any number of agents >= 1
 function App() {
   const [selected, setSelected] = useState(EXAMPLES[0].name)
   const [roundIndex, setRoundIndex] = useState(0)

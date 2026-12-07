@@ -6,11 +6,12 @@ import { FONT } from '../../styles'
 // hides them again.
 //   - a system line for round 0: what each agent privately sees (its cell of
 //     the true world) and its starting posterior
-//   - one message per announcement: agent 1 on the left, agent 2 on the
-//     right, "my estimate is v", plus a reasoning line naming the worlds it
-//     rules out
+//   - one message per announcement: the speaker's column places it left to
+//     right by agent index, "my estimate is v", plus a reasoning line naming
+//     the worlds it rules out
 //   - a closing system line once the run is stable and the shown rounds
-//     reach the end
+//     reach the end. a single agent has no one to agree with, so it just
+//     reads "stable at v"
 //
 // the richer reasoning line ("in {7,8,9} i would have said 0")
 // needs a per-world recomputation; for v1 the removed set stands in for it
@@ -65,7 +66,9 @@ export function Conversation(props: {
 
       {atEnd && last?.stable && (
         <div style={{ fontStyle: 'italic', marginTop: '4px' }}>
-          {agreed
+          {numAgents === 1
+            ? `stable at ${last.posteriors[0]}`
+            : agreed
             ? `agents agree on ${last.posteriors[0]}`
             : 'stable, but the agents disagree'}
         </div>

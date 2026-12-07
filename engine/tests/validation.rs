@@ -73,10 +73,17 @@ fn rejects_prior_not_summing_to_one() {
 }
 
 #[test]
-fn rejects_wrong_agent_count() {
+fn single_agent_is_accepted() {
     let mut m = valid();
     m.partitions.pop();
-    assert_eq!(run(&m).unwrap_err(), ModelError::AgentCount { expected: 2, got: 1 });
+    assert!(run(&m).is_ok());
+}
+
+#[test]
+fn rejects_wrong_agent_count() {
+    let mut m = valid();
+    m.partitions.clear();
+    assert_eq!(run(&m).unwrap_err(), ModelError::AgentCount { expected: 1, got: 0 });
 }
 
 #[test]
@@ -145,9 +152,9 @@ fn rejects_duplicate_world_before_prior_length() {
 #[test]
 fn rejects_wrong_agent_count_before_unknown_world() {
     let mut m = valid();
-    m.partitions.pop();
-    m.partitions[0][0].push(s("9"));
-    assert_eq!(run(&m).unwrap_err(), ModelError::AgentCount { expected: 2, got: 1 });
+    m.partitions.clear();
+    m.event.push(s("9"));
+    assert_eq!(run(&m).unwrap_err(), ModelError::AgentCount { expected: 1, got: 0 });
 }
 
 #[test]

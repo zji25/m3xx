@@ -5,8 +5,8 @@ import { ConvergenceFunnel } from './ConvergenceFunnel'
 import { RoundControls } from './RoundControls'
 
 // the right column: the posterior-by-round line chart over the convergence
-// funnel, then the mode switch and round clicker. the home for the
-// interactive controls that will grow here later
+// funnel (two or more agents only), then the mode switch and round clicker.
+// the home for the interactive controls that will grow here later
 export function RightPanel(props: {
   rounds: Round[]
   roundIndex: number
@@ -28,7 +28,10 @@ export function RightPanel(props: {
       }}
     >
       <Timeline rounds={rounds} roundIndex={roundIndex} />
-      <ConvergenceFunnel rounds={rounds} roundIndex={roundIndex} />
+      {/* one agent has no spread to show */}
+      {rounds[0].posteriors.length > 1 && (
+        <ConvergenceFunnel rounds={rounds} roundIndex={roundIndex} />
+      )}
 
       {/* mode switch: read-only. auto is fixed, manual is out of scope in v1 */}
       <span style={{ fontSize: `${FONT.body}px` }}>

@@ -159,8 +159,8 @@ pub fn is_stable(model: &Model, state: &State) -> bool {
 }
 
 /// worlds of Sₜ connected to `world` through chains of "some agent can't tell
-/// these apart" (same cell, restricted to Sₜ). this is the meet cell of the
-/// two partitions within Sₜ
+/// these apart" (same cell, restricted to Sₜ). this is the meet cell of all
+/// the partitions within Sₜ
 pub fn common_knowledge_component(
     model: &Model,
     state: &State,
