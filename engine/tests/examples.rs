@@ -223,6 +223,60 @@ fn common_knowledge_does_not_chain_through_ruled_out_worlds() {
     assert_eq!(r1.common_knowledge, labels(&["2"]));
 }
 
+const SPLIT: &str = r#"{
+    "worlds": ["1","2","3","4","5","6"],
+    "prior": ["1/6","1/6","1/6","1/6","1/6","1/6"],
+    "partitions": [
+        [["1","2"],["3","4"],["5","6"]],
+        [["1"],["2","3"],["4","5"],["6"]]
+    ],
+    "event": ["1","3","4","5"],
+    "true_world": "1"
+}"#;
+
+#[test]
+fn split_announcement_cuts_common_knowledge_out_of_public_set() {
+    let trace = run(&model(SPLIT)).unwrap();
+    assert_eq!(
+        announcements(&trace),
+        vec![
+            (0, "1/2".to_string(), labels(&["3", "4"])),
+            (1, "1".to_string(), labels(&["2", "6"])),
+            (0, "1".to_string(), labels(&[])),
+        ]
+    );
+    let r1 = &trace.rounds[1];
+    assert_eq!(r1.public_set, labels(&["1", "2", "5", "6"]));
+    assert_eq!(r1.common_knowledge, labels(&["1", "2"]));
+    let r2 = &trace.rounds[2];
+    assert_eq!(r2.public_set, labels(&["1", "5"]));
+    assert_eq!(r2.common_knowledge, labels(&["1"]));
+    assert!(trace.agreed);
+}
+
+#[test]
+fn split_knowledge_depths_walk_the_chain() {
+    let trace = run(&model(SPLIT)).unwrap();
+    let r0 = &trace.rounds[0];
+    assert_eq!(
+        r0.knowledge_depths[1],
+        vec![Some(1), Some(2), Some(3), Some(4), Some(5), Some(6)]
+    );
+    assert_eq!(
+        r0.knowledge_depths[0],
+        vec![Some(1), Some(1), Some(2), Some(3), Some(4), Some(5)]
+    );
+    let r1 = &trace.rounds[1];
+    assert_eq!(
+        r1.knowledge_depths[1],
+        vec![Some(1), Some(2), None, None, None, None]
+    );
+    assert_eq!(
+        r1.knowledge_depths[0],
+        vec![Some(1), Some(1), None, None, None, None]
+    );
+}
+
 #[test]
 fn trace_round_trips_through_json() {
     let trace = run(&model(EXAMPLE_A)).unwrap();

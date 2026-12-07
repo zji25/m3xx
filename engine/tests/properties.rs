@@ -94,6 +94,38 @@ proptest! {
     }
 
     #[test]
+    fn knowledge_depths_climb_from_info_cell_to_common_knowledge(
+        input in model_strategy(),
+    ) {
+        let trace = run(&input).unwrap();
+        let worlds_where = |depths: &[Option<usize>], keep: &dyn Fn(Option<usize>) -> bool| {
+            input
+                .worlds
+                .iter()
+                .zip(depths)
+                .filter(|(_, d)| keep(**d))
+                .map(|(w, _)| w.clone())
+                .collect::<Vec<String>>()
+        };
+        for round in &trace.rounds {
+            for (i, depths) in round.knowledge_depths.iter().enumerate() {
+                prop_assert_eq!(
+                    &worlds_where(depths, &|d| d.is_some()),
+                    &round.common_knowledge
+                );
+                prop_assert_eq!(
+                    &worlds_where(depths, &|d| d == Some(1)),
+                    &round.info_cells[i]
+                );
+                let max = depths.iter().flatten().max().copied().unwrap_or(0);
+                for k in 1..=max {
+                    prop_assert!(depths.contains(&Some(k)));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn any_speaker_order_keeps_invariants(
         input in model_strategy(),
         speakers in prop::collection::vec(0usize..2, 0..12),

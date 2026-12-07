@@ -79,6 +79,17 @@ export const EXAMPLE_G: ModelInput = {
   true_world: '1',
 }
 
+export const EXAMPLE_H: ModelInput = {
+  worlds: ['1', '2', '3', '4', '5', '6'],
+  prior: ['1/6', '1/6', '1/6', '1/6', '1/6', '1/6'],
+  partitions: [
+    [['1', '2'], ['3', '4'], ['5', '6']],
+    [['1'], ['2', '3'], ['4', '5'], ['6']],
+  ],
+  event: ['1', '3', '4', '5'],
+  true_world: '1',
+}
+
 export const EXAMPLES: { name: string; model: ModelInput }[] = [
   { name: 'example a', model: EXAMPLE_A },
   { name: 'example b', model: EXAMPLE_B },
@@ -87,4 +98,5 @@ export const EXAMPLES: { name: string; model: ModelInput }[] = [
   { name: 'example e', model: EXAMPLE_E },
   { name: 'example f', model: EXAMPLE_F },
   { name: 'example g', model: EXAMPLE_G },
+  { name: 'example h', model: EXAMPLE_H },
 ]
