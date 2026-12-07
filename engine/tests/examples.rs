@@ -173,6 +173,36 @@ fn example_b_instant_agreement() {
     assert!(trace.agreed);
 }
 
+const SINGLE: &str = r#"{
+    "worlds": ["1","2","3","4"],
+    "prior": ["1/4","1/4","1/4","1/4"],
+    "partitions": [
+        [["1","2"],["3","4"]]
+    ],
+    "event": ["1","2"],
+    "true_world": "1"
+}"#;
+
+#[test]
+fn single_agent_settles_after_one_announcement() {
+    let trace = run(&model(SINGLE)).unwrap();
+    assert_eq!(
+        announcements(&trace),
+        vec![
+            (0, "1".to_string(), labels(&["3", "4"])),
+            (0, "1".to_string(), labels(&[])),
+        ]
+    );
+    let last = trace.rounds.last().unwrap();
+    assert_eq!(last.public_set, labels(&["1", "2"]));
+    assert!(last.stable);
+    assert!(trace.agreed);
+    for round in &trace.rounds {
+        assert_eq!(round.common_knowledge, round.info_cells[0], "round {}", round.round);
+        assert_eq!(round.belief_cells[0][0], vec![labels(&["1", "2"])]);
+    }
+}
+
 #[test]
 fn common_knowledge_does_not_chain_through_ruled_out_worlds() {
     let trace = run(&model(

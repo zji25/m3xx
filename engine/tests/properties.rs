@@ -16,9 +16,10 @@ fn model_strategy() -> impl Strategy<Value = ModelInput> {
                 prop::collection::vec(0usize..n, n),
                 prop::collection::vec(any::<bool>(), n),
                 0usize..n,
+                1usize..=2,
             )
         })
-        .prop_map(|(weights, cells_0, cells_1, in_event, true_world)| {
+        .prop_map(|(weights, cells_0, cells_1, in_event, true_world, num_agents)| {
             let n = weights.len();
             let labels: Vec<String> = (1..=n).map(|i| i.to_string()).collect();
             let total: u32 = weights.iter().sum();
@@ -36,7 +37,10 @@ fn model_strategy() -> impl Strategy<Value = ModelInput> {
             ModelInput {
                 worlds: labels.clone(),
                 prior,
-                partitions: vec![partition(&cells_0), partition(&cells_1)],
+                partitions: [partition(&cells_0), partition(&cells_1)]
+                    .into_iter()
+                    .take(num_agents)
+                    .collect(),
                 event: labels
                     .iter()
                     .zip(&in_event)
@@ -96,8 +100,9 @@ proptest! {
     ) {
         let engine = Engine::new(&input).unwrap();
         let mut rounds: Vec<Round> = vec![engine.initial()];
+        let num_agents = input.partitions.len();
         for &agent in &speakers {
-            let next = engine.step(&StateInput::from(rounds.last().unwrap()), agent).unwrap();
+            let next = engine.step(&StateInput::from(rounds.last().unwrap()), agent % num_agents).unwrap();
             rounds.push(next);
         }
         for pair in rounds.windows(2) {
@@ -120,8 +125,9 @@ proptest! {
     ) {
         let engine = Engine::new(&input).unwrap();
         let mut round = engine.initial();
+        let num_agents = input.partitions.len();
         for &agent in &speakers {
-            round = engine.step(&StateInput::from(&round), agent).unwrap();
+            round = engine.step(&StateInput::from(&round), agent % num_agents).unwrap();
         }
         let nothing_removable = round.previews.iter().all(|p| p.removed.is_empty());
         prop_assert_eq!(round.stable, nothing_removable);

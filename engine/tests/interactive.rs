@@ -143,6 +143,15 @@ fn rejects_unknown_agent() {
 }
 
 #[test]
+fn single_agent_rejects_a_second_agent() {
+    let mut m = input();
+    m.partitions.pop();
+    let e = Engine::new(&m).unwrap();
+    let err = e.step(&StateInput::from(&e.initial()), 1).unwrap_err();
+    assert_eq!(err, StepError::UnknownAgent { agent: 1, num_agents: 1 });
+}
+
+#[test]
 fn rejects_unknown_world_in_state() {
     let state = StateInput { round: 0, public_set: labels(&["1", "10"]) };
     assert_eq!(engine().step(&state, 0).unwrap_err(), StepError::UnknownWorld("10".to_string()));
