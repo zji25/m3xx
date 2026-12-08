@@ -16,9 +16,7 @@ export const agentColor = (agent: number, numAgents: number) => {
 }
 
 // mix a hue toward its own grey by `keep` in [0, 1]: keep = 1 leaves the
-// colour untouched, keep = 0 collapses it to its luminance grey. the agent's
-// view uses this so saturation carries common-knowledge membership (vivid =
-// in Mₜ) while opacity stays free to mean confidence
+// colour untouched, keep = 0 collapses it to its luminance grey
 export const desaturate = (hex: string, keep: number) => {
   const n = parseInt(hex.slice(1), 16)
   const r = (n >> 16) & 255
