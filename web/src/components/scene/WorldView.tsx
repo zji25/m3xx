@@ -251,6 +251,114 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
       )),
     )
 
+  // contiguous runs of rows sharing a cell, per agent. a non-contiguous cell
+  // splits into separate runs, like the event-A bracketing, so each run is one
+  // seamless block
+  const cellRuns = (agent: number) => {
+    const runs: { i0: number; i1: number }[] = []
+    model.worlds.forEach((_, i) => {
+      if (i > 0 && sameCell(agent, i, i - 1)) runs[runs.length - 1].i1 = i
+      else runs.push({ i0: i, i1: i })
+    })
+    return runs
+  }
+
+  // god's-view outline weight, shared by the hollow blocks and the spine offset
+  const godStroke = 13
+
+  // god's view only: each cell as a hollow block in the agent's hue, the same
+  // silhouette as a filled block but with its interior dropped. the stroke is
+  // inset by half its width so it sits inside the footprint (no bleed into the
+  // inter-cell gaps). hollow = fixed structure (how worlds are grouped), to set
+  // it apart from the agent's view, where a fill carries the posterior
+  const cellOutlines = (strokeW: number) =>
+    agents.map((agent) =>
+      cellRuns(agent).map(({ i0, i1 }) => {
+        const r0 = cellRect(agent, i0)
+        const r1 = cellRect(agent, i1)
+        const h = r1.y + r1.height - r0.y
+        return (
+          <rect
+            key={`cell-outline-${agent}-${i0}`}
+            x={r0.x + strokeW / 2}
+            y={r0.y + strokeW / 2}
+            width={r0.width - strokeW}
+            height={h - strokeW}
+            fill="none"
+            stroke={agentColor(agent, numAgents)}
+            strokeWidth={strokeW}
+            strokeOpacity={0.35}
+          />
+        )
+      }),
+    )
+
+  // the split (non-contiguous) cells of a column, each as its contiguous runs.
+  // a cell's rows come from its own member list, so a run here is a maximal
+  // block of adjacent member rows; a cell with >1 run is split
+  const splitCellsOf = (agent: number) =>
+    model.partitions[agent]
+      .map((cell) => {
+        const idx = cell.map((w) => model.worlds.indexOf(w)).sort((a, b) => a - b)
+        const runs: { i0: number; i1: number }[] = []
+        idx.forEach((i) => {
+          const last = runs[runs.length - 1]
+          if (last && i === last.i1 + 1) last.i1 = i
+          else runs.push({ i0: i, i1: i })
+        })
+        return runs
+      })
+      .filter((runs) => runs.length >= 2)
+
+  // god's view only: a connector spine per split cell, a vertical line in the
+  // agent's hue linking its pieces so two boxes of one cell read as one. when
+  // several split cells overlap vertically in a column their spines take
+  // separate lanes (offset rightward); non-overlapping spines reuse a lane.
+  // lanes are a greedy interval colouring, sweeping top to bottom and taking
+  // the first lane whose previous spine already ended
+  const cellSpines = () =>
+    agents.map((agent) => {
+      const splits = splitCellsOf(agent)
+      // the spine runs from where the first piece's outline ends (its bottom
+      // edge) to where the last piece's outline starts (its top edge)
+      const spans = splits.map((runs) => {
+        const first = cellRect(agent, runs[0].i1)
+        const last = cellRect(agent, runs[runs.length - 1].i0)
+        return { top: first.y + first.height, bot: last.y }
+      })
+      const laneEnd: number[] = []
+      const lane = new Array<number>(spans.length).fill(0)
+      spans
+        .map((_, i) => i)
+        .sort((a, b) => spans[a].top - spans[b].top)
+        .forEach((i) => {
+          let l = laneEnd.findIndex((end) => spans[i].top > end + 0.5)
+          if (l === -1) {
+            l = laneEnd.length
+            laneEnd.push(spans[i].bot)
+          } else laneEnd[l] = spans[i].bot
+          lane[i] = l
+        })
+      const hue = agentColor(agent, numAgents)
+      const baseX = colX(agent) + cellPad + godStroke + 8
+      const laneGap = 14
+      return spans.map((s, i) => {
+        const x = baseX + lane[i] * laneGap
+        return (
+          <line
+            key={`spine-${agent}-${i}`}
+            x1={x}
+            y1={s.top}
+            x2={x}
+            y2={s.bot}
+            stroke={hue}
+            strokeWidth={10}
+            strokeOpacity={0.35}
+          />
+        )
+      })
+    })
+
   // cell labels: the {…} set centred on each cell, inked by `ink` (grey for a
   // cell holding no common-knowledge world under the active focus, so the
   // label tracks the same Mₜ membership as the cell's saturation)
@@ -338,12 +446,13 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
             strokeOpacity={0.25}
           />
         ))}
-        {/* flat fill in each agent's hue: the god's view is fixed structure,
-            not posterior (that tint is in the agent's view below) */}
-        {cellBackgrounds(
-          (agent) => agentColor(agent, numAgents),
-          () => 0.15,
-        )}
+        {/* hollow blocks in each agent's hue: the god's view is fixed
+            structure, so the cell carries no fill — only a thick, muted
+            outline. the posterior tint lives in the agent's view below */}
+        {cellOutlines(godStroke)}
+        {/* connector spines tying the pieces of any split (non-contiguous)
+            cell together */}
+        {cellSpines()}
         {/* ω* highlight: a band behind the ω* row, wider than the box */}
         <rect
           x={leftW - aPad}
