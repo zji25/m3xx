@@ -728,7 +728,9 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
         {columnsBorder()}
       </svg>
 
-      {/* footer: per agent, what it considers and thinks of others */}
+      {/* footer: Pi* is the cell holding ω* (struck outside Sₜ). per agent:
+          its own Pi*, then per other agent j its Pj* — "= C" if known,
+          "∈ { … }" if one of several */}
       <div style={{ display: 'flex', alignItems: 'flex-start' }}>
         <div style={{ width: leftW }} />
         {agents.map((a) => {
@@ -745,20 +747,25 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
               }}
             >
               <div>
-                considers:{' '}
+                P{sub(a + 1)}* = {'{'}
                 {ownCell.map((w, i) => (
                   <span key={w}>
                     {i > 0 && ', '}
                     <span style={struck(inS.has(w))}>{w}</span>
                   </span>
                 ))}
+                {'}'}
               </div>
-              {others.map((j) => (
-                <div key={j}>
-                  thinks a{j + 1}:{' '}
-                  {round.belief_cells[a][j].map(asSet).join(' or ')}
-                </div>
-              ))}
+              {others.map((j) => {
+                const cells = round.belief_cells[a][j]
+                const known = cells.length === 1
+                return (
+                  <div key={j} style={{ marginLeft: 8 }}>
+                    P{sub(j + 1)}* {known ? '=' : '\u2208'}{' '}
+                    {known ? asSet(cells[0]) : `{ ${cells.map(asSet).join(', ')} }`}
+                  </div>
+                )
+              })}
             </div>
           )
         })}
