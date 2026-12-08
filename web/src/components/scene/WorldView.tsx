@@ -17,25 +17,79 @@ import { useNumberKeys } from '../../useKeys'
 //   - a footer: per agent, the worlds it still considers and the cells it
 //     thinks each other agent might be in
 //
-// perspective lens: focusing agent i grades the agent's view by i's knowledge
-// regress at depth k — full colour for Ki (i's cell of ω* within Sₜ, depth
-// 1), half grey up to depth k (some agent's cell of a world one depth less),
-// grey beyond. at k = ∞ the lit worlds are Mₜ, the common-knowledge
-// component; worlds of Sₜ outside it are never lit
+// perspective lens: focusing agent i colours the agent's view by common
+// knowledge — worlds in Mₜ (the common-knowledge component of ω* within Sₜ,
+// reached by i's knowledge regress) keep their full column hue, worlds of Sₜ
+// outside Mₜ collapse to grey. the regress itself and its depth k live in the
+// chain beside the focused column, not in the cells; at k = ∞ the chain spans
+// all of Mₜ
 //
 // god's view only: ω*, marked *.
 // agent's view only: Sₜ (worlds out of it are struck) and the posterior tint
 // (darker = surer of A)
 
 // stage geometry: the left region (prior gutter + ω labels) then one
-// fixed-width column per agent. leftW is where the columns begin
+// fixed-width column per agent, separated by a `gap` gutter shared by both
+// stages so the two views stay column-aligned. leftW is where the columns begin
 const priorW = 58
 const labelW = 38
 const colW = 180
+const gap = 28
 const leftW = priorW + labelW
 
+// left edge of a column
+const colX = (agent: number) => leftW + agent * (colW + gap)
+
 export function stageWidth(numAgents: number) {
-  return leftW + numAgents * colW
+  return leftW + numAgents * colW + Math.max(0, numAgents - 1) * gap
+}
+
+// one world in the focused agent's knowledge regress out from ω*
+export type RegressStep = {
+  world: string
+  depth: number
+  // the world one depth less this one hangs off, or null for a depth-1 root
+  parent: string | null
+  // the agent whose cell links world to parent, or null for a root
+  viaAgent: number | null
+}
+
+// the regress chain: the breadth-first tree of the focused agent's knowledge
+// regress out from ω*, derived from the depth labels. worlds with a null
+// depth (outside Mₜ) are skipped. a depth-1 world is a root — the focused
+// agent's own info cell Pi(ω*) ∩ Sₜ — with no parent. any deeper world hangs
+// off one world a single depth less that shares a cell with it under some
+// agent, restricted to the public set Sₜ; that agent is viaAgent.
+// deterministic: takes the first such parent, scanning agents then worlds in
+// order
+export function regressChain(
+  model: ModelInput,
+  inS: Set<string>,
+  depths: (number | null)[],
+): RegressStep[] {
+  const depthAt = new Map(model.worlds.map((w, i) => [w, depths[i] ?? null]))
+  const steps: RegressStep[] = []
+  model.worlds.forEach((w) => {
+    const d = depthAt.get(w) ?? null
+    if (d === null) return
+    if (d === 1) {
+      steps.push({ world: w, depth: d, parent: null, viaAgent: null })
+      return
+    }
+    let parent: string | null = null
+    let viaAgent: number | null = null
+    for (let j = 0; j < model.partitions.length && parent === null; j++) {
+      const linked = cellOf(model, j, w).find(
+        (v) => v !== w && inS.has(v) && depthAt.get(v) === d - 1,
+      )
+      if (linked !== undefined) {
+        parent = linked
+        viaAgent = j
+      }
+    }
+    steps.push({ world: w, depth: d, parent, viaAgent })
+  })
+  return steps
 }
 
 export function WorldView(props: { model: ModelInput; round: Round }) {
@@ -54,7 +108,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
   const [depth, setDepth] = useState(2)
 
   const totalW = stageWidth(numAgents)
-  const colCenter = (agent: number) => leftW + colW * agent + colW / 2
+  const colCenter = (agent: number) => colX(agent) + colW / 2
 
   const rowGap = 40
   // breathing room above the first and below the last row, so the row bands
@@ -69,8 +123,9 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
     cell.reduce((s, w) => s + (worldY.get(w) ?? 0), 0) / cell.length
 
   // cell geometry: a per-row rect, inset by cellPad so cells float on a white
-  // margin. an outer edge takes the full pad, an edge shared with a neighbour
-  // takes half (so the two halves match); rows inside a cell stay seamless
+  // margin. left and right always take the full pad (columns are gutter-
+  // separated); vertically, an edge between two different cells takes half so
+  // the halves match, while rows inside one cell stay seamless
   const cellPad = 4
   const half = cellPad / 2
   const sameCell = (agent: number, i: number, j: number) =>
@@ -78,14 +133,16 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
     j < model.worlds.length &&
     cellOf(model, agent, model.worlds[i]).includes(model.worlds[j])
   const cellRect = (agent: number, i: number) => {
-    const left = agent === 0 ? cellPad : half
-    const right = agent === numAgents - 1 ? cellPad : half
+    // each column keeps a cellPad margin on both sides; the gap between
+    // columns is left empty
+    const left = cellPad
+    const right = cellPad
     const topInset = i === 0 ? cellPad : sameCell(agent, i, i - 1) ? 0 : half
     const botInset =
       i === model.worlds.length - 1 ? cellPad : sameCell(agent, i, i + 1) ? 0 : half
     const y0 = worldY.get(model.worlds[i])! - rowGap / 2
     return {
-      x: leftW + colW * agent + left,
+      x: colX(agent) + left,
       width: colW - left - right,
       y: y0 + topInset,
       height: rowGap - topInset - botInset,
@@ -143,18 +200,35 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
   const maxDepth = Math.max(1, ...(depths ?? []).map((d) => d ?? 0))
   const k = Math.min(depth, maxDepth)
 
-  // lens weight in [0, 1]: sets the cell hue's saturation and fades labels in
-  // the agent's view; always 1 in the god's view
-  const lens = (w: string): number => {
-    if (focus === null) return 1
-    const d = depthOf(w)
-    if (d === 1) return 1
-    if (d !== null && d <= k) return 0.5
-    return 0.12
-  }
-  // a cell label is as visible as its most-emphasised world
-  const cellOpacity = (cell: string[]) =>
-    focus === null ? 1 : Math.max(...cell.map(lens))
+  // the focused agent's regress chain
+  const chain = focus === null || depths === null ? [] : regressChain(model, inS, depths)
+
+  // the regress chain lives in the gap next to the focused column: the gap on
+  // its right for most agents, the gap on its left when it is the last column,
+  // and (for a lone agent, which has no gap) the prior region. `base` is the
+  // column edge and `dir` says which way the chain grows out: +1 right, -1 left
+  //
+  // one node per world of Mₜ sits on a spine `nodeOff` off the edge, the depth
+  // rides alongside as a number out near the neighbour, and the hop arcs bulge
+  // into the space between, their apex kept left of the number by `hopExtMax`
+  const nodeOff = 8
+  const hopExtMax = Math.max(3, gap - nodeOff - 11)
+  const chainSide =
+    focus === null
+      ? null
+      : numAgents === 1
+      ? { base: 8, dir: 1 as const }
+      : focus < numAgents - 1
+      ? { base: colX(focus) + colW, dir: 1 as const }
+      : { base: colX(focus), dir: -1 as const }
+
+  // common-knowledge saturation in [0, 1] for the agent's view: worlds in Mₜ
+  // (reached by the focused agent's regress, so with a non-null depth) keep
+  // the full column hue; worlds of Sₜ outside Mₜ collapse to grey. depth no
+  // longer lives here — the regress chain beside the column carries it. always
+  // full in the god's view
+  const inM = (w: string) => focus === null || depthOf(w) !== null
+  const mSat = (w: string): number => (inM(w) ? 1 : 0.12)
 
   // extra room on the right so the event-A corner label is not clipped
   const svgW = totalW + 2 * aPad + 12
@@ -177,8 +251,10 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
       )),
     )
 
-  // cell labels: the {…} set centred on each cell, faded by `opacity`
-  const cellLabels = (opacity: (cell: string[]) => number) =>
+  // cell labels: the {…} set centred on each cell, inked by `ink` (grey for a
+  // cell holding no common-knowledge world under the active focus, so the
+  // label tracks the same Mₜ membership as the cell's saturation)
+  const cellLabels = (ink: (cell: string[]) => string = () => 'black') =>
     model.partitions.map((partition, agent) =>
       partition.map((cell) => (
         <text
@@ -187,8 +263,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
           y={cellYOf(cell) + 4}
           textAnchor="middle"
           fontSize={FONT.label}
-          fill="black"
-          opacity={opacity(cell)}
+          fill={ink(cell)}
         >
           {`{${cell.join(',')}}`}
         </text>
@@ -292,7 +367,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
           </text>
         ))}
 
-        {cellLabels(() => 1)}
+        {cellLabels()}
         {columnsBorder()}
       </svg>
 
@@ -300,7 +375,10 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
       <div style={{ display: 'flex' }}>
         <div style={{ width: leftW }} />
         {agents.map((a) => (
-          <div key={a} style={{ width: colW, textAlign: 'center' }}>
+          <div
+            key={a}
+            style={{ width: colW, marginLeft: a === 0 ? 0 : gap, textAlign: 'center' }}
+          >
             <button
               onClick={() => toggleFocus(a)}
               style={{
@@ -331,9 +409,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
           fontSize: `${FONT.small}px`,
         }}
       >
-        <div style={{ width: priorW, textAlign: 'center', alignSelf: 'flex-end' }}>
-          {focus === null ? '' : 'k'}
-        </div>
+        <div style={{ width: priorW }} />
         <div style={{ width: labelW, textAlign: 'center', alignSelf: 'flex-end' }}>
           &omega;
         </div>
@@ -376,24 +452,117 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
 
       {/* agent's view: ω labels and cells under the lens (full when none) */}
       <svg width={svgW} height={svgHeight}>
-        {/* depth k at which each world enters the focused agent's regress,
-            grey past the chosen k */}
-        {model.worlds.map((w) => {
-          const d = depthOf(w)
-          return d === null ? null : (
-            <text
-              key={`depth-${w}`}
-              x={priorW / 2}
-              y={worldY.get(w)! + 4}
-              textAnchor="middle"
-              fontSize={FONT.tiny}
-              fill={d <= k ? 'black' : '#bbb'}
-            >
-              {d}
-            </text>
-          )
-        })}
-        {/* struck when out of Sₜ, faded by the lens only */}
+        {/* regress chain, with depth folded into the nodes. one node per world
+            of Mₜ on a spine in the focused column's gutter: a seed square for
+            each depth-1 root (the info cell Pi(ω*), in the focused agent's hue;
+            the agent cannot tell ω* from the cell's other worlds, so no root is
+            singled out), a filled dot for each deeper world (in the hue of the
+            agent whose cell linked it in), and an open ring where the regress
+            closes into Mₜ (max depth). a hop arc joins each non-root to its
+            parent, coloured by that linking agent, and the depth rides
+            alongside as a number. everything past the chosen depth k fades, so
+            raising k lights the next level */}
+        {chainSide && (
+          <>
+            {/* the common-knowledge symbol Mₜ heads the chain's gutter, naming
+                the set the chain spans */}
+            {(() => {
+              const { base, dir } = chainSide
+              return (
+                <text
+                  x={base + (dir * gap) / 2}
+                  y={top - 8}
+                  textAnchor="middle"
+                  fontSize={FONT.label}
+                  fill="black"
+                >
+                  M{sub(round.round)}
+                </text>
+              )
+            })()}
+            {/* hop arcs first, so the nodes sit on top of them */}
+            {chain.map((s) => {
+              if (s.parent === null || s.viaAgent === null) return null
+              const { base, dir } = chainSide
+              const spineX = base + dir * nodeOff
+              const yP = worldY.get(s.parent)!
+              const yC = worldY.get(s.world)!
+              const rows = Math.abs(yC - yP) / rowGap
+              // bulge outward off the spine, wider for longer hops; the curve's
+              // apex (control point is twice the apex) stays left of the number
+              const ext = Math.max(3, Math.min(hopExtMax, 4 + 2 * rows))
+              const cx = spineX + dir * 2 * ext
+              const active = s.depth <= k
+              return (
+                <path
+                  key={`hop-${s.world}`}
+                  d={`M ${spineX} ${yP} Q ${cx} ${(yP + yC) / 2} ${spineX} ${yC}`}
+                  fill="none"
+                  stroke={agentColor(s.viaAgent, numAgents)}
+                  strokeWidth={1.5}
+                  strokeOpacity={active ? 0.7 : 0.15}
+                />
+              )
+            })}
+            {/* nodes + depth numbers, one per world of Mₜ */}
+            {model.worlds.map((w) => {
+              const d = depthOf(w)
+              if (d === null) return null
+              const { base, dir } = chainSide
+              const spineX = base + dir * nodeOff
+              const y = worldY.get(w)!
+              const active = d <= k
+              const op = active ? 1 : 0.25
+              const step = chain.find((c) => c.world === w)
+              const isRoot = step?.parent === null
+              // roots take the focused agent's own hue (its info cell); deeper
+              // worlds take the hue of the agent whose cell linked them in
+              const hue =
+                isRoot || step?.viaAgent == null
+                  ? agentColor(focus!, numAgents)
+                  : agentColor(step.viaAgent, numAgents)
+              const digitX = dir === 1 ? base + gap - 2 : base - gap + 2
+              return (
+                <g key={`node-${w}`}>
+                  {isRoot ? (
+                    <rect
+                      x={spineX - 2.5}
+                      y={y - 2.5}
+                      width={5}
+                      height={5}
+                      fill={hue}
+                      fillOpacity={op}
+                      stroke="none"
+                    />
+                  ) : (
+                    <circle cx={spineX} cy={y} r={2.5} fill={hue} fillOpacity={op} />
+                  )}
+                  {d === maxDepth && (
+                    <circle
+                      cx={spineX}
+                      cy={y}
+                      r={5}
+                      fill="none"
+                      stroke={hue}
+                      strokeOpacity={op}
+                    />
+                  )}
+                  <text
+                    x={digitX}
+                    y={y + 4}
+                    textAnchor={dir === 1 ? 'end' : 'start'}
+                    fontSize={FONT.tiny}
+                    fill={active ? 'black' : '#bbb'}
+                  >
+                    {d}
+                  </text>
+                </g>
+              )
+            })}
+          </>
+        )}
+        {/* struck when out of Sₜ, greyed when outside Mₜ (the same membership
+            cue as the cells) */}
         {model.worlds.map((w) => (
           <text
             key={`agent-label-${w}`}
@@ -401,16 +570,17 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
             y={worldY.get(w)! + 4}
             textAnchor="middle"
             fontSize={FONT.small}
-            fill="black"
-            opacity={lens(w)}
+            fill={inM(w) ? 'black' : '#999'}
             style={struck(inS.has(w))}
           >
             {w}
           </text>
         ))}
-        {/* cells under the lens: vivid = in the focused agent's mind */}
-        {cellBackgrounds((agent, w) => desaturate(agentColor(agent, numAgents), lens(w)))}
-        {cellLabels(cellOpacity)}
+        {/* cells: full colour for worlds in Mₜ, grey for Sₜ worlds outside it */}
+        {cellBackgrounds((agent, w) =>
+          desaturate(agentColor(agent, numAgents), mSat(w)),
+        )}
+        {cellLabels((cell) => (cell.some(inM) ? 'black' : '#999'))}
         {/* event A: a border-only bracket per run, before the box border so
             they tuck behind where they overlap */}
         {eventRuns.map((run) => {
@@ -456,7 +626,15 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
           const ownCell = cellOf(model, a, model.true_world)
           const others = agents.filter((j) => j !== a)
           return (
-            <div key={a} style={{ width: colW, padding: '2px', fontSize: `${FONT.small}px` }}>
+            <div
+              key={a}
+              style={{
+                width: colW,
+                marginLeft: a === 0 ? 0 : gap,
+                padding: '2px',
+                fontSize: `${FONT.small}px`,
+              }}
+            >
               <div>
                 considers:{' '}
                 {ownCell.map((w, i) => (
