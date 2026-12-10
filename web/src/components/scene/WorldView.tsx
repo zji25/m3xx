@@ -9,8 +9,8 @@ import { useNumberKeys } from '../../useKeys'
 // the stage: two boxes over a shared left region (the prior gutter p(ω) and
 // the world-label column ω) and shared columns, one per agent. top to bottom:
 //   - god's view: the fixed structure. each partition is one {…} set per cell
-//     at a flat tint in the agent's hue; worlds sharing a cell are the ones
-//     that agent cannot tell apart. ω* is highlighted
+//     as a flat (fill-less) outline in the agent's hue; worlds sharing a cell
+//     are the ones that agent cannot tell apart. ω* is highlighted
 //   - per-agent buttons over each posterior qᵢ: clicking one focuses the lens
 //     below on that agent
 //   - agent's view: the same cells under the lens, plus the event A bracket
@@ -19,10 +19,11 @@ import { useNumberKeys } from '../../useKeys'
 //
 // perspective lens: focusing agent i outlines the agent's view by common
 // knowledge — cells in Mₜ (the common-knowledge component of ω* within Sₜ,
-// reached by i's knowledge regress) keep a solid outline in the column hue,
-// cells outside Mₜ get a dashed grey one. the regress itself and its depth k
-// live in the chain beside the focused column, not in the cells; at k = ∞ the
-// chain spans all of Mₜ
+// reached by i's knowledge regress) keep a solid outline in the column hue. a
+// cell outside Mₜ is dashed, in the column hue while it retains a world of Sₜ
+// (possible, not common knowledge) and in grey once it does not (ruled out).
+// the regress itself and its depth k live in the chain beside the focused
+// column, not in the cells; at k = ∞ the chain spans all of Mₜ
 //
 // god's view only: ω*, marked *.
 // agent's view only: Sₜ (worlds out of it are struck) and the posterior tint,
@@ -232,10 +233,21 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
   // Mₜ is a set of worlds, but a union of whole cells:
   //   Mₜ ⊆ Sₜ,   ω ∈ Mₜ ⟹ Pj(ω) ∩ Sₜ ⊆ Mₜ  for every agent j
   // so if one world of a cell is in Mₜ, all are, and inM is constant on each
-  // cell; the cue is per cell — the outline solid hue in Mₜ, dashed `outM`
-  // grey outside, and the labels grey outside Mₜ
+  // cell; the cue is per cell
   const inM = (w: string) => focus === null || depthOf(w) !== null
+  // grey outline for a cell ruled out of Sₜ
   const outM = '#9aa0a6'
+
+  // a cell's common-knowledge state, from its first row i0:
+  //   'in'       — in Mₜ: solid column hue
+  //   'possible' — outside Mₜ but retaining a world of Sₜ: dashed column hue
+  //   'ruled'    — outside Mₜ with no world of Sₜ: dashed grey
+  const ckState = (agent: number, i0: number): 'in' | 'possible' | 'ruled' =>
+    inM(model.worlds[i0])
+      ? 'in'
+      : cellOf(model, agent, model.worlds[i0]).some((w) => inS.has(w))
+      ? 'possible'
+      : 'ruled'
 
   // extra room on the right so the event-A corner label is not clipped
   const svgW = totalW + 2 * aPad + 12
@@ -377,13 +389,12 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
   // a thin outline in the agent's hue over the cell fill: one crisp border per
   // piece plus the carved thin connector segments, so a cell (especially a
   // split one) reads as one high-contrast shape. shared by both views; the
-  // agent's view passes a `tint` and `dash` so the outline carries Mₜ: solid
-  // hue in Mₜ, dashed grey outside it. Mₜ is a union of whole cells, so one
-  // test per cell (at its first row i0) is enough. the wide spines stay
-  // god's-view only
+  // agent's view passes `tint`, `opacity` and `dash` so the outline carries Mₜ
+  // (see ckState). Mₜ is a union of whole cells, so one test per cell suffices.
+  // the wide spines stay god's-view only
   const cellCrisp = (
     tint: (agent: number, i0: number) => string = (a) => agentColor(a, numAgents),
-    opacity = 0.8,
+    opacity: (agent: number, i0: number) => number = () => 0.8,
     dash: (agent: number, i0: number) => boolean = () => false,
   ) =>
     agents.map((agent) => {
@@ -404,7 +415,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
             fill="none"
             stroke={tint(agent, i0)}
             strokeWidth={w}
-            strokeOpacity={opacity}
+            strokeOpacity={opacity(agent, i0)}
             strokeDasharray={dashOf(i0)}
           />
         )
@@ -419,7 +430,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
             y2={seg.bot}
             stroke={tint(agent, runs[0].i0)}
             strokeWidth={w}
-            strokeOpacity={opacity}
+            strokeOpacity={opacity(agent, runs[0].i0)}
             strokeDasharray={dashOf(runs[0].i0)}
           />
         )),
@@ -772,14 +783,14 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
             cell's posterior for A (none when the cell is empty in Sₜ) */}
         {cellBackgrounds((agent) => agentColor(agent, numAgents))}
         {/* the same crisp outline + thin connectors as the god's view, so a
-            cell reads as one shape here too. the outline carries Mₜ: solid
-            hue in Mₜ, dashed grey outside it. the wide spines stay god's-view
-            only */}
+            cell reads as one shape here too, with the outline carrying its
+            common-knowledge state (see ckState). the wide spines stay
+            god's-view only */}
         {cellCrisp(
           (agent, i0) =>
-            inM(model.worlds[i0]) ? agentColor(agent, numAgents) : outM,
-          undefined,
-          (_, i0) => !inM(model.worlds[i0]),
+            ckState(agent, i0) === 'ruled' ? outM : agentColor(agent, numAgents),
+          (agent, i0) => (ckState(agent, i0) === 'ruled' ? 0.45 : 0.8),
+          (agent, i0) => ckState(agent, i0) !== 'in',
         )}
         {cellLabels((cell) => (cell.some(inM) ? 'black' : '#999'))}
         {/* event A: a border-only bracket per run, before the box border so
