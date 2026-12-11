@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 
 import { agentColor } from '../../colors'
 import { asSet, cellOf, type ModelInput } from '../../model'
@@ -6,28 +6,15 @@ import { parseQ, type Round } from '../../trace'
 import { FONT } from '../../styles'
 import { useNumberKeys } from '../../useKeys'
 
-// the stage: two boxes over a shared left region (the prior gutter p(ω) and
-// the world-label column ω) and shared columns, one per agent. top to bottom:
-//   - god's view: the fixed structure. each partition is one {…} set per cell
-//     as a flat (fill-less) outline in the agent's hue; worlds sharing a cell
-//     are the ones that agent cannot tell apart. ω* is highlighted
-//   - per-agent buttons over each posterior qᵢ: clicking one focuses the lens
-//     below on that agent
-//   - agent's view: the same cells under the lens, plus the event A bracket
-//   - a footer: per agent, the worlds it still considers and the cells it
-//     thinks each other agent might be in
-//
-// perspective lens: focusing agent i outlines the agent's view by common
-// knowledge — cells in Mₜ (the common-knowledge component of ω* within Sₜ,
-// reached by i's knowledge regress) keep a solid outline in the column hue. a
-// cell outside Mₜ is dashed, in the column hue while it retains a world of Sₜ
-// (possible, not common knowledge) and in grey once it does not (ruled out).
-// the regress itself and its depth k live in the chain beside the focused
-// column, not in the cells; at k = ∞ the chain spans all of Mₜ
-//
-// god's view only: ω*, marked *.
-// agent's view only: Sₜ (worlds out of it are struck) and the posterior tint,
-// the fill's only job (darker = surer of A)
+// the stage stacks two views over a shared left region (prior gutter p(ω) and
+// the ω column) and one column per agent, so the two line up:
+//   - god's view: the fixed structure. each cell is a flat, fill-less outline
+//     in its agent's hue; worlds in a cell are the ones that agent cannot tell
+//     apart. ω* is marked *
+//   - agent's view: the same cells, now with the posterior as a fill (darker =
+//     surer of A), worlds out of Sₜ struck, and the event A bracket
+// focusing an agent (the buttons between the views) turns on the perspective
+// lens, which reads the cells by common knowledge Mₜ; see inM and ckState
 
 // stage geometry: the left region (prior gutter + ω labels) then one
 // fixed-width column per agent, separated by a `gap` gutter shared by both
@@ -111,6 +98,12 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
   const totalW = stageWidth(numAgents)
   const colCenter = (agent: number) => colX(agent) + colW / 2
 
+  // horizontal bleed past the columns: full-width bands (the ω* highlight and
+  // the event A bracket) extend this far on each side so they tuck behind the
+  // box border, and the svg carries it as right-hand padding
+  const bleed = 6
+  const columnsSpan = { x: leftW - bleed, width: totalW - leftW + 2 * bleed }
+
   const rowGap = 40
   // breathing room above the first and below the last row, so the row bands
   // and event bracket are not clipped
@@ -159,7 +152,6 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
   // event A (agent's view only): A can be non-contiguous, so bracket each
   // maximal run of A rows
   const eventColor = '#555'
-  const aPad = 6
   const eventRuns: string[][] = []
   model.worlds.forEach((w, i) => {
     if (!inE.has(w)) return
@@ -167,12 +159,12 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
       eventRuns[eventRuns.length - 1].push(w)
     else eventRuns.push([w])
   })
-  // a run's bracket box: full row height, aPad wider each side than the inner
-  // box so it tucks behind it
+  // a run's bracket box: full row height, spanning every column with the bleed
+  // so it tucks behind the box border
   const eventRunBox = (run: string[]) => {
     const y = worldY.get(run[0])! - rowGap / 2
     const yBot = worldY.get(run[run.length - 1])! + rowGap / 2
-    return { x: leftW - aPad, y, w: totalW - leftW + 2 * aPad, h: yBot - y }
+    return { x: columnsSpan.x, y, w: columnsSpan.width, h: yBot - y }
   }
 
   // true-world ω* highlight band (god's view)
@@ -250,7 +242,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
       : 'ruled'
 
   // extra room on the right so the event-A corner label is not clipped
-  const svgW = totalW + 2 * aPad + 12
+  const svgW = totalW + 2 * bleed + 12
 
   // cell backgrounds: one inset rect per (agent, world), hue from `fill` and
   // alpha from `opacity` (the posterior tint by default)
@@ -470,6 +462,28 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
       })
     })
 
+  // the ω label column, same geometry in both views so they line up. god's
+  // view inks every world black and marks ω*; the agent's view greys worlds
+  // outside Mₜ and strikes those out of Sₜ
+  const worldLabels = (
+    fill: (w: string) => string,
+    content: (w: string) => string,
+    style?: (w: string) => CSSProperties | undefined,
+  ) =>
+    model.worlds.map((w) => (
+      <text
+        key={w}
+        x={priorW + labelW / 2}
+        y={worldY.get(w)! + 4}
+        textAnchor="middle"
+        fontSize={FONT.small}
+        fill={fill(w)}
+        style={style?.(w)}
+      >
+        {content(w)}
+      </text>
+    ))
+
   // border around just the agent columns, past the left region
   const columnsBorder = () => (
     <rect
@@ -482,30 +496,33 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
     />
   )
 
+  // a glyph over the left region, bottom-aligned so it sits just above the
+  // stage; labels the p(ω) and ω columns in both headers
+  const leftGlyph = (width: number, glyph: ReactNode) => (
+    <div
+      style={{
+        width,
+        fontSize: `${FONT.small}px`,
+        textAlign: 'center',
+        alignSelf: 'flex-end',
+      }}
+    >
+      {glyph}
+    </div>
+  )
+
+  // an html column aligned to the svg grid: colW wide, gap-separated
+  const colStyle = (a: number): CSSProperties => ({
+    width: colW,
+    marginLeft: a === 0 ? 0 : gap,
+  })
+
   return (
     <div style={{ width: totalW }}>
       {/* god's-view header: the p(ω) and ω glyphs over the left region */}
       <div style={{ display: 'flex' }}>
-        <div
-          style={{
-            width: priorW,
-            fontSize: `${FONT.small}px`,
-            textAlign: 'center',
-            alignSelf: 'flex-end',
-          }}
-        >
-          p(&omega;)
-        </div>
-        <div
-          style={{
-            width: labelW,
-            fontSize: `${FONT.small}px`,
-            textAlign: 'center',
-            alignSelf: 'flex-end',
-          }}
-        >
-          &omega;
-        </div>
+        {leftGlyph(priorW, <>p(&omega;)</>)}
+        {leftGlyph(labelW, <>&omega;</>)}
       </div>
 
       {/* god's view: prior gutter, ω labels, and each partition as flat {…}
@@ -547,28 +564,20 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
         {cellSpines()}
         {/* thin crisp outlines + connectors over the blocks, for contrast */}
         {cellCrisp()}
-        {/* ω* highlight: a band behind the ω* row, wider than the box */}
+        {/* ω* highlight: a band behind the ω* row, bleeding past the box */}
         <rect
-          x={leftW - aPad}
+          x={columnsSpan.x}
           y={worldY.get(model.true_world)! - trueBand / 2}
-          width={totalW - leftW + 2 * aPad}
+          width={columnsSpan.width}
           height={trueBand}
           fill={trueColor}
           fillOpacity={0.32}
           stroke="none"
         />
-        {model.worlds.map((w) => (
-          <text
-            key={w}
-            x={priorW + labelW / 2}
-            y={worldY.get(w)! + 4}
-            textAnchor="middle"
-            fontSize={FONT.small}
-            fill="black"
-          >
-            {w + (w === model.true_world ? '*' : '')}
-          </text>
-        ))}
+        {worldLabels(
+          () => 'black',
+          (w) => w + (w === model.true_world ? '*' : ''),
+        )}
 
         {cellLabels()}
         {columnsBorder()}
@@ -578,10 +587,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
       <div style={{ display: 'flex' }}>
         <div style={{ width: leftW }} />
         {agents.map((a) => (
-          <div
-            key={a}
-            style={{ width: colW, marginLeft: a === 0 ? 0 : gap, textAlign: 'center' }}
-          >
+          <div key={a} style={{ ...colStyle(a), textAlign: 'center' }}>
             <button
               onClick={() => toggleFocus(a)}
               style={{
@@ -613,9 +619,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
         }}
       >
         <div style={{ width: priorW }} />
-        <div style={{ width: labelW, textAlign: 'center', alignSelf: 'flex-end' }}>
-          &omega;
-        </div>
+        {leftGlyph(labelW, <>&omega;</>)}
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           {focus === null ? (
             <span style={{ color: '#999' }}>
@@ -764,28 +768,16 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
             })}
           </>
         )}
-        {/* struck when out of Sₜ, greyed when outside Mₜ (the same membership
-            cue as the cells) */}
-        {model.worlds.map((w) => (
-          <text
-            key={`agent-label-${w}`}
-            x={priorW + labelW / 2}
-            y={worldY.get(w)! + 4}
-            textAnchor="middle"
-            fontSize={FONT.small}
-            fill={inM(w) ? 'black' : '#999'}
-            style={struck(inS.has(w))}
-          >
-            {w}
-          </text>
-        ))}
+        {worldLabels(
+          (w) => (inM(w) ? 'black' : '#999'),
+          (w) => w,
+          (w) => struck(inS.has(w)),
+        )}
         {/* cells: the fill is pure posterior — full agent hue, alpha = the
             cell's posterior for A (none when the cell is empty in Sₜ) */}
         {cellBackgrounds((agent) => agentColor(agent, numAgents))}
-        {/* the same crisp outline + thin connectors as the god's view, so a
-            cell reads as one shape here too, with the outline carrying its
-            common-knowledge state (see ckState). the wide spines stay
-            god's-view only */}
+        {/* the same crisp outline as the god's view, its colour and dash now
+            carrying the cell's common-knowledge state (see ckState) */}
         {cellCrisp(
           (agent, i0) =>
             ckState(agent, i0) === 'ruled' ? outM : agentColor(agent, numAgents),
@@ -842,12 +834,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
           return (
             <div
               key={a}
-              style={{
-                width: colW,
-                marginLeft: a === 0 ? 0 : gap,
-                padding: '2px',
-                fontSize: `${FONT.small}px`,
-              }}
+              style={{ ...colStyle(a), padding: '2px', fontSize: `${FONT.small}px` }}
             >
               <div>
                 P{sub(a + 1)}* = {'{'}
