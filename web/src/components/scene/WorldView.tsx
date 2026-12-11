@@ -80,6 +80,64 @@ export function regressChain(
   return steps
 }
 
+// the worlds the regress reaches by depth k: depth ≤ k, skipping the null
+// depths (outside Mₜ). lights the chain up to the lens depth and fades the
+// rest. depths is in model-world order, so `worlds` gives the labels
+export function reachedAt(
+  worlds: string[],
+  depths: (number | null)[],
+  k: number,
+): Set<string> {
+  const reached = new Set<string>()
+  worlds.forEach((w, i) => {
+    const d = depths[i]
+    if (d != null && d <= k) reached.add(w)
+  })
+  return reached
+}
+
+// the worlds grouped by the depth that reaches them, keyed by depth (1 = Ki),
+// dropping the null depths (outside Mₜ). the deepest key is where the regress
+// closes into Mₜ — the ring row
+export function worldsByDepth(
+  worlds: string[],
+  depths: (number | null)[],
+): Map<number, string[]> {
+  const byDepth = new Map<number, string[]>()
+  worlds.forEach((w, i) => {
+    const d = depths[i]
+    if (d == null) return
+    const bucket = byDepth.get(d) ?? []
+    bucket.push(w)
+    byDepth.set(d, bucket)
+  })
+  return byDepth
+}
+
+// the linking agent per world of the chain (each step's viaAgent). null marks
+// a root: parent and viaAgent are null together, so the view reads a null here
+// as a root node too
+export function viaAgentOf(chain: RegressStep[]): Map<string, number | null> {
+  return new Map(chain.map((s) => [s.world, s.viaAgent]))
+}
+
+// the nested-knowledge gloss for a regress depth d. depth 1 is "agent i
+// knows" (R1 = Kᵢ); further levels name the alternating agent for n ≤ 2, else
+// "everyone knows". empty below depth 1
+export function depthGloss(d: number, focus: number, numAgents: number): string {
+  if (d < 1) return ''
+  if (numAgents >= 3) {
+    return Array.from({ length: d }, (_, i) =>
+      i === 0 ? `agent ${focus + 1} knows` : 'everyone knows',
+    ).join(' that ')
+  }
+  const other = numAgents === 1 ? focus : 1 - focus
+  return Array.from({ length: d }, (_, i) => {
+    const agent = i % 2 === 0 ? focus : other
+    return i === 0 ? `agent ${agent + 1} knows` : `${agent + 1} knows`
+  }).join(' that ')
+}
+
 export function WorldView(props: { model: ModelInput; round: Round }) {
   const { model, round } = props
   const inS = new Set(round.public_set)
@@ -195,6 +253,10 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
 
   // the focused agent's regress chain
   const chain = focus === null || depths === null ? [] : regressChain(model, inS, depths)
+  // the linking agent per world — a node's hue and root/non-root shape
+  const viaAgent = viaAgentOf(chain)
+  // the worlds lit at the current lens depth k
+  const reached = depths === null ? new Set<string>() : reachedAt(model.worlds, depths, k)
 
   // the regress chain lives in the gap next to the focused column: the gap on
   // its right for most agents, the gap on its left when it is the last column,
@@ -583,9 +645,18 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
         {columnsBorder()}
       </svg>
 
-      {/* agent's-view header: a focus button per agent over its qᵢ */}
-      <div style={{ display: 'flex' }}>
-        <div style={{ width: leftW }} />
+      {/* agent's-view header */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'flex-end',
+          marginTop: rowGap / 2,
+        }}
+      >
+        {/* the ω glyph */}
+        <div style={{ width: priorW }} />
+        {leftGlyph(labelW, <>&omega;</>)}
+        {/* a focus button per agent over its qᵢ */}
         {agents.map((a) => (
           <div key={a} style={{ ...colStyle(a), textAlign: 'center' }}>
             <button
@@ -606,55 +677,6 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
             </div>
           </div>
         ))}
-      </div>
-
-      {/* the k and ω glyphs, sitting right above the stage as in the god's
-          view, then the depth control. always rendered so focusing does not
-          shift the stage */}
-      <div
-        style={{
-          display: 'flex',
-          height: '24px',
-          fontSize: `${FONT.small}px`,
-        }}
-      >
-        <div style={{ width: priorW }} />
-        {leftGlyph(labelW, <>&omega;</>)}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          {focus === null ? (
-            <span style={{ color: '#999' }}>
-              focus an agent to step through its knowledge depths
-            </span>
-          ) : (
-            <>
-              depth k:
-              {[...Array.from({ length: maxDepth - 1 }, (_, i) => i + 1), Infinity].map(
-                (n) => {
-                  const active = n === Infinity ? k === maxDepth : k === n
-                  return (
-                    <button
-                      key={n}
-                      onClick={() => setDepth(n)}
-                      style={{
-                        fontWeight: active ? 'bold' : 'normal',
-                        color: 'black',
-                        background: active ? '#ddd' : 'white',
-                        border: '1px solid black',
-                        borderRadius: '3px',
-                        padding: '0 6px',
-                      }}
-                    >
-                      {n === Infinity ? '\u221e' : n}
-                    </button>
-                  )
-                },
-              )}
-              <span style={{ color: '#999' }}>
-                &infin; = M{sub(round.round)}, reached at depth {maxDepth}
-              </span>
-            </>
-          )}
-        </div>
       </div>
 
       {/* agent's view: ω labels and cells under the lens (full when none) */}
@@ -699,7 +721,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
               // apex (control point is twice the apex) stays left of the number
               const ext = Math.max(3, Math.min(hopExtMax, 4 + 2 * rows))
               const cx = spineX + dir * 2 * ext
-              const active = s.depth <= k
+              const active = reached.has(s.world)
               return (
                 <path
                   key={`hop-${s.world}`}
@@ -718,16 +740,18 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
               const { base, dir } = chainSide
               const spineX = base + dir * nodeOff
               const y = worldY.get(w)!
-              const active = d <= k
+              const active = reached.has(w)
               const op = active ? 1 : 0.25
-              const step = chain.find((c) => c.world === w)
-              const isRoot = step?.parent === null
+              // a null linking agent marks a root (depth-1 info cell); it and
+              // its parent are set together in the chain
+              const via = viaAgent.get(w) ?? null
+              const isRoot = via === null
               // roots take the focused agent's own hue (its info cell); deeper
               // worlds take the hue of the agent whose cell linked them in
               const hue =
-                isRoot || step?.viaAgent == null
+                via === null
                   ? agentColor(focus!, numAgents)
-                  : agentColor(step.viaAgent, numAgents)
+                  : agentColor(via, numAgents)
               const digitX = dir === 1 ? base + gap - 2 : base - gap + 2
               return (
                 <g key={`node-${w}`}>
@@ -822,6 +846,77 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
           })()}
         {columnsBorder()}
       </svg>
+
+      {/* depth control: step through the focused agent's nested knowledge */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '4px',
+          minHeight: '24px',
+          fontSize: `${FONT.small}px`,
+        }}
+      >
+        <div style={{ width: leftW }} />
+        {focus === null ? (
+          <span style={{ color: '#999' }}>
+            focus an agent to step through its knowledge depths
+          </span>
+        ) : (
+          <>
+            {/* one chip per depth 1..maxDepth from depthGloss's "knows that"
+                clauses: filled while within k, left-bordered in that step's
+                agent hue. the last chip is ∞, common knowledge Mₜ */}
+            {(() => {
+              const clauses = depthGloss(maxDepth, focus, numAgents).split(' that ')
+              // hue for step i, mirroring depthGloss's alternation; null is
+              // "everyone" (no single hue)
+              const stepAgent = (i: number): number | null =>
+                numAgents >= 3
+                  ? i === 0
+                    ? focus
+                    : null
+                  : i % 2 === 0
+                    ? focus
+                    : numAgents === 1
+                      ? focus
+                      : 1 - focus
+              return Array.from({ length: maxDepth }, (_, i) => {
+                const n = i + 1
+                const isInf = n === maxDepth
+                // ∞ (deepest level) is active once k reaches maxDepth
+                const active = isInf ? k === maxDepth : k === n
+                const filled = n <= k
+                const agent = isInf ? null : stepAgent(i)
+                const hue = agent === null ? outM : agentColor(agent, numAgents)
+                return (
+                  <button
+                    key={n}
+                    onClick={() => setDepth(isInf ? Infinity : n)}
+                    style={{
+                      fontWeight: active ? 'bold' : 'normal',
+                      color: 'black',
+                      opacity: filled ? 1 : 0.4,
+                      background: filled ? `${hue}${active ? '40' : '1f'}` : 'white',
+                      border: '1px solid #ddd',
+                      borderLeft: `3px solid ${hue}`,
+                      borderRadius: '3px',
+                      padding: '0 6px',
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {isInf ? '\u221e common knowledge' : clauses[i]}
+                  </button>
+                )
+              })
+            })()}
+            <span style={{ color: '#999' }}>
+              &infin; = M{sub(round.round)}, reached at depth {maxDepth}
+            </span>
+          </>
+        )}
+      </div>
 
       {/* footer: Pi* is the cell holding ω* (struck outside Sₜ). per agent:
           its own Pi*, then per other agent j its Pj* — "= C" if known,
