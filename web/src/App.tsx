@@ -62,12 +62,8 @@ function App() {
           <RightPanel
             rounds={trace.rounds}
             roundIndex={index}
-            roundCount={roundCount}
             calls={calls}
-            onFirst={() => setRoundIndex(0)}
-            onPrev={() => setRoundIndex(clamp(index - 1))}
-            onNext={() => setRoundIndex(clamp(index + 1))}
-            onLast={() => setRoundIndex(roundCount - 1)}
+            onSelect={(r) => setRoundIndex(clamp(r))}
           />
         </div>
       </div>

@@ -6,22 +6,19 @@ import { ConvergenceFunnel } from './ConvergenceFunnel'
 import { RoundControls } from './RoundControls'
 import { RawDump } from './RawDump'
 
-// the right column: the posterior-by-round line chart over the convergence
-// funnel (two or more agents only), then the mode switch and round clicker.
-// the raw engine dump sits last, collapsed by default behind a disclosure.
+// the right column:
+// - the round rail beside the vertical posterior-by-round chart and the
+//   convergence funnel (n>=2 only), all sharing the round axis
+// - the mode switch
+// - the raw engine dump, collapsed by default behind a disclosure
 // the home for the interactive controls that will grow here later
 export function RightPanel(props: {
   rounds: Round[]
   roundIndex: number
-  roundCount: number
   calls: EngineCall[]
-  onFirst: () => void
-  onPrev: () => void
-  onNext: () => void
-  onLast: () => void
+  onSelect: (round: number) => void
 }) {
-  const { rounds, roundIndex, roundCount, calls, onFirst, onPrev, onNext, onLast } =
-    props
+  const { rounds, roundIndex, calls, onSelect } = props
 
   return (
     <div
@@ -31,11 +28,15 @@ export function RightPanel(props: {
         gap: '12px',
       }}
     >
-      <Timeline rounds={rounds} roundIndex={roundIndex} />
-      {/* one agent has no spread to show */}
-      {rounds[0].posteriors.length > 1 && (
-        <ConvergenceFunnel rounds={rounds} roundIndex={roundIndex} />
-      )}
+      {/* the round rail then the charts, side by side, sharing the round axis */}
+      <div style={{ display: 'flex', gap: '12px' }}>
+        <RoundControls rounds={rounds} roundIndex={roundIndex} onSelect={onSelect} />
+        <Timeline rounds={rounds} roundIndex={roundIndex} />
+        {/* one agent has no spread to show */}
+        {rounds[0].posteriors.length > 1 && (
+          <ConvergenceFunnel rounds={rounds} roundIndex={roundIndex} />
+        )}
+      </div>
 
       {/* mode switch: read-only. auto is fixed, manual is out of scope in v1 */}
       <span style={{ fontSize: `${FONT.body}px` }}>
@@ -49,15 +50,6 @@ export function RightPanel(props: {
           manual (later)
         </label>
       </span>
-
-      <RoundControls
-        roundIndex={roundIndex}
-        roundCount={roundCount}
-        onFirst={onFirst}
-        onPrev={onPrev}
-        onNext={onNext}
-        onLast={onLast}
-      />
 
       {/* raw engine json, collapsed by default; expand to inspect the trace */}
       <details>

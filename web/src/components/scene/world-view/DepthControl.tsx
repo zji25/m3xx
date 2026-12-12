@@ -1,5 +1,6 @@
 import { agentColor } from '../../../colors'
 import { type Round } from '../../../trace'
+import { useArrowKeys } from '../../../useKeys'
 import { FONT } from '../../../styles'
 import { leftW } from './layout'
 import { depthGloss, type FocusRegress } from './regress'
@@ -21,6 +22,16 @@ export function DepthControl(props: {
   regress: FocusRegress | null
 }) {
   const { focus, setDepth, numAgents, round, regress } = props
+
+  // left / right arrows step the lens depth k through the chips.
+  // only acts while an agent is focused (regress present)
+  const stepDepth = (delta: number) => {
+    if (regress === null) return
+    const { maxDepth, k } = regress
+    const next = Math.max(1, Math.min(maxDepth, k + delta))
+    if (next !== k) setDepth(next === maxDepth ? Infinity : next)
+  }
+  useArrowKeys({ onLeft: () => stepDepth(-1), onRight: () => stepDepth(1) })
 
   // width of one hue band in the ownerless chips' stripe
   const stripeW = 4.5

@@ -1,6 +1,4 @@
-import { useArrowKeys } from '../useKeys'
-
-// the left column: the example picker. steps on the up / down arrow keys
+// the left column: the example picker
 export function LeftPanel(props: {
   examples: { name: string }[]
   selected: string
@@ -9,13 +7,6 @@ export function LeftPanel(props: {
   const { examples, selected, onSelect } = props
 
   const selectedBg = '#eee'
-
-  const index = examples.findIndex((e) => e.name === selected)
-  const step = (delta: number) => {
-    const next = Math.max(0, Math.min(examples.length - 1, index + delta))
-    if (next !== index) onSelect(examples[next].name)
-  }
-  useArrowKeys({ axis: 'vertical', onPrev: () => step(-1), onNext: () => step(1) })
 
   return (
     <div

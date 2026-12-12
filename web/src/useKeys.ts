@@ -24,20 +24,24 @@ export function useKeyDown(handler: (e: KeyboardEvent) => boolean) {
   }, [])
 }
 
-// step a selection with the arrow keys: horizontal uses left / right, vertical
-// up / down
+// bind arrow keys to per-direction handlers. each call site names the physical
+// key, so what a key does is read off directly with no prev/next convention to
+// invert. a direction with no handler is left alone (not consumed)
 export function useArrowKeys(opts: {
-  axis: 'horizontal' | 'vertical'
-  onPrev: () => void
-  onNext: () => void
+  onLeft?: () => void
+  onRight?: () => void
+  onUp?: () => void
+  onDown?: () => void
 }) {
   useKeyDown((e) => {
-    const { axis, onPrev, onNext } = opts
-    const prevKey = axis === 'horizontal' ? 'ArrowLeft' : 'ArrowUp'
-    const nextKey = axis === 'horizontal' ? 'ArrowRight' : 'ArrowDown'
-    if (e.key === prevKey) onPrev()
-    else if (e.key === nextKey) onNext()
-    else return false
+    const handler = {
+      ArrowLeft: opts.onLeft,
+      ArrowRight: opts.onRight,
+      ArrowUp: opts.onUp,
+      ArrowDown: opts.onDown,
+    }[e.key]
+    if (!handler) return false
+    handler()
     return true
   })
 }
