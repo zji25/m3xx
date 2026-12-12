@@ -1,5 +1,6 @@
 import { cellOf, type ModelInput } from '../../../model'
 import type { Round } from '../../../trace'
+import { sub } from './layout'
 
 // one world in the focused agent's knowledge regress out from ω*
 export type RegressStep = {
@@ -130,19 +131,41 @@ export function focusRegress(
   return { depths, depthOf, maxDepth, k, chain, viaAgent, linkersByDepth, reached }
 }
 
-// the nested-knowledge gloss for a regress depth d. depth 1 is "agent i
-// knows" (R1 = Kᵢ); further levels name the alternating agent for n ≤ 2, else
-// "everyone knows". empty below depth 1
-export function depthGloss(d: number, focus: number, numAgents: number): string {
-  if (d < 1) return ''
-  if (numAgents >= 3) {
-    return Array.from({ length: d }, (_, i) =>
-      i === 0 ? `agent ${focus + 1} knows` : 'everyone knows',
-    ).join(' that ')
+// the depth control's caption: the focused agent's nested knowledge sentence
+// read out to the lens depth k. it is the agent-specific expansion of the
+// depth chips, which fold every owner past depth 1 into a uniform "everyone
+// knows"; here each deeper depth names the agents whose cells link its worlds
+// in, so a 2-agent regress reads "1 knows that 2 knows that 1 knows …" where
+// the chips just say "everyone knows". it grows clause by clause with k and,
+// once k reaches the deepest level, closes into Mₜ and names the depth it is
+// reached at instead of trailing off
+export function depthGloss(
+  regress: FocusRegress,
+  focus: number,
+  numAgents: number,
+  round: Round,
+): string {
+  const { k, maxDepth, linkersByDepth } = regress
+  // "<who> knows" for one depth: depth 1 is the focused agent alone, a deeper
+  // depth names the agents linking its worlds in, reading "everyone" only when
+  // they are the whole roster
+  const clause = (d: number): string => {
+    if (d === 1) return `${focus + 1} knows`
+    const owners = [...(linkersByDepth.get(d) ?? [])].sort((a, b) => a - b)
+    if (owners.length === 0 || owners.length >= numAgents) return 'everyone knows'
+    const names = owners.map((a) => a + 1)
+    if (names.length === 1) return `${names[0]} knows`
+    return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} know`
   }
-  const other = numAgents === 1 ? focus : 1 - focus
-  return Array.from({ length: d }, (_, i) => {
-    const agent = i % 2 === 0 ? focus : other
-    return i === 0 ? `agent ${agent + 1} knows` : `${agent + 1} knows`
-  }).join(' that ')
+  // the deepest level (depth maxDepth) is Mₜ itself, carried by the tail, so
+  // the spoken "knows" clauses run to the lens depth but stop one short of it
+  const clauses = Array.from({ length: Math.min(k, maxDepth - 1) }, (_, i) =>
+    clause(i + 1),
+  )
+  const body = clauses.join(' that ')
+  // short of the deepest level the sentence trails off; at it the sentence
+  // closes into Mₜ, folding in the depth the regress reaches it at
+  if (k < maxDepth) return `${body}…`
+  const closing = `M${sub(round.round)} (depth ${maxDepth})`
+  return body ? `${body} → ${closing}` : `common knowledge at ${closing}`
 }
