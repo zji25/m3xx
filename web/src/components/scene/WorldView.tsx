@@ -145,6 +145,20 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
   const numAgents = model.partitions.length
   const agents = model.partitions.map((_, a) => a)
 
+  // the "everyone knows" chip treatment (ownerless levels: depth ≥ 2 when
+  // n ≥ 3, and the ∞ chip)
+  // width of one hue band in the stripe
+  const stripeW = 4.5
+  // width of the vivid left edge strip
+  const edgeW = 4
+  // thin diagonal stripes cycling every agent hue, one band each
+  const everyoneStripe = `repeating-linear-gradient(135deg, ${agents
+    .map((a, i) => `${agentColor(a, numAgents)} ${i * stripeW}px ${(i + 1) * stripeW}px`)
+    .join(', ')})`
+  // keeps the stripe vivid in the edge strip, faded across the body, so it
+  // continues inward from the edge
+  const everyoneMask = `linear-gradient(to right, #000 ${edgeW}px, #0000004d ${edgeW}px)`
+
   // the agent whose perspective is active, or null for the god's view
   const [focus, setFocus] = useState<number | null>(null)
   // number keys 1..n focus an agent, toggling off when it is already focused
@@ -255,6 +269,14 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
   const chain = focus === null || depths === null ? [] : regressChain(model, inS, depths)
   // the linking agent per world — a node's hue and root/non-root shape
   const viaAgent = viaAgentOf(chain)
+  // the distinct agents that link a world in at each depth: the "via …" note
+  // under the everyone chips, naming which agents do the linking work there
+  const linkersByDepth = chain.reduce((m, s) => {
+    if (s.viaAgent === null) return m
+    const set = m.get(s.depth) ?? new Set<number>()
+    set.add(s.viaAgent)
+    return m.set(s.depth, set)
+  }, new Map<number, Set<number>>())
   // the worlds lit at the current lens depth k
   const reached = depths === null ? new Set<string>() : reachedAt(model.worlds, depths, k)
 
@@ -689,8 +711,10 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
             agent whose cell linked it in), and an open ring where the regress
             closes into Mₜ (max depth). a hop arc joins each non-root to its
             parent, coloured by that linking agent, and the depth rides
-            alongside as a number. everything past the chosen depth k fades, so
-            raising k lights the next level */}
+            alongside as a number. each world's hue is its one linking agent,
+            so it is one hue from the depth chip's everyone band, not the whole
+            band. everything past the chosen depth k fades, so raising k lights
+            the next level */}
         {chainSide && (
           <>
             {/* the common-knowledge symbol Mₜ heads the chain's gutter, naming
@@ -748,7 +772,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
               const isRoot = via === null
               // roots take the focused agent's own hue (its info cell); deeper
               // worlds take the hue of the agent whose cell linked them in
-              const hue =
+              const paint =
                 via === null
                   ? agentColor(focus!, numAgents)
                   : agentColor(via, numAgents)
@@ -761,12 +785,12 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
                       y={y - 2.5}
                       width={5}
                       height={5}
-                      fill={hue}
+                      fill={paint}
                       fillOpacity={op}
                       stroke="none"
                     />
                   ) : (
-                    <circle cx={spineX} cy={y} r={2.5} fill={hue} fillOpacity={op} />
+                    <circle cx={spineX} cy={y} r={2.5} fill={paint} fillOpacity={op} />
                   )}
                   {d === maxDepth && (
                     <circle
@@ -774,7 +798,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
                       cy={y}
                       r={5}
                       fill="none"
-                      stroke={hue}
+                      stroke={paint}
                       strokeOpacity={op}
                     />
                   )}
@@ -851,7 +875,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
       <div
         style={{
           display: 'flex',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           gap: '4px',
           minHeight: '24px',
           fontSize: `${FONT.small}px`,
@@ -865,8 +889,9 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
         ) : (
           <>
             {/* one chip per depth 1..maxDepth from depthGloss's "knows that"
-                clauses: filled while within k, left-bordered in that step's
-                agent hue. the last chip is ∞, common knowledge Mₜ */}
+                clauses: filled while within k, accented on the left by that
+                step's agent hue, or the everyone band for the ownerless levels
+                (depth ≥ 2 when n ≥ 3) and the ∞ chip */}
             {(() => {
               const clauses = depthGloss(maxDepth, focus, numAgents).split(' that ')
               // hue for step i, mirroring depthGloss's alternation; null is
@@ -888,26 +913,77 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
                 const active = isInf ? k === maxDepth : k === n
                 const filled = n <= k
                 const agent = isInf ? null : stepAgent(i)
-                const hue = agent === null ? outM : agentColor(agent, numAgents)
+                // a null agent is an ownerless level: the everyone stripes
+                // (painted below), else a single-hue edge + faded hue body
+                const everyone = agent === null
+                const hue = everyone ? '' : agentColor(agent, numAgents)
+                // the agents that link worlds in at this depth (everyone chips)
+                const linkers = [...(linkersByDepth.get(n) ?? [])].sort((a, b) => a - b)
                 return (
-                  <button
+                  <div
                     key={n}
-                    onClick={() => setDepth(isInf ? Infinity : n)}
                     style={{
-                      fontWeight: active ? 'bold' : 'normal',
-                      color: 'black',
-                      opacity: filled ? 1 : 0.4,
-                      background: filled ? `${hue}${active ? '40' : '1f'}` : 'white',
-                      border: '1px solid #ddd',
-                      borderLeft: `3px solid ${hue}`,
-                      borderRadius: '3px',
-                      padding: '0 6px',
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
                     }}
                   >
-                    {isInf ? '\u221e common knowledge' : clauses[i]}
-                  </button>
+                    <button
+                      onClick={() => setDepth(isInf ? Infinity : n)}
+                      style={{
+                        position: 'relative',
+                        overflow: 'hidden',
+                        fontWeight: active ? 'bold' : 'normal',
+                        color: 'black',
+                        opacity: filled ? 1 : 0.4,
+                        backgroundImage: everyone
+                          ? undefined
+                          : `linear-gradient(${hue}, ${hue})`,
+                        backgroundSize: everyone ? undefined : '3px 100%',
+                        backgroundPosition: everyone ? undefined : 'left center',
+                        backgroundRepeat: 'no-repeat',
+                        backgroundColor:
+                          !everyone && filled
+                            ? `${hue}${active ? '40' : '1f'}`
+                            : 'white',
+                        border: '1px solid #ddd',
+                        borderRadius: '3px',
+                        padding: '0 6px 0 9px',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {/* everyone: the stripe layer, faded past the edge */}
+                      {everyone && (
+                        <span
+                          aria-hidden
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            backgroundImage: everyoneStripe,
+                            WebkitMaskImage: everyoneMask,
+                            maskImage: everyoneMask,
+                            pointerEvents: 'none',
+                          }}
+                        />
+                      )}
+                      <span style={{ position: 'relative' }}>
+                        {isInf ? '\u221e common knowledge' : clauses[i]}
+                      </span>
+                    </button>
+                    {everyone && linkers.length > 0 && (
+                      <span
+                        style={{
+                          fontSize: `${FONT.tiny}px`,
+                          color: '#aaa',
+                          marginTop: '1px',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        via {linkers.map((a) => a + 1).join(' & ')}
+                      </span>
+                    )}
+                  </div>
                 )
               })
             })()}
