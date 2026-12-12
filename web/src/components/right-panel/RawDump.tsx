@@ -1,5 +1,5 @@
-import type { EngineCall } from '../useEngine'
-import { FONT } from '../styles'
+import type { EngineCall } from '../../useEngine'
+import { FONT } from '../../styles'
 
 // json with two-space indents, except that an array of primitives sits on
 // one line: ["1", "2", "3"]
@@ -27,12 +27,12 @@ function format(v: unknown, depth = 0): string {
   return JSON.stringify(v)
 }
 
-// the raw engine responses, one block per call headed by the function name.
-// a trace response shows only the current round. scrolls on its own so a
-// long round stays in view
+// the raw engine responses, one block per call headed by the function name
 export function RawDump(props: { calls: EngineCall[]; roundIndex: number }) {
   const { calls, roundIndex } = props
 
+  // a response carrying a rounds array is narrowed to the current round;
+  // other json is shown whole
   const view = (json: string): { path: string; body: string } => {
     try {
       const parsed = JSON.parse(json)
@@ -49,11 +49,10 @@ export function RawDump(props: { calls: EngineCall[]; roundIndex: number }) {
   }
 
   return (
+    // scrolls on its own so a long round stays in view
     <div
       style={{
-        flex: 1,
         minWidth: 0,
-        maxHeight: '85vh',
         overflow: 'auto',
         fontSize: `${FONT.tiny}px`,
         color: '#999',

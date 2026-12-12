@@ -1,7 +1,8 @@
 import type { ModelInput } from '../../model'
 import type { Round } from '../../trace'
 import { FONT, placeholderStyle } from '../../styles'
-import { WorldView, stageWidth } from './WorldView'
+import { WorldView } from './world-view/WorldView'
+import { stageWidth } from './world-view/layout'
 import { Conversation } from './Conversation'
 
 // the scene: the stage, the conversation, then the reserved "who speaks next"
