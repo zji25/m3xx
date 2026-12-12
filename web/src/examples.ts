@@ -126,15 +126,32 @@ export const EXAMPLE_J: ModelInput = {
   true_world: '1',
 }
 
-export const EXAMPLES: { name: string; model: ModelInput }[] = [
-  { name: 'example a', model: EXAMPLE_A },
-  { name: 'example b', model: EXAMPLE_B },
-  { name: 'example c', model: EXAMPLE_C },
-  { name: 'example d', model: EXAMPLE_D },
-  { name: 'example e', model: EXAMPLE_E },
-  { name: 'example f', model: EXAMPLE_F },
-  { name: 'example g', model: EXAMPLE_G },
-  { name: 'example h', model: EXAMPLE_H },
-  { name: 'example i', model: EXAMPLE_I },
-  { name: 'example j', model: EXAMPLE_J },
+export interface Example {
+  id: string
+  name: string
+  model: ModelInput
+}
+
+export const EXAMPLES: Example[] = [
+  { id: 'a', name: 'example a', model: EXAMPLE_A },
+  { id: 'b', name: 'example b', model: EXAMPLE_B },
+  { id: 'c', name: 'example c', model: EXAMPLE_C },
+  { id: 'd', name: 'example d', model: EXAMPLE_D },
+  { id: 'e', name: 'example e', model: EXAMPLE_E },
+  { id: 'f', name: 'example f', model: EXAMPLE_F },
+  { id: 'g', name: 'example g', model: EXAMPLE_G },
+  { id: 'h', name: 'example h', model: EXAMPLE_H },
+  { id: 'i', name: 'example i', model: EXAMPLE_I },
+  { id: 'j', name: 'example j', model: EXAMPLE_J },
 ]
+
+// the preset for an id, or the first when unknown
+export function exampleById(id: string | undefined): Example {
+  return EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0]
+}
+
+// a round index held within the trace's range
+export function clampRound(round: number, count: number): number {
+  if (!Number.isFinite(round)) return 0
+  return Math.max(0, Math.min(count - 1, round))
+}
