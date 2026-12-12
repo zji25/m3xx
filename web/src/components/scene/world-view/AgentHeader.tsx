@@ -1,6 +1,7 @@
 import { agentColor } from '../../../colors'
 import { type ModelInput } from '../../../model'
 import { type Round } from '../../../trace'
+import { KeyHint } from '../../KeyHint'
 import { colStyle, labelW, leftGlyph, priorW, rowGap, sub } from './layout'
 
 // the agent's-view header: the ω glyph over the left region, then a focus
@@ -24,19 +25,27 @@ export function AgentHeader(props: {
       {/* a focus button per agent over its qᵢ */}
       {agents.map((a) => (
         <div key={a} style={{ ...colStyle(a), textAlign: 'center' }}>
-          <button
-            onClick={() => onToggle(a)}
-            style={{
-              fontWeight: focus === a ? 'bold' : 'normal',
-              color: 'black',
-              background: agentColor(a, numAgents),
-              border: '1px solid black',
-              borderRadius: '3px',
-              padding: '2px 8px',
-            }}
-          >
-            {focus === a ? '\u25b8 ' : ''}agent {a + 1}
-          </button>
+          <div style={{ position: 'relative' }}>
+            {/* number key a+1 focuses this agent */}
+            <KeyHint
+              style={{ position: 'absolute', bottom: '100%', left: 0, right: 0 }}
+            >
+              {a + 1}
+            </KeyHint>
+            <button
+              onClick={() => onToggle(a)}
+              style={{
+                fontWeight: focus === a ? 'bold' : 'normal',
+                color: 'black',
+                background: agentColor(a, numAgents),
+                border: '1px solid black',
+                borderRadius: '3px',
+                padding: '2px 8px',
+              }}
+            >
+              {focus === a ? '\u25b8 ' : ''}agent {a + 1}
+            </button>
+          </div>
           <div style={{ fontSize: '18px' }}>
             q{sub(a + 1)} = {round.posteriors[a]}
           </div>

@@ -1,4 +1,5 @@
-import { useCommandArrowKeys } from '../useKeys'
+import { KEY, useCommandArrowKeys } from '../useKeys'
+import { KeyHint, PairHint } from './KeyHint'
 
 // the left column: the example picker
 export function LeftPanel(props: {
@@ -63,6 +64,19 @@ export function LeftPanel(props: {
           </button>
         )
       })}
+      {/* command + up / down walks the list */}
+      <KeyHint
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 1,
+          marginTop: 4,
+          paddingLeft: 6,
+        }}
+      >
+        <span style={{ fontSize: 14 }}>{KEY.command}</span>
+        <PairHint dir="v" a={KEY.up} b={KEY.down} style={{ fontSize: 8, position: 'relative', top: -1 }} />
+      </KeyHint>
     </div>
   )
 }

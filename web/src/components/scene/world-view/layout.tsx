@@ -38,7 +38,7 @@ export const cellPad = 4
 // god's-view outline weight, shared by the hollow blocks and the spine offset
 export const godStroke = 13
 
-// agent number as a subscript, so the readout reads q₁, q₂, …
+// digits to subscripts: 12 -> "₁₂"
 export const sub = (n: number) => String(n).replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[+d])
 
 // strike-through for a world absent from Sₜ

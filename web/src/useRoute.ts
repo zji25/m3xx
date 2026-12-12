@@ -29,6 +29,7 @@ function parseHash(hash: string): Route {
   return { path: rawPath || '/', params }
 }
 
+// "/about", "/" + { ex: a, round: 2 } -> "#/about", "#/?ex=a&round=2"
 function buildHash(path: string, params?: Record<string, string>): string {
   const query = params ? new URLSearchParams(params).toString() : ''
   return `#${path}${query ? `?${query}` : ''}`

@@ -1,7 +1,8 @@
 import { agentColor } from '../../../colors'
 import { type Round } from '../../../trace'
-import { useArrowKeys } from '../../../useKeys'
+import { KEY, useArrowKeys } from '../../../useKeys'
 import { FONT } from '../../../styles'
+import { PairHint } from '../../KeyHint'
 import { leftW } from './layout'
 import { depthClauses, type FocusRegress } from './regress'
 
@@ -240,20 +241,33 @@ export function DepthControl(props: {
           }).flat()
 
           return (
-            <div
-              style={{
-                display: 'grid',
-                gridAutoFlow: 'column',
-                gridTemplateRows: 'auto auto auto',
-                alignItems: 'center',
-                justifyItems: 'center',
-                columnGap: '4px',
-                rowGap: '2px',
-                flexShrink: 0,
-              }}
-            >
-              {cells}
-            </div>
+            <>
+              {/* left / right steps the lens depth through the chips */}
+              <PairHint
+                dir="h"
+                a={KEY.left}
+                b={KEY.right}
+                style={{
+                  marginRight: 8,
+                  alignSelf: 'center',
+                  transform: 'translateY(-10px)',
+                }}
+              />
+              <div
+                style={{
+                  display: 'grid',
+                  gridAutoFlow: 'column',
+                  gridTemplateRows: 'auto auto auto',
+                  alignItems: 'center',
+                  justifyItems: 'center',
+                  columnGap: '4px',
+                  rowGap: '2px',
+                  flexShrink: 0,
+                }}
+              >
+                {cells}
+              </div>
+            </>
           )
         })()
       )}

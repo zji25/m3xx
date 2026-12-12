@@ -1,5 +1,18 @@
 import { useEffect, useRef } from 'react'
 
+// use cmd / ctrl
+const onMac = /mac/i.test(navigator.userAgent)
+
+// glyphs for the keys these handlers bind. command is cmd on mac, ctrl
+// elsewhere, matching hasCommandModifier below
+export const KEY = {
+  up: '\u25b4',
+  down: '\u25be',
+  left: '\u25c2',
+  right: '\u25b8',
+  command: onMac ? '\u2318' : '\u2303',
+} as const
+
 // a keystroke aimed at a form field, which should keep its native behaviour
 function inFormField(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null
@@ -15,8 +28,7 @@ function inFormField(e: KeyboardEvent): boolean {
 // the platform's command modifier: cmd on mac, ctrl elsewhere. qualifies a
 // chord so it never collides with a plain-key binding
 function hasCommandModifier(e: KeyboardEvent): boolean {
-  const mac = /mac/i.test(navigator.userAgent)
-  return mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey
+  return onMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey
 }
 
 // run a handler on each window keydown, skipping modifier combos and focused

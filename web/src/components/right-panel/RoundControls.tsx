@@ -1,7 +1,8 @@
 import { chartGeom } from '../../chart'
 import type { Round } from '../../trace'
-import { useArrowKeys } from '../../useKeys'
+import { KEY, useArrowKeys } from '../../useKeys'
 import { FONT } from '../../styles'
+import { PairHint } from '../KeyHint'
 
 // the round axis as an interactive rail beside the posterior charts, sharing
 // their vertical geometry so a notch lines up with each chart row:
@@ -28,7 +29,14 @@ export function RoundControls(props: {
   const w = x + 6
 
   return (
-    <div>
+    <div style={{ position: 'relative' }}>
+      {/* up / down moves along the rail, sitting at its high end */}
+      <PairHint
+        dir="v"
+        a={KEY.up}
+        b={KEY.down}
+        style={{ position: 'absolute', top: 4, left: x + 1, transform: 'translateX(-50%)' }}
+      />
       {/* transparent border matches the charts' bordered box so the caption
           below lines up with theirs */}
       <svg width={w} height={h} style={{ border: '1px solid transparent' }}>
