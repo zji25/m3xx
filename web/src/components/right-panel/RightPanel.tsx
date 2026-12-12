@@ -1,22 +1,26 @@
 import type { Round } from '../../trace'
+import type { EngineCall } from '../../useEngine'
 import { FONT, placeholderStyle } from '../../styles'
 import { Timeline } from './Timeline'
 import { ConvergenceFunnel } from './ConvergenceFunnel'
 import { RoundControls } from './RoundControls'
+import { RawDump } from './RawDump'
 
 // the right column: the posterior-by-round line chart over the convergence
 // funnel (two or more agents only), then the mode switch and round clicker.
+// the raw engine dump sits last, collapsed by default behind a disclosure.
 // the home for the interactive controls that will grow here later
 export function RightPanel(props: {
   rounds: Round[]
   roundIndex: number
   roundCount: number
+  calls: EngineCall[]
   onFirst: () => void
   onPrev: () => void
   onNext: () => void
   onLast: () => void
 }) {
-  const { rounds, roundIndex, roundCount, onFirst, onPrev, onNext, onLast } =
+  const { rounds, roundIndex, roundCount, calls, onFirst, onPrev, onNext, onLast } =
     props
 
   return (
@@ -54,6 +58,16 @@ export function RightPanel(props: {
         onNext={onNext}
         onLast={onLast}
       />
+
+      {/* raw engine json, collapsed by default; expand to inspect the trace */}
+      <details>
+        <summary
+          style={{ fontSize: `${FONT.tiny}px`, color: '#999', cursor: 'pointer' }}
+        >
+          raw dump
+        </summary>
+        <RawDump calls={calls} roundIndex={roundIndex} />
+      </details>
     </div>
   )
 }

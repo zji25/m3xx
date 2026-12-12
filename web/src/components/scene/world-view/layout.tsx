@@ -1,0 +1,393 @@
+import { type CSSProperties, type ReactNode } from 'react'
+
+import { agentColor } from '../../../colors'
+import { cellOf, type ModelInput } from '../../../model'
+import { parseQ, type Round } from '../../../trace'
+import { FONT } from '../../../styles'
+
+// stage geometry: the left region (prior gutter + ω labels) then one
+// fixed-width column per agent, separated by a `gap` gutter shared by both
+// stages so the two views stay column-aligned. leftW is where the columns begin
+export const priorW = 58
+export const labelW = 38
+export const colW = 180
+export const gap = 28
+export const leftW = priorW + labelW
+
+// left edge of a column
+export const colX = (agent: number) => leftW + agent * (colW + gap)
+
+// horizontal centre of a column
+export const colCenter = (agent: number) => colX(agent) + colW / 2
+
+export function stageWidth(numAgents: number) {
+  return leftW + numAgents * colW + Math.max(0, numAgents - 1) * gap
+}
+
+// vertical rhythm: each world rides a row `rowGap` tall; `vPad` adds breathing
+// room above the first and below the last row so the row bands and event
+// bracket are not clipped
+export const rowGap = 40
+export const vPad = 6
+// horizontal bleed past the columns: full-width bands (the ω* highlight and
+// the event A bracket) extend this far on each side so they tuck behind the
+// box border, and the svg carries it as right-hand padding
+export const bleed = 6
+// cells are inset by cellPad so they float on a white margin
+export const cellPad = 4
+// god's-view outline weight, shared by the hollow blocks and the spine offset
+export const godStroke = 13
+
+// agent number as a subscript, so the readout reads q₁, q₂, …
+export const sub = (n: number) => String(n).replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[+d])
+
+// strike-through for a world absent from Sₜ
+export const struck = (present: boolean) =>
+  present ? undefined : { textDecoration: 'line-through' as const }
+
+// an html column aligned to the svg grid: colW wide, gap-separated
+export const colStyle = (a: number): CSSProperties => ({
+  width: colW,
+  marginLeft: a === 0 ? 0 : gap,
+})
+
+// a glyph over the left region, bottom-aligned so it sits just above the
+// stage; labels the p(ω) and ω columns in both headers
+export const leftGlyph = (width: number, glyph: ReactNode) => (
+  <div
+    style={{
+      width,
+      fontSize: `${FONT.small}px`,
+      textAlign: 'center',
+      alignSelf: 'flex-end',
+    }}
+  >
+    {glyph}
+  </div>
+)
+
+// the shared stage layout: the geometry derived from the model and round, plus
+// the cell/label/border builders, that both views draw off so they stay
+// column-aligned
+export type Layout = ReturnType<typeof buildLayout>
+
+export function buildLayout(model: ModelInput, round: Round) {
+  const numAgents = model.partitions.length
+  const agents = model.partitions.map((_, a) => a)
+
+  const totalW = stageWidth(numAgents)
+  const columnsSpan = { x: leftW - bleed, width: totalW - leftW + 2 * bleed }
+
+  const top = rowGap / 2 + vPad
+  const svgHeight = top + (model.worlds.length - 1) * rowGap + rowGap / 2 + vPad
+  // extra room on the right so the event-A corner label is not clipped
+  const svgW = totalW + 2 * bleed + 12
+
+  const worldY = new Map(model.worlds.map((w, i) => [w, top + i * rowGap]))
+  const cellYOf = (cell: string[]) =>
+    cell.reduce((s, w) => s + (worldY.get(w) ?? 0), 0) / cell.length
+
+  // cell geometry: a per-row rect, inset by cellPad so cells float on a white
+  // margin. left and right always take the full pad (columns are gutter-
+  // separated); vertically, an edge between two different cells takes half so
+  // the halves match, while rows inside one cell stay seamless
+  const half = cellPad / 2
+  const sameCell = (agent: number, i: number, j: number) =>
+    j >= 0 &&
+    j < model.worlds.length &&
+    cellOf(model, agent, model.worlds[i]).includes(model.worlds[j])
+  const cellRect = (agent: number, i: number) => {
+    // each column keeps a cellPad margin on both sides; the gap between
+    // columns is left empty
+    const left = cellPad
+    const right = cellPad
+    const topInset = i === 0 ? cellPad : sameCell(agent, i, i - 1) ? 0 : half
+    const botInset =
+      i === model.worlds.length - 1 ? cellPad : sameCell(agent, i, i + 1) ? 0 : half
+    const y0 = worldY.get(model.worlds[i])! - rowGap / 2
+    return {
+      x: colX(agent) + left,
+      width: colW - left - right,
+      y: y0 + topInset,
+      height: rowGap - topInset - botInset,
+    }
+  }
+  // posterior tint for the cell of `agent` that holds `w`: 0 when the cell is
+  // empty in Sₜ, else 0.05..0.35 by its posterior for A (darker = surer)
+  const cellTint = (agent: number, w: string) => {
+    const cellIdx = model.partitions[agent].findIndex((c) => c.includes(w))
+    const q = round.cell_posteriors?.[agent]?.[cellIdx] ?? null
+    return q === null ? 0 : 0.05 + 0.3 * parseQ(q)
+  }
+
+  // contiguous runs of rows sharing a cell, per agent. a non-contiguous cell
+  // splits into separate runs, like the event-A bracketing, so each run is one
+  // seamless block
+  const cellRuns = (agent: number) => {
+    const runs: { i0: number; i1: number }[] = []
+    model.worlds.forEach((_, i) => {
+      if (i > 0 && sameCell(agent, i, i - 1)) runs[runs.length - 1].i1 = i
+      else runs.push({ i0: i, i1: i })
+    })
+    return runs
+  }
+
+  // split (non-contiguous) cells of a column, each with the cell, its runs,
+  // the lane x its spine and label share, and the visible spine segments.
+  // cells stack in depth by partition order (first = nearest): each rides its
+  // own lane, offset rightward by depth, and has the blocks of any nearer cell
+  // carved out of its connector, so it reads as passing behind them
+  const splitCellsOf = (agent: number) => {
+    const partition = model.partitions[agent]
+    // the partition cell owning each row; its index is the row's depth
+    const ownerOf = model.worlds.map((w) => partition.findIndex((c) => c.includes(w)))
+    const baseX = colX(agent) + cellPad + godStroke + 8
+    const laneGap = 13
+
+    return partition
+      .map((cell, cellIndex) => {
+        const idx = cell.map((w) => model.worlds.indexOf(w)).sort((a, b) => a - b)
+        const runs: { i0: number; i1: number }[] = []
+        idx.forEach((i) => {
+          const last = runs[runs.length - 1]
+          if (last && i === last.i1 + 1) last.i1 = i
+          else runs.push({ i0: i, i1: i })
+        })
+        return { cell, cellIndex, runs }
+      })
+      .filter(({ runs }) => runs.length >= 2)
+      .map(({ cell, cellIndex, runs }, rank) => {
+        const x = baseX + rank * laneGap
+        const segments: { top: number; bot: number }[] = []
+        runs.slice(0, -1).forEach((r, i) => {
+          const above = cellRect(agent, r.i1)
+          const below = cellRect(agent, runs[i + 1].i0)
+          // gap from border to border, with each nearer cell's block carved
+          // out so the line shows only in front or in a seam
+          let parts = [{ top: above.y + above.height, bot: below.y }]
+          for (let row = r.i1 + 1; row <= runs[i + 1].i0 - 1; row++) {
+            if (ownerOf[row] >= cellIndex) continue
+            const b = cellRect(agent, row)
+            const [lo, hi] = [b.y, b.y + b.height]
+            parts = parts.flatMap((p) =>
+              hi <= p.top || lo >= p.bot
+                ? [p]
+                : [
+                    ...(lo > p.top ? [{ top: p.top, bot: lo }] : []),
+                    ...(hi < p.bot ? [{ top: hi, bot: p.bot }] : []),
+                  ],
+            )
+          }
+          segments.push(...parts)
+        })
+        return { cell, runs, x, segments }
+      })
+  }
+
+  // cell backgrounds: one inset rect per (agent, world), hue from `fill` and
+  // alpha from `opacity` (the posterior tint by default)
+  const cellBackgrounds = (
+    fill: (agent: number, w: string) => string,
+    opacity: (agent: number, w: string) => number = cellTint,
+  ) =>
+    agents.map((agent) =>
+      model.worlds.map((w, i) => (
+        <rect
+          key={`cell-bg-${agent}-${w}`}
+          {...cellRect(agent, i)}
+          fill={fill(agent, w)}
+          fillOpacity={opacity(agent, w)}
+          stroke="none"
+        />
+      )),
+    )
+
+  // god's view only: each cell as a hollow block in the agent's hue. the stroke
+  // is inset by half its width so it sits inside the footprint, with no bleed
+  // into the inter-cell gaps
+  const cellOutlines = (strokeW: number) =>
+    agents.map((agent) =>
+      cellRuns(agent).map(({ i0, i1 }) => {
+        const r0 = cellRect(agent, i0)
+        const r1 = cellRect(agent, i1)
+        const h = r1.y + r1.height - r0.y
+        return (
+          <rect
+            key={`cell-outline-${agent}-${i0}`}
+            x={r0.x + strokeW / 2}
+            y={r0.y + strokeW / 2}
+            width={r0.width - strokeW}
+            height={h - strokeW}
+            fill="none"
+            stroke={agentColor(agent, numAgents)}
+            strokeWidth={strokeW}
+            strokeOpacity={0.2}
+          />
+        )
+      }),
+    )
+
+  // god's view only: the connector spines of a column's split cells, each a
+  // vertical line in the agent's hue drawn on its visible (non-occluded)
+  // segments, so the pieces read as one cell stacked behind the nearer ones
+  const cellSpines = () =>
+    agents.map((agent) => {
+      const hue = agentColor(agent, numAgents)
+      return splitCellsOf(agent).flatMap(({ segments, x }, i) =>
+        segments.map((seg, j) => (
+          <line
+            key={`spine-${agent}-${i}-${j}`}
+            x1={x}
+            y1={seg.top}
+            x2={x}
+            y2={seg.bot}
+            stroke={hue}
+            strokeWidth={10}
+            strokeOpacity={0.35}
+          />
+        )),
+      )
+    })
+
+  // a thin outline in the agent's hue over the cell fill: one crisp border per
+  // piece plus the carved thin connector segments, so a cell (especially a
+  // split one) reads as one high-contrast shape. shared by both views; the
+  // agent's view passes `tint`, `opacity` and `dash` so the outline carries Mₜ
+  // (see ckState). Mₜ is a union of whole cells, so one test per cell suffices.
+  // the wide spines stay god's-view only
+  const cellCrisp = (
+    tint: (agent: number, i0: number) => string = (a) => agentColor(a, numAgents),
+    opacity: (agent: number, i0: number) => number = () => 0.8,
+    dash: (agent: number, i0: number) => boolean = () => false,
+  ) =>
+    agents.map((agent) => {
+      const w = 1.5
+      const dashOf = (i0: number) => (dash(agent, i0) ? '3 3' : undefined)
+      const blocks = cellRuns(agent).map(({ i0, i1 }) => {
+        const r0 = cellRect(agent, i0)
+        const r1 = cellRect(agent, i1)
+        const h = r1.y + r1.height - r0.y
+        return (
+          <rect
+            key={`crisp-${agent}-${i0}`}
+            x={r0.x + w / 2}
+            y={r0.y + w / 2}
+            width={r0.width - w}
+            height={h - w}
+            rx={2}
+            fill="none"
+            stroke={tint(agent, i0)}
+            strokeWidth={w}
+            strokeOpacity={opacity(agent, i0)}
+            strokeDasharray={dashOf(i0)}
+          />
+        )
+      })
+      const conns = splitCellsOf(agent).flatMap(({ segments, x, runs }, i) =>
+        segments.map((seg, j) => (
+          <line
+            key={`crispconn-${agent}-${i}-${j}`}
+            x1={x}
+            y1={seg.top}
+            x2={x}
+            y2={seg.bot}
+            stroke={tint(agent, runs[0].i0)}
+            strokeWidth={w}
+            strokeOpacity={opacity(agent, runs[0].i0)}
+            strokeDasharray={dashOf(runs[0].i0)}
+          />
+        )),
+      )
+      return [...blocks, ...conns]
+    })
+
+  // cell labels: the {…} set for each cell, inked by `ink` (grey tracks the
+  // same Mₜ membership as the cell's outline). a contiguous cell centres on
+  // its whole block; a split cell would centre onto the empty rows between its
+  // pieces, so instead it sits on the top piece, over the connector spine
+  const cellLabels = (ink: (cell: string[]) => string = () => 'black') =>
+    model.partitions.map((partition, agent) => {
+      const spineOf = new Map(splitCellsOf(agent).map((s) => [s.cell, s]))
+      return partition.map((cell) => {
+        const split = spineOf.get(cell)
+        const top0 = split?.runs[0]
+        const x = split ? split.x : colCenter(agent)
+        const y =
+          top0 === undefined
+            ? cellYOf(cell)
+            : (worldY.get(model.worlds[top0.i0])! +
+                worldY.get(model.worlds[top0.i1])!) /
+              2
+        return (
+          <text
+            key={`${agent}-${cell.join()}`}
+            x={x}
+            y={y + 3}
+            textAnchor="middle"
+            fontSize={FONT.tiny}
+            fill={ink(cell)}
+          >
+            {`{${cell.join(',')}}`}
+          </text>
+        )
+      })
+    })
+
+  // the ω label column, same geometry in both views so they line up. god's
+  // view inks every world black and marks ω*; the agent's view greys worlds
+  // outside Mₜ and strikes those out of Sₜ
+  const worldLabels = (
+    fill: (w: string) => string,
+    content: (w: string) => string,
+    style?: (w: string) => CSSProperties | undefined,
+  ) =>
+    model.worlds.map((w) => (
+      <text
+        key={w}
+        x={priorW + labelW / 2}
+        y={worldY.get(w)! + 4}
+        textAnchor="middle"
+        fontSize={FONT.small}
+        fill={fill(w)}
+        style={style?.(w)}
+      >
+        {content(w)}
+      </text>
+    ))
+
+  // border around just the agent columns, past the left region
+  const columnsBorder = () => (
+    <rect
+      x={leftW}
+      y={vPad + 0.5}
+      width={totalW - leftW - 0.5}
+      height={svgHeight - 2 * vPad - 1}
+      fill="none"
+      stroke="black"
+    />
+  )
+
+  return {
+    numAgents,
+    agents,
+    totalW,
+    columnsSpan,
+    top,
+    svgHeight,
+    svgW,
+    worldY,
+    cellYOf,
+    sameCell,
+    cellRect,
+    cellTint,
+    cellRuns,
+    splitCellsOf,
+    cellBackgrounds,
+    cellOutlines,
+    cellSpines,
+    cellCrisp,
+    cellLabels,
+    worldLabels,
+    columnsBorder,
+  }
+}
