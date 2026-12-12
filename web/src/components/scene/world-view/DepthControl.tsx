@@ -3,16 +3,17 @@ import { type Round } from '../../../trace'
 import { useArrowKeys } from '../../../useKeys'
 import { FONT } from '../../../styles'
 import { leftW } from './layout'
-import { depthGloss, type FocusRegress } from './regress'
+import { depthClauses, type FocusRegress } from './regress'
 
 // depth control: step through the focused agent's nested knowledge. one chip
 // per depth 1..maxDepth, filled while within the lens depth k. depth 1 is the
 // focused agent's Kᵢ, a single focus hue; the deeper ownerless levels and the
 // ∞ chip wear a left-edge band accumulating the hues of the agents linking
-// worlds in up to that depth. under each chip a glyph row (Kᵢ square, a dot
-// per new linker, the Mₜ ring) and, after the chips, the nested-knowledge
-// sentence spell the same regress out. with no agent focused it prompts to
-// focus one
+// worlds in up to that depth. the chips, a glyph row (Kᵢ square, a dot per new
+// linker, the Mₜ ring) and the nested-knowledge sentence share one column grid,
+// so each sentence fragment sits directly under the chip it expands and its
+// "that" connectors under the chip-level "that"s. with no agent focused it
+// prompts to focus one
 export function DepthControl(props: {
   focus: number | null
   depth: number
@@ -42,13 +43,25 @@ export function DepthControl(props: {
       .map((h, i) => `${h} ${i * stripeW}px ${(i + 1) * stripeW}px`)
       .join(', ')})`
 
+  // the grey italic connectors between chips, shared by the chip-level "that"s
+  // and the sentence's own "that"s below them
+  const connectorStyle = {
+    fontStyle: 'italic',
+    fontSize: `${FONT.tiny}px`,
+    color: '#bbb',
+    whiteSpace: 'nowrap',
+  } as const
+
+  // reserve the three stacked rows (chip, glyph, caption) so stepping the lens
+  // depth or toggling focus never reshapes this strip and shifts the footer
+  const railH = 50
+
   return (
     <div
       style={{
         display: 'flex',
         alignItems: 'flex-start',
-        gap: '4px',
-        minHeight: '24px',
+        height: railH,
         fontSize: `${FONT.small}px`,
       }}
     >
@@ -58,180 +71,191 @@ export function DepthControl(props: {
           focus an agent to step through its knowledge depths
         </span>
       ) : (
-        <>
-          {(() => {
-            const { maxDepth, k, linkersByDepth } = regress
-            // each depth's owner, via the regress Rₖ:
-            // - depth 1 is R₁ = Kᵢ(ω);
-            // - the deeper Rₖ₊₁ = Rₖ ∪ { Kⱼ(ω′) : j, ω′ ∈ Rₖ }, so everyone
-            //   owns it
-            // null is everyone, no single hue; hue and label both read off it
-            const stepAgent = (i: number): number | null => (i === 0 ? focus : null)
-            // the agents whose cells link worlds in by depth n: the focus hue
-            // (depth 1 roots), then the distinct linkers of every depth ≤ n.
-            // the set only grows with depth, mirroring how Rₖ gathers worlds
-            // toward Mₜ, so each chip's hues are those of the gutter chain up
-            // to its depth
-            const stripeHues = (n: number): string[] => {
-              const seen = new Set<number>([focus])
-              const order = [focus]
-              for (let d = 1; d <= n; d++) {
-                const linkers = [...(linkersByDepth.get(d) ?? [])].sort((x, y) => x - y)
-                for (const a of linkers) {
-                  if (seen.has(a)) continue
-                  seen.add(a)
-                  order.push(a)
-                }
+        (() => {
+          const { maxDepth, k, linkersByDepth } = regress
+          // each depth's owner, via the regress Rₖ:
+          // - depth 1 is R₁ = Kᵢ(ω);
+          // - the deeper Rₖ₊₁ = Rₖ ∪ { Kⱼ(ω′) : j, ω′ ∈ Rₖ }, so everyone owns it
+          // null is everyone, no single hue; hue and label both read off it
+          const stepAgent = (i: number): number | null => (i === 0 ? focus : null)
+          // the agents whose cells link worlds in by depth n: the focus hue
+          // (depth 1 roots), then the distinct linkers of every depth ≤ n. the
+          // set only grows with depth, mirroring how Rₖ gathers worlds toward
+          // Mₜ, so each chip's hues are those of the gutter chain up to its depth
+          const stripeHues = (n: number): string[] => {
+            const seen = new Set<number>([focus])
+            const order = [focus]
+            for (let d = 1; d <= n; d++) {
+              const linkers = [...(linkersByDepth.get(d) ?? [])].sort((x, y) => x - y)
+              for (const a of linkers) {
+                if (seen.has(a)) continue
+                seen.add(a)
+                order.push(a)
               }
-              return order.map((a) => agentColor(a, numAgents))
             }
-            // chain glyphs echoing AgentView's gutter nodes: a seed square
-            // (focus hue) for the depth-1 Kᵢ, a dot per agent newly linking at
-            // a deeper level (its hue), an open ring where the regress closes
-            // into Mₜ. per-depth-new, unlike the cumulative stripe above
-            const seedSquare = (hue: string) => (
-              <span aria-hidden style={{ width: 5, height: 5, backgroundColor: hue }} />
-            )
-            const linkDot = (hue: string, key: number) => (
-              <span
-                key={key}
+            return order.map((a) => agentColor(a, numAgents))
+          }
+          // chain glyphs echoing AgentView's gutter nodes: a seed square (focus
+          // hue) for the depth-1 Kᵢ, a dot per agent newly linking at a deeper
+          // level (its hue), an open ring where the regress closes into Mₜ.
+          // per-depth-new, unlike the cumulative stripe above
+          const seedSquare = (hue: string) => (
+            <span aria-hidden style={{ width: 5, height: 5, backgroundColor: hue }} />
+          )
+          const linkDot = (hue: string, key: number) => (
+            <span
+              key={key}
+              aria-hidden
+              style={{
+                width: 5,
+                height: 5,
+                borderRadius: '50%',
+                backgroundColor: hue,
+              }}
+            />
+          )
+          const closeRing = (hue: string) => (
+            <span
+              aria-hidden
+              style={{
+                width: 9,
+                height: 9,
+                borderRadius: '50%',
+                border: `1.5px solid ${hue}`,
+                boxSizing: 'border-box',
+              }}
+            />
+          )
+          // the Mₜ ring is ownerless, so it takes the secondary-text grey rather
+          // than any agent hue
+          const meetGrey = '#999'
+          // the nested-knowledge sentence, one fragment per depth so each lands
+          // under its chip. k-independent: stepping only re-lights, never reflows
+          const fragments = depthClauses(regress, focus, numAgents, round)
+
+          // the grid cells in column-major order: one chip column per depth,
+          // with a thin connector column between neighbours. each column stacks
+          // three rows: the chip (or chip-level "that"), the glyph row, the
+          // sentence fragment (or its "that" connector)
+          const cells = Array.from({ length: maxDepth }, (_, i) => {
+            const n = i + 1
+            const frag = fragments[n - 1]
+            const isInf = n === maxDepth
+            // ∞ (deepest level) is active once k reaches maxDepth
+            const active = isInf ? k === maxDepth : k === n
+            const filled = n <= k
+            const agent = isInf ? null : stepAgent(n - 1)
+            // a null agent is an ownerless level: a multi-hue left-edge band
+            // over a neutral body, else a single-hue edge + faded hue body
+            const everyone = agent === null
+            // the single owner's hue, or null on an ownerless level (where the
+            // edge uses the cumulative stripe and the body a neutral wash)
+            const hue = everyone ? null : agentColor(agent, numAgents)
+            // the agents that link worlds in at this depth (everyone chips)
+            const linkers = [...(linkersByDepth.get(n) ?? [])].sort((a, b) => a - b)
+
+            const chipColumn = [
+              <button
+                key={`chip-${n}`}
+                onClick={() => setDepth(isInf ? Infinity : n)}
+                style={{
+                  position: 'relative',
+                  overflow: 'hidden',
+                  fontWeight: active ? 'bold' : 'normal',
+                  color: 'black',
+                  opacity: filled ? 1 : 0.4,
+                  // the left-edge band: cumulative hues for everyone, the single
+                  // hue otherwise. same 3px footprint either way
+                  backgroundImage: everyone
+                    ? stripeOf(stripeHues(n))
+                    : `linear-gradient(${hue}, ${hue})`,
+                  backgroundSize: '3px 100%',
+                  backgroundPosition: 'left center',
+                  backgroundRepeat: 'no-repeat',
+                  // body tint: a neutral wash for everyone, the hue's for a
+                  // single owner; white while beyond the lens depth
+                  backgroundColor: !filled
+                    ? 'white'
+                    : everyone
+                      ? `#000000${active ? '14' : '0a'}`
+                      : `${hue}${active ? '40' : '1f'}`,
+                  border: '1px solid #ddd',
+                  borderRadius: '3px',
+                  padding: '0 6px 0 9px',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <span style={{ position: 'relative' }}>
+                  {isInf
+                    ? '\u221e common knowledge'
+                    : everyone
+                      ? 'everyone knows'
+                      : `agent ${agent + 1} knows`}
+                </span>
+              </button>,
+              // glyph row, centered under the chip
+              <div
+                key={`glyph-${n}`}
                 aria-hidden
                 style={{
-                  width: 5,
-                  height: 5,
-                  borderRadius: '50%',
-                  backgroundColor: hue,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '3px',
+                  minHeight: '9px',
+                  opacity: filled ? 1 : 0.4,
                 }}
-              />
-            )
-            const closeRing = (hue: string) => (
+              >
+                {isInf
+                  ? closeRing(meetGrey)
+                  : n === 1
+                    ? seedSquare(agentColor(focus, numAgents))
+                    : linkers.map((a) => linkDot(agentColor(a, numAgents), a))}
+              </div>,
+              // the sentence fragment this chip expands, lit to the lens depth
               <span
-                aria-hidden
+                key={`cap-${n}`}
                 style={{
-                  width: 9,
-                  height: 9,
-                  borderRadius: '50%',
-                  border: `1.5px solid ${hue}`,
-                  boxSizing: 'border-box',
+                  whiteSpace: 'nowrap',
+                  color: active ? 'black' : filled ? '#555' : '#bbb',
                 }}
-              />
-            )
-            // the Mₜ ring is ownerless, so it takes the secondary-text grey
-            // rather than any agent hue
-            const meetGrey = '#999'
-            return Array.from({ length: maxDepth }, (_, i) => {
-              const n = i + 1
-              const isInf = n === maxDepth
-              // ∞ (deepest level) is active once k reaches maxDepth
-              const active = isInf ? k === maxDepth : k === n
-              const filled = n <= k
-              const agent = isInf ? null : stepAgent(i)
-              // a null agent is an ownerless level: a multi-hue left-edge band
-              // over a neutral body, else a single-hue edge + faded hue body
-              const everyone = agent === null
-              // the single owner's hue, or null on an ownerless level (where
-              // the edge uses the cumulative stripe and the body a neutral wash)
-              const hue = everyone ? null : agentColor(agent, numAgents)
-              // the agents that link worlds in at this depth (everyone chips)
-              const linkers = [...(linkersByDepth.get(n) ?? [])].sort((a, b) => a - b)
-              return (
-                <div
-                  key={n}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                  }}
-                >
-                  <button
-                    onClick={() => setDepth(isInf ? Infinity : n)}
-                    style={{
-                      position: 'relative',
-                      overflow: 'hidden',
-                      fontWeight: active ? 'bold' : 'normal',
-                      color: 'black',
-                      opacity: filled ? 1 : 0.4,
-                      // the left-edge band: cumulative hues for everyone, the
-                      // single hue otherwise. same 3px footprint either way
-                      backgroundImage: everyone
-                        ? stripeOf(stripeHues(n))
-                        : `linear-gradient(${hue}, ${hue})`,
-                      backgroundSize: '3px 100%',
-                      backgroundPosition: 'left center',
-                      backgroundRepeat: 'no-repeat',
-                      // body tint: a neutral wash for everyone, the hue's for a
-                      // single owner; white while beyond the lens depth
-                      backgroundColor: !filled
-                        ? 'white'
-                        : everyone
-                          ? `#000000${active ? '14' : '0a'}`
-                          : `${hue}${active ? '40' : '1f'}`,
-                      border: '1px solid #ddd',
-                      borderRadius: '3px',
-                      padding: '0 6px 0 9px',
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    <span style={{ position: 'relative' }}>
-                      {isInf
-                        ? '\u221e common knowledge'
-                        : everyone
-                          ? 'everyone knows'
-                          : `agent ${agent + 1} knows`}
-                    </span>
-                  </button>
-                  {/* glyph row, centered under the chip */}
-                  <div
-                    aria-hidden
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '3px',
-                      marginTop: '2px',
-                      minHeight: '9px',
-                      opacity: filled ? 1 : 0.4,
-                    }}
-                  >
-                    {isInf
-                      ? closeRing(meetGrey)
-                      : n === 1
-                        ? seedSquare(agentColor(focus, numAgents))
-                        : linkers.map((a) => linkDot(agentColor(a, numAgents), a))}
-                  </div>
-                </div>
-              )
-            }).flatMap((chip, i) =>
-              // "that" connectors
-              i === 0
-                ? [chip]
-                : [
-                    <span
-                      key={`that-${i}`}
-                      aria-hidden
-                      style={{
-                        fontStyle: 'italic',
-                        fontSize: `${FONT.tiny}px`,
-                        color: '#bbb',
-                        // match button box
-                        lineHeight: `${FONT.small * 1.2}px`,
-                        border: '1px solid transparent',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      that
-                    </span>,
-                    chip,
-                  ],
-            )
-          })()}
-          {/* the nested knowledge sentence to the lens depth: the chips'
-              agent-specific expansion, closing into Mₜ once stepped to ∞ */}
-          <span style={{ color: '#999' }}>
-            {depthGloss(regress, focus, numAgents, round)}
-          </span>
-        </>
+              >
+                {frag.text}
+              </span>,
+            ]
+            if (n === 1) return chipColumn
+            // connector column: the chip-level "that" over the sentence's own
+            // "that", with the glyph row left empty between them
+            const connectorColumn = [
+              <span key={`that-${n}`} aria-hidden style={connectorStyle}>
+                that
+              </span>,
+              <span key={`cgap-${n}`} aria-hidden />,
+              <span key={`sconn-${n}`} style={connectorStyle}>
+                {frag.connector}
+              </span>,
+            ]
+            return [...connectorColumn, ...chipColumn]
+          }).flat()
+
+          return (
+            <div
+              style={{
+                display: 'grid',
+                gridAutoFlow: 'column',
+                gridTemplateRows: 'auto auto auto',
+                alignItems: 'center',
+                justifyItems: 'center',
+                columnGap: '4px',
+                rowGap: '2px',
+                flexShrink: 0,
+              }}
+            >
+              {cells}
+            </div>
+          )
+        })()
       )}
     </div>
   )

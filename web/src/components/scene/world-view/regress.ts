@@ -131,21 +131,31 @@ export function focusRegress(
   return { depths, depthOf, maxDepth, k, chain, viaAgent, linkersByDepth, reached }
 }
 
-// the depth control's caption: the focused agent's nested knowledge sentence
-// read out to the lens depth k. it is the agent-specific expansion of the
-// depth chips, which fold every owner past depth 1 into a uniform "everyone
-// knows"; here each deeper depth names the agents whose cells link its worlds
-// in, so a 2-agent regress reads "1 knows that 2 knows that 1 knows …" where
-// the chips just say "everyone knows". it grows clause by clause with k and,
-// once k reaches the deepest level, closes into Mₜ and names the depth it is
-// reached at instead of trailing off
-export function depthGloss(
+// one depth's piece of the nested-knowledge sentence, so the view can sit each
+// piece under the depth chip it expands. `connector` is the word that precedes
+// the piece when the sentence is read left to right (empty at depth 1)
+export type GlossFragment = {
+  depth: number
+  connector: '' | 'that'
+  text: string
+}
+
+// the focused agent's nested knowledge sentence, split one fragment per depth.
+// it is the agent-specific expansion of the depth chips, which fold every owner
+// past depth 1 into a uniform "everyone knows"; here each deeper depth names
+// the agents whose cells link its worlds in, so a 2-agent regress reads "1
+// knows that 2 knows that 1 knows …" where the chips just say "everyone knows".
+// the fragments are the full sentence, independent of the lens depth k: which
+// fragments are reached is a presentation choice (k ≤ depth) left to the view,
+// so stepping k never reshapes the text. the deepest level (depth maxDepth) is
+// Mₜ itself, so it closes the sentence
+export function depthClauses(
   regress: FocusRegress,
   focus: number,
   numAgents: number,
   round: Round,
-): string {
-  const { k, maxDepth, linkersByDepth } = regress
+): GlossFragment[] {
+  const { maxDepth, linkersByDepth } = regress
   // "<who> knows" for one depth: depth 1 is the focused agent alone, a deeper
   // depth names the agents linking its worlds in, reading "everyone" only when
   // they are the whole roster
@@ -157,15 +167,17 @@ export function depthGloss(
     if (names.length === 1) return `${names[0]} knows`
     return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} know`
   }
-  // the deepest level (depth maxDepth) is Mₜ itself, carried by the tail, so
-  // the spoken "knows" clauses run to the lens depth but stop one short of it
-  const clauses = Array.from({ length: Math.min(k, maxDepth - 1) }, (_, i) =>
-    clause(i + 1),
-  )
-  const body = clauses.join(' that ')
-  // short of the deepest level the sentence trails off; at it the sentence
-  // closes into Mₜ, folding in the depth the regress reaches it at
-  if (k < maxDepth) return `${body}…`
-  const closing = `M${sub(round.round)} (depth ${maxDepth})`
-  return body ? `${body} → ${closing}` : `common knowledge at ${closing}`
+  const closing = `M${sub(round.round)}`
+  const fragments: GlossFragment[] = []
+  for (let d = 1; d <= maxDepth - 1; d++) {
+    fragments.push({ depth: d, connector: d === 1 ? '' : 'that', text: clause(d) })
+  }
+  // the deepest level is the final linking step and the meet at once: its own
+  // "knows" clause closing into Mₜ
+  fragments.push({
+    depth: maxDepth,
+    connector: maxDepth === 1 ? '' : 'that',
+    text: `${clause(maxDepth)} → ${closing}`,
+  })
+  return fragments
 }
