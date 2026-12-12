@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode } from 'react'
 
-import { agentColor } from '../../../colors'
+import { agentColor, ink } from '../../../colors'
 import { cellOf, type ModelInput } from '../../../model'
 import { parseQ, type Round } from '../../../trace'
 import { FONT } from '../../../styles'
@@ -33,7 +33,7 @@ export const vPad = 6
 // the event A bracket) extend this far on each side so they tuck behind the
 // box border, and the svg carries it as right-hand padding
 export const bleed = 6
-// cells are inset by cellPad so they float on a white margin
+// cells are inset by cellPad so they float on a black margin
 export const cellPad = 4
 // god's-view outline weight, shared by the hollow blocks and the spine offset
 export const godStroke = 13
@@ -87,7 +87,7 @@ export function buildLayout(model: ModelInput, round: Round) {
   const cellYOf = (cell: string[]) =>
     cell.reduce((s, w) => s + (worldY.get(w) ?? 0), 0) / cell.length
 
-  // cell geometry: a per-row rect, inset by cellPad so cells float on a white
+  // cell geometry: a per-row rect, inset by cellPad so cells float on a black
   // margin. left and right always take the full pad (columns are gutter-
   // separated); vertically, an edge between two different cells takes half so
   // the halves match, while rows inside one cell stay seamless
@@ -113,7 +113,7 @@ export function buildLayout(model: ModelInput, round: Round) {
     }
   }
   // posterior tint for the cell of `agent` that holds `w`: 0 when the cell is
-  // empty in Sₜ, else 0.05..0.35 by its posterior for A (darker = surer)
+  // empty in Sₜ, else 0.05..0.35 by its posterior for A (stronger = surer)
   const cellTint = (agent: number, w: string) => {
     const cellIdx = model.partitions[agent].findIndex((c) => c.includes(w))
     const q = round.cell_posteriors?.[agent]?.[cellIdx] ?? null
@@ -301,11 +301,11 @@ export function buildLayout(model: ModelInput, round: Round) {
       return [...blocks, ...conns]
     })
 
-  // cell labels: the {…} set for each cell, inked by `ink` (grey tracks the
+  // cell labels: the {…} set for each cell, inked by `inkOf` (grey tracks the
   // same Mₜ membership as the cell's outline). a contiguous cell centres on
   // its whole block; a split cell would centre onto the empty rows between its
   // pieces, so instead it sits on the top piece, over the connector spine
-  const cellLabels = (ink: (cell: string[]) => string = () => 'black') =>
+  const cellLabels = (inkOf: (cell: string[]) => string = () => ink) =>
     model.partitions.map((partition, agent) => {
       const spineOf = new Map(splitCellsOf(agent).map((s) => [s.cell, s]))
       return partition.map((cell) => {
@@ -325,7 +325,7 @@ export function buildLayout(model: ModelInput, round: Round) {
             y={y + 3}
             textAnchor="middle"
             fontSize={FONT.tiny}
-            fill={ink(cell)}
+            fill={inkOf(cell)}
           >
             {`{${cell.join(',')}}`}
           </text>
@@ -334,7 +334,7 @@ export function buildLayout(model: ModelInput, round: Round) {
     })
 
   // the ω label column, same geometry in both views so they line up. god's
-  // view inks every world black and marks ω*; the agent's view greys worlds
+  // view inks every world white and marks ω*; the agent's view greys worlds
   // outside Mₜ and strikes those out of Sₜ
   const worldLabels = (
     fill: (w: string) => string,
@@ -363,7 +363,7 @@ export function buildLayout(model: ModelInput, round: Round) {
       width={totalW - leftW - 0.5}
       height={svgHeight - 2 * vPad - 1}
       fill="none"
-      stroke="black"
+      stroke={ink}
     />
   )
 

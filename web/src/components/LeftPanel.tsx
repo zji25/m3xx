@@ -17,13 +17,13 @@ export function LeftPanel(props: {
   }
   useCommandArrowKeys({ onDown: () => step(1), onUp: () => step(-1) })
 
-  const selectedBg = '#eee'
+  const selectedBg = '#2a2a2a'
 
   const panelW = 116
   const padX = 4
   const textW = panelW - padX * 2 - 6 * 2 - 1 * 2
   const labelChars = Math.max(...examples.map((e) => e.name.length)) + 2
-  const fontSize = Math.min(16, textW / (labelChars * 0.6))
+  const fontSize = Math.min(13, textW / (labelChars * 0.6))
 
   return (
     <div

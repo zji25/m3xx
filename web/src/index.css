@@ -1,7 +1,7 @@
 :root {
-  color-scheme: light;
-  background: #fff;
-  color: #000;
+  color-scheme: dark;
+  background: #1a1a1a;
+  color: #cccccc;
   font-family: system-ui, -apple-system, sans-serif;
   font-size: 15px;
   line-height: 1.4;

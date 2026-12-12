@@ -35,7 +35,7 @@ export function Scene(props: {
         onSetDepth={onSetDepth}
       />
 
-      <div style={{ width: convWidth }}>
+      <div style={{ width: convWidth, marginTop: '16px' }}>
         <Conversation
           model={model}
           rounds={rounds}
@@ -49,7 +49,7 @@ export function Scene(props: {
           ...placeholderStyle,
           border: '1px dashed',
           padding: '4px',
-          fontSize: `${FONT.body}px`,
+          fontSize: `${FONT.small}px`,
         }}
       >
         who speaks next (later)

@@ -1,4 +1,4 @@
-import { agentColor } from '../../../colors'
+import { agentColor, ink } from '../../../colors'
 import { type ModelInput } from '../../../model'
 import { type Round } from '../../../trace'
 import { KeyHint } from '../../KeyHint'
@@ -36,9 +36,9 @@ export function AgentHeader(props: {
               onClick={() => onToggle(a)}
               style={{
                 fontWeight: focus === a ? 'bold' : 'normal',
-                color: 'black',
+                color: ink,
                 background: agentColor(a, numAgents),
-                border: '1px solid black',
+                border: `1px solid ${ink}`,
                 borderRadius: '3px',
                 padding: '2px 8px',
               }}
@@ -46,7 +46,7 @@ export function AgentHeader(props: {
               {focus === a ? '\u25b8 ' : ''}agent {a + 1}
             </button>
           </div>
-          <div style={{ fontSize: '18px' }}>
+          <div style={{ fontSize: '15px' }}>
             q{sub(a + 1)} = {round.posteriors[a]}
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { inkMuted } from '../../colors'
 import type { EngineCall } from '../../useEngine'
 import { FONT } from '../../styles'
 
@@ -55,7 +56,7 @@ export function RawDump(props: { calls: EngineCall[]; roundIndex: number }) {
         minWidth: 0,
         overflow: 'auto',
         fontSize: `${FONT.tiny}px`,
-        color: '#999',
+        color: inkMuted,
       }}
     >
       {calls.map((c, i) => {

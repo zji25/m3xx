@@ -1,3 +1,4 @@
+import { inkMuted } from '../../colors'
 import type { Round } from '../../trace'
 import type { EngineCall } from '../../useEngine'
 import { FONT, placeholderStyle } from '../../styles'
@@ -39,7 +40,7 @@ export function RightPanel(props: {
       </div>
 
       {/* mode switch: read-only. auto is fixed, manual is out of scope in v1 */}
-      <span style={{ fontSize: `${FONT.body}px` }}>
+      <span style={{ fontSize: `${FONT.small}px` }}>
         mode:{' '}
         <label>
           <input type="radio" name="mode" checked disabled readOnly />
@@ -54,7 +55,7 @@ export function RightPanel(props: {
       {/* raw engine json, collapsed by default; expand to inspect the trace */}
       <details>
         <summary
-          style={{ fontSize: `${FONT.tiny}px`, color: '#999', cursor: 'pointer' }}
+          style={{ fontSize: `${FONT.tiny}px`, color: inkMuted, cursor: 'pointer' }}
         >
           raw dump
         </summary>

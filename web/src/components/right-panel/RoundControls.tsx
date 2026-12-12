@@ -1,4 +1,5 @@
 import { chartGeom } from '../../chart'
+import { ink } from '../../colors'
 import type { Round } from '../../trace'
 import { KEY, useArrowKeys } from '../../useKeys'
 import { FONT } from '../../styles'
@@ -40,7 +41,7 @@ export function RoundControls(props: {
       {/* transparent border matches the charts' bordered box so the caption
           below lines up with theirs */}
       <svg width={w} height={h} style={{ border: '1px solid transparent' }}>
-        <line x1={x} y1={yFor(0)} x2={x} y2={yFor(maxRound)} stroke="black" />
+        <line x1={x} y1={yFor(0)} x2={x} y2={yFor(maxRound)} stroke={ink} />
         {rounds.map((r) => {
           const y = yFor(r.round)
           const current = r.round === roundIndex
@@ -63,12 +64,12 @@ export function RoundControls(props: {
               >
                 {r.round}
               </text>
-              <line x1={x - 4} y1={y} x2={x + 4} y2={y} stroke="black" />
+              <line x1={x - 4} y1={y} x2={x + 4} y2={y} stroke={ink} />
               {/* the current round chevron */}
               {current && (
                 <polygon
                   points={`${x - 10},${y - 5} ${x - 10},${y + 5} ${x - 2},${y}`}
-                  fill="black"
+                  fill={ink}
                 />
               )}
             </g>

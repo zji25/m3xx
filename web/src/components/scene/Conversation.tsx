@@ -40,7 +40,7 @@ export function Conversation(props: {
   }
 
   return (
-    <div style={{ border: '1px solid', padding: '4px', fontSize: `${FONT.body}px` }}>
+    <div style={{ border: '1px solid', padding: '4px', fontSize: `${FONT.small}px` }}>
       <div style={{ fontStyle: 'italic' }}>
         round 0:{' '}
         {model.partitions.map((_, a) => (a === 0 ? '' : '; ') + sees(a)).join('')}
@@ -55,7 +55,7 @@ export function Conversation(props: {
             <div>
               agent {a.agent + 1}: my estimate is {a.value}
             </div>
-            <div style={{ fontSize: `${FONT.small}px` }}>
+            <div style={{ fontSize: `${FONT.tiny}px` }}>
               {a.removed.length > 0
                 ? `rules out ${asSet(a.removed)}`
                 : 'rules out nothing'}

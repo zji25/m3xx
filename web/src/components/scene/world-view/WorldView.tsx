@@ -7,7 +7,6 @@ import { GodView } from './GodView'
 import { AgentHeader } from './AgentHeader'
 import { AgentView } from './AgentView'
 import { DepthControl } from './DepthControl'
-import { BeliefFooter } from './BeliefFooter'
 
 // the stage stacks the god's view (GodView) over the agent's view (AgentView),
 // focusing an agent (AgentHeader, between the views) turns on the perspective 
@@ -55,7 +54,6 @@ export function WorldView(props: {
         round={round}
         regress={regress}
       />
-      <BeliefFooter model={model} round={round} />
     </div>
   )
 }

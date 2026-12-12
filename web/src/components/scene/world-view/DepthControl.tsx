@@ -1,4 +1,4 @@
-import { agentColor } from '../../../colors'
+import { agentColor, ink, inkDim, inkFaint, inkMuted, surface } from '../../../colors'
 import { type Round } from '../../../trace'
 import { KEY, useArrowKeys } from '../../../useKeys'
 import { FONT } from '../../../styles'
@@ -49,7 +49,7 @@ export function DepthControl(props: {
   const connectorStyle = {
     fontStyle: 'italic',
     fontSize: `${FONT.tiny}px`,
-    color: '#bbb',
+    color: inkFaint,
     whiteSpace: 'nowrap',
   } as const
 
@@ -68,7 +68,7 @@ export function DepthControl(props: {
     >
       <div style={{ width: leftW }} />
       {focus === null || regress === null ? (
-        <span style={{ color: '#999' }}>
+        <span style={{ color: inkMuted }}>
           focus an agent to step through its knowledge depths
         </span>
       ) : (
@@ -129,7 +129,7 @@ export function DepthControl(props: {
           )
           // the Mₜ ring is ownerless, so it takes the secondary-text grey rather
           // than any agent hue
-          const meetGrey = '#999'
+          const meetGrey = inkMuted
           // the nested-knowledge sentence, one fragment per depth so each lands
           // under its chip. k-independent: stepping only re-lights, never reflows
           const fragments = depthClauses(regress, focus, numAgents, round)
@@ -163,7 +163,7 @@ export function DepthControl(props: {
                   position: 'relative',
                   overflow: 'hidden',
                   fontWeight: active ? 'bold' : 'normal',
-                  color: 'black',
+                  color: ink,
                   opacity: filled ? 1 : 0.4,
                   // the left-edge band: cumulative hues for everyone, the single
                   // hue otherwise. same 3px footprint either way
@@ -174,13 +174,13 @@ export function DepthControl(props: {
                   backgroundPosition: 'left center',
                   backgroundRepeat: 'no-repeat',
                   // body tint: a neutral wash for everyone, the hue's for a
-                  // single owner; white while beyond the lens depth
+                  // single owner; the surface colour while beyond the lens depth
                   backgroundColor: !filled
-                    ? 'white'
+                    ? surface
                     : everyone
-                      ? `#000000${active ? '14' : '0a'}`
+                      ? `#ffffff${active ? '14' : '0a'}`
                       : `${hue}${active ? '40' : '1f'}`,
-                  border: '1px solid #ddd',
+                  border: '1px solid #222',
                   borderRadius: '3px',
                   padding: '0 6px 0 9px',
                   cursor: 'pointer',
@@ -219,7 +219,7 @@ export function DepthControl(props: {
                 key={`cap-${n}`}
                 style={{
                   whiteSpace: 'nowrap',
-                  color: active ? 'black' : filled ? '#555' : '#bbb',
+                  color: active ? ink : filled ? inkDim : inkFaint,
                 }}
               >
                 {frag.text}

@@ -1,5 +1,5 @@
 import { chartGeom } from '../../chart'
-import { agentColor } from '../../colors'
+import { agentColor, ink } from '../../colors'
 import { parseQ, type Round } from '../../trace'
 import { FONT } from '../../styles'
 
@@ -32,8 +32,8 @@ export function ConvergenceFunnel(props: { rounds: Round[]; roundIndex: number }
     <div>
       <svg width={w} height={h} style={{ border: '1px solid' }}>
         {/* axes: round up the left edge, posterior 0 → 1 along the bottom */}
-        <line x1={pad} y1={yFor(0)} x2={w - pad} y2={yFor(0)} stroke="black" />
-        <line x1={pad} y1={yFor(0)} x2={pad} y2={yFor(maxRound)} stroke="black" />
+        <line x1={pad} y1={yFor(0)} x2={w - pad} y2={yFor(0)} stroke={ink} />
+        <line x1={pad} y1={yFor(0)} x2={pad} y2={yFor(maxRound)} stroke={ink} />
         <text x={xFor(0)} y={yFor(0) + 14} fontSize={FONT.small} textAnchor="middle">
           0
         </text>
@@ -42,7 +42,7 @@ export function ConvergenceFunnel(props: { rounds: Round[]; roundIndex: number }
         </text>
 
         {/* disagreement band: min..max each round, behind the lines */}
-        <polygon points={band} fill="black" fillOpacity={0.12} stroke="none" />
+        <polygon points={band} fill={ink} fillOpacity={0.12} stroke="none" />
 
         {Array.from({ length: numAgents }, (_, agent) => (
           <polyline
@@ -61,7 +61,7 @@ export function ConvergenceFunnel(props: { rounds: Round[]; roundIndex: number }
           y1={yFor(roundIndex)}
           x2={w - pad}
           y2={yFor(roundIndex)}
-          stroke="black"
+          stroke={ink}
           strokeDasharray="1 2"
         />
         {/* bracket from min to max at the current round; Δ beside it, on
@@ -72,7 +72,7 @@ export function ConvergenceFunnel(props: { rounds: Round[]; roundIndex: number }
           const xHi = xFor(maxOf(cur))
           const below = by < h / 2
           return (
-            <g stroke="black">
+            <g stroke={ink}>
               <line x1={xLo} y1={by} x2={xHi} y2={by} />
               <line x1={xLo} y1={by - 3} x2={xLo} y2={by + 3} />
               <line x1={xHi} y1={by - 3} x2={xHi} y2={by + 3} />
@@ -82,7 +82,7 @@ export function ConvergenceFunnel(props: { rounds: Round[]; roundIndex: number }
                 textAnchor="middle"
                 fontSize={FONT.small}
                 stroke="none"
-                fill="black"
+                fill={ink}
               >
                 &Delta; {fmt(spread)}
               </text>

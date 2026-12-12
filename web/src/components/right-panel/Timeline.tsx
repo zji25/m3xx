@@ -1,5 +1,5 @@
 import { chartGeom } from '../../chart'
-import { agentColor } from '../../colors'
+import { agentColor, ink } from '../../colors'
 import { parseQ, type Round } from '../../trace'
 import { FONT } from '../../styles'
 
@@ -15,8 +15,8 @@ export function Timeline(props: { rounds: Round[]; roundIndex: number }) {
     <div>
       <svg width={w} height={h} style={{ border: '1px solid' }}>
         {/* axes: round up the left edge, posterior 0 → 1 along the bottom */}
-        <line x1={pad} y1={yFor(0)} x2={w - pad} y2={yFor(0)} stroke="black" />
-        <line x1={pad} y1={yFor(0)} x2={pad} y2={yFor(maxRound)} stroke="black" />
+        <line x1={pad} y1={yFor(0)} x2={w - pad} y2={yFor(0)} stroke={ink} />
+        <line x1={pad} y1={yFor(0)} x2={pad} y2={yFor(maxRound)} stroke={ink} />
         <text x={xFor(0)} y={yFor(0) + 14} fontSize={FONT.small} textAnchor="middle">
           0
         </text>
@@ -41,7 +41,7 @@ export function Timeline(props: { rounds: Round[]; roundIndex: number }) {
           y1={yFor(roundIndex)}
           x2={w - pad}
           y2={yFor(roundIndex)}
-          stroke="black"
+          stroke={ink}
           strokeDasharray="1 2"
         />
       </svg>

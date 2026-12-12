@@ -1,4 +1,4 @@
-import { agentColor } from '../../../colors'
+import { agentColor, ink, inkDim, inkFaint, inkMuted } from '../../../colors'
 import { cellOf, type ModelInput } from '../../../model'
 import { type Round } from '../../../trace'
 import { FONT } from '../../../styles'
@@ -6,7 +6,7 @@ import { colW, colX, gap, rowGap, struck, sub, type Layout } from './layout'
 import { type FocusRegress } from './regress'
 
 // agent's view: the same cells as the god's view, now with the posterior as a
-// fill (darker = surer of A), worlds out of Sₜ struck, the common-knowledge Mₜ
+// fill (stronger hue = surer of A), worlds out of Sₜ struck, the common-knowledge Mₜ
 // cue on the cell outlines, and the event A bracket. when an agent is focused
 // the regress chain rides in the gutter beside its column
 export function AgentView(props: {
@@ -34,7 +34,7 @@ export function AgentView(props: {
   // cell; the cue is per cell
   const inM = (w: string) => regress === null || regress.depthOf(w) !== null
   // grey outline for a cell ruled out of Sₜ
-  const outM = '#9aa0a6'
+  const outM = '#655f59'
 
   // a cell's common-knowledge state, from its first row i0:
   //   'in'       — in Mₜ: solid column hue
@@ -48,7 +48,7 @@ export function AgentView(props: {
       : 'ruled'
 
   // event A: A can be non-contiguous, so bracket each maximal run of A rows
-  const eventColor = '#555'
+  const eventColor = inkDim
   const eventRuns: string[][] = []
   model.worlds.forEach((w, i) => {
     if (!inE.has(w)) return
@@ -109,7 +109,7 @@ export function AgentView(props: {
                 y={top - 8}
                 textAnchor="middle"
                 fontSize={FONT.label}
-                fill="black"
+                fill={ink}
               >
                 M{sub(round.round)}
               </text>
@@ -189,7 +189,7 @@ export function AgentView(props: {
                   y={y + 4}
                   textAnchor={dir === 1 ? 'end' : 'start'}
                   fontSize={FONT.tiny}
-                  fill={active ? 'black' : '#bbb'}
+                  fill={active ? ink : inkFaint}
                 >
                   {d}
                 </text>
@@ -199,7 +199,7 @@ export function AgentView(props: {
         </>
       )}
       {layout.worldLabels(
-        (w) => (inM(w) ? 'black' : '#999'),
+        (w) => (inM(w) ? ink : inkMuted),
         (w) => w,
         (w) => struck(inS.has(w)),
       )}
@@ -214,7 +214,7 @@ export function AgentView(props: {
         (agent, i0) => (ckState(agent, i0) === 'ruled' ? 0.45 : 0.8),
         (agent, i0) => ckState(agent, i0) !== 'in',
       )}
-      {layout.cellLabels((cell) => (cell.some(inM) ? 'black' : '#999'))}
+      {layout.cellLabels((cell) => (cell.some(inM) ? ink : inkMuted))}
       {/* event A: a border-only bracket per run, before the box border so
           they tuck behind where they overlap */}
       {eventRuns.map((run) => {

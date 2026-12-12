@@ -1,3 +1,4 @@
+import { ink, inkMuted } from '../../../colors'
 import { type ModelInput } from '../../../model'
 import { parseQ } from '../../../trace'
 import { FONT } from '../../../styles'
@@ -10,7 +11,7 @@ export function GodView(props: { model: ModelInput; layout: Layout }) {
   const { model, layout } = props
   const { worldY, svgW, svgHeight } = layout
 
-  // prior weight per world: a grayscale gutter block, darker = more probable,
+  // prior weight per world: a grayscale gutter block, brighter = more probable,
   // normalised to the heaviest world
   const weights = model.prior.map(parseQ)
   const maxWeight = Math.max(...weights)
@@ -18,7 +19,7 @@ export function GodView(props: { model: ModelInput; layout: Layout }) {
     maxWeight > 0 ? 0.12 + 0.76 * (weights[i] / maxWeight) : 0
 
   // true-world ω* highlight band
-  const trueColor = '#000'
+  const trueColor = ink
   const trueBand = rowGap / 2
 
   return (
@@ -38,7 +39,7 @@ export function GodView(props: { model: ModelInput; layout: Layout }) {
             y={worldY.get(w)! + 3}
             textAnchor="end"
             fontSize={FONT.tiny}
-            fill="#999"
+            fill={inkMuted}
           >
             {model.prior[i]}
           </text>
@@ -51,9 +52,9 @@ export function GodView(props: { model: ModelInput; layout: Layout }) {
             y={worldY.get(w)! - 9}
             width={12}
             height={18}
-            fill="black"
+            fill={ink}
             fillOpacity={weightShade(i)}
-            stroke="black"
+            stroke={ink}
             strokeOpacity={0.25}
           />
         ))}
@@ -75,7 +76,7 @@ export function GodView(props: { model: ModelInput; layout: Layout }) {
           stroke="none"
         />
         {layout.worldLabels(
-          () => 'black',
+          () => ink,
           (w) => w + (w === model.true_world ? '*' : ''),
         )}
 

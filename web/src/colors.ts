@@ -1,3 +1,10 @@
+// neutral dark-theme tones: an ink ramp plus the surface
+export const ink = '#cccccc' // primary text
+export const inkDim = '#9a9a9a' // secondary emphasis
+export const inkMuted = '#6f6f6f' // secondary text
+export const inkFaint = '#4d4d4d' // faintest
+export const surface = '#1a1a1a' // page background, mirrors index.css
+
 // per-agent palette, shared by the stage and timelines so each agent keeps
 // one colour. cycles when agents outnumber hues
 
