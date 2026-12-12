@@ -8,13 +8,22 @@ export function LeftPanel(props: {
 
   const selectedBg = '#eee'
 
+  const panelW = 116
+  const padX = 4
+  const textW = panelW - padX * 2 - 6 * 2 - 1 * 2
+  const labelChars = Math.max(...examples.map((e) => e.name.length)) + 2
+  const fontSize = Math.min(16, textW / (labelChars * 0.6))
+
   return (
     <div
       style={{
         display: 'flex',
         flexDirection: 'column',
+        alignItems: 'flex-start',
         gap: '2px',
-        padding: '8px 10px',
+        padding: `8px ${padX}px`,
+        width: panelW,
+        flexShrink: 0,
         borderRight: '1px solid',
         borderBottom: '1px solid',
       }}
@@ -27,6 +36,8 @@ export function LeftPanel(props: {
             onClick={() => onSelect(e.name)}
             style={{
               font: 'inherit',
+              fontSize,
+              whiteSpace: 'nowrap',
               textAlign: 'left',
               fontWeight: active ? 'bold' : 'normal',
               background: active ? selectedBg : 'transparent',
