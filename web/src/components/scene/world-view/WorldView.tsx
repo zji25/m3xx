@@ -1,5 +1,3 @@
-import { useState } from 'react'
-
 import { type ModelInput } from '../../../model'
 import { type Round } from '../../../trace'
 import { useNumberKeys } from '../../../useKeys'
@@ -14,17 +12,21 @@ import { BeliefFooter } from './BeliefFooter'
 // the stage stacks the god's view (GodView) over the agent's view (AgentView),
 // focusing an agent (AgentHeader, between the views) turns on the perspective 
 // lens, which reads the cells by common knowledge Mₜ
-export function WorldView(props: { model: ModelInput; round: Round }) {
-  const { model, round } = props
+export function WorldView(props: {
+  model: ModelInput
+  round: Round
+  // the focused agent and the lens depth live above, so a reload or shared
+  // link restores the same view
+  focus: number | null
+  depth: number
+  onToggleFocus: (a: number) => void
+  onSetDepth: (d: number) => void
+}) {
+  const { model, round, focus, depth, onToggleFocus, onSetDepth } = props
   const numAgents = model.partitions.length
 
-  // the agent whose perspective is active, or null for the god's view
-  const [focus, setFocus] = useState<number | null>(null)
   // number keys 1..n focus an agent, toggling off when it is already focused
-  const toggleFocus = (a: number) => setFocus((f) => (f === a ? null : a))
-  useNumberKeys(numAgents, toggleFocus)
-  // lens depth k, Infinity for ∞. 2 by default: Ki and one step out
-  const [depth, setDepth] = useState(2)
+  useNumberKeys(numAgents, onToggleFocus)
 
   const layout = buildLayout(model, round)
   const regress = focus === null ? null : focusRegress(model, round, focus, depth)
@@ -36,7 +38,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
         model={model}
         round={round}
         focus={focus}
-        onToggle={toggleFocus}
+        onToggle={onToggleFocus}
       />
       <AgentView
         model={model}
@@ -48,7 +50,7 @@ export function WorldView(props: { model: ModelInput; round: Round }) {
       <DepthControl
         focus={focus}
         depth={depth}
-        setDepth={setDepth}
+        setDepth={onSetDepth}
         numAgents={numAgents}
         round={round}
         regress={regress}

@@ -13,15 +13,27 @@ export function Scene(props: {
   rounds: Round[]
   currentIndex: number
   agreed: boolean
+  focus: number | null
+  depth: number
+  onToggleFocus: (a: number) => void
+  onSetDepth: (d: number) => void
 }) {
   const { model, round, rounds, currentIndex, agreed } = props
+  const { focus, depth, onToggleFocus, onSetDepth } = props
 
   // a little wider than the stage, so its long lines wrap rather than stretch
   const convWidth = stageWidth(model.partitions.length) + 120
 
   return (
     <div>
-      <WorldView model={model} round={round} />
+      <WorldView
+        model={model}
+        round={round}
+        focus={focus}
+        depth={depth}
+        onToggleFocus={onToggleFocus}
+        onSetDepth={onSetDepth}
+      />
 
       <div style={{ width: convWidth }}>
         <Conversation

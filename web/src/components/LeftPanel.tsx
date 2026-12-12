@@ -1,3 +1,5 @@
+import { useCommandArrowKeys } from '../useKeys'
+
 // the left column: the example picker
 export function LeftPanel(props: {
   examples: { name: string }[]
@@ -5,6 +7,14 @@ export function LeftPanel(props: {
   onSelect: (name: string) => void
 }) {
   const { examples, selected, onSelect } = props
+
+  // command + up / down walks the list
+  const selectedIndex = examples.findIndex((e) => e.name === selected)
+  const step = (delta: number) => {
+    const next = examples[selectedIndex + delta]
+    if (next) onSelect(next.name)
+  }
+  useCommandArrowKeys({ onDown: () => step(1), onUp: () => step(-1) })
 
   const selectedBg = '#eee'
 
