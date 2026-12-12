@@ -1,4 +1,4 @@
-import { agentColor, ink, inkDim, inkFaint, inkMuted } from '../../../colors'
+import { agentColor, event, ink, inkFaint, inkMuted } from '../../../colors'
 import { cellOf, type ModelInput } from '../../../model'
 import { type Round } from '../../../trace'
 import { FONT } from '../../../styles'
@@ -48,7 +48,7 @@ export function AgentView(props: {
       : 'ruled'
 
   // event A: A can be non-contiguous, so bracket each maximal run of A rows
-  const eventColor = inkDim
+  const eventColor = event
   const eventRuns: string[][] = []
   model.worlds.forEach((w, i) => {
     if (!inE.has(w)) return
@@ -215,8 +215,8 @@ export function AgentView(props: {
         (agent, i0) => ckState(agent, i0) !== 'in',
       )}
       {layout.cellLabels((cell) => (cell.some(inM) ? ink : inkMuted))}
-      {/* event A: a border-only bracket per run, before the box border so
-          they tuck behind where they overlap */}
+      {layout.columnsBorder()}
+      {/* event A: a border-only bracket */}
       {eventRuns.map((run) => {
         const b = eventRunBox(run)
         return (
@@ -226,9 +226,12 @@ export function AgentView(props: {
             y={b.y}
             width={b.w}
             height={b.h}
+            rx={2}
             fill="none"
             stroke={eventColor}
-            strokeWidth={2}
+            strokeWidth={1.5}
+            strokeOpacity={0.85}
+            strokeLinejoin="round"
           />
         )
       })}
@@ -250,7 +253,6 @@ export function AgentView(props: {
             </text>
           )
         })()}
-      {layout.columnsBorder()}
     </svg>
   )
 }

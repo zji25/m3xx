@@ -5,6 +5,7 @@ import type { Navigate } from '../useRoute'
 import { useTrace } from '../useEngine'
 import { LeftPanel } from '../components/LeftPanel'
 import { Scene } from '../components/scene/Scene'
+import { headerH } from '../components/scene/world-view/layout'
 import { RightPanel } from '../components/right-panel/RightPanel'
 import {
   parseRunState,
@@ -106,12 +107,14 @@ export function RunPage(props: {
           onSetDepth={setDepth}
         />
 
-        <RightPanel
-          rounds={trace.rounds}
-          roundIndex={state.round}
-          calls={calls}
-          onSelect={selectRound}
-        />
+        <div style={{ marginTop: headerH }}>
+          <RightPanel
+            rounds={trace.rounds}
+            roundIndex={state.round}
+            calls={calls}
+            onSelect={selectRound}
+          />
+        </div>
       </div>
     </div>
   )

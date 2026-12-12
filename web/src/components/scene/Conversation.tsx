@@ -1,4 +1,5 @@
 import { asSet, cellOf, type ModelInput } from '../../model'
+import { event, line } from '../../colors'
 import type { Q, Round } from '../../trace'
 import { FONT } from '../../styles'
 
@@ -64,11 +65,11 @@ export function Conversation(props: {
   const tiny = { fontSize: `${FONT.tiny}px` } as const
 
   return (
-    <div style={{ border: '1px solid', padding: '4px', fontSize: `${FONT.small}px` }}>
+    <div style={{ border: `1px solid ${line}`, padding: '4px', fontSize: `${FONT.small}px` }}>
       <div style={{ fontStyle: 'italic' }}>
         <div>round 0</div>
         <div style={tiny}>
-          event A = {asSet(model.event)}, shared prior p over S₀ = Ω ={' '}
+          event <span style={{ color: event }}>A</span> = {asSet(model.event)}, shared prior p over S₀ = Ω ={' '}
           {asSet(round0.public_set)}
         </div>
         {model.partitions.map((_, a) => (
@@ -110,7 +111,8 @@ export function Conversation(props: {
           </div>
           {(numAgents === 1 || agreed) && (
             <div style={tiny}>
-              {last.posteriors[0]} = p(A ∩ Sₜ) / p(Sₜ) on Sₜ = {asSet(last.public_set)}
+              {last.posteriors[0]} = p(<span style={{ color: event }}>A</span> ∩ Sₜ) / p(Sₜ) on Sₜ ={' '}
+              {asSet(last.public_set)}
             </div>
           )}
           {numAgents > 1 && agreed && (

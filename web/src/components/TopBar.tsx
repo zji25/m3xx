@@ -1,21 +1,27 @@
 import { asSet, type ModelInput } from '../model'
+import { event, line } from '../colors'
+import { FONT } from '../styles'
 
 // top bar: the app name (also the nav) and the model summary. the summary is
 // optional so pages with no model still render
 export function TopBar(props: { model?: ModelInput; page: string }) {
   const { model, page } = props
 
-  const summary = model
-    ? `A = ${asSet(model.event)} \u00b7 \u03c9* = ${model.true_world}`
-    : null
+  const summary = model ? (
+    <>
+      <span style={{ color: event }}>A = {asSet(model.event)}</span> &middot; &omega;* ={' '}
+      {model.true_world}
+    </>
+  ) : null
 
   const href = page === 'about' ? '#/' : '#/about'
 
   return (
     <div
       style={{
-        borderBottom: '1px solid',
+        borderBottom: `1px solid ${line}`,
         padding: '4px',
+        fontSize: `${FONT.label}px`,
         display: 'flex',
         alignItems: 'center',
         gap: '12px',

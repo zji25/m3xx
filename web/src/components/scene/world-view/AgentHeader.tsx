@@ -1,12 +1,12 @@
-import { agentColor, ink } from '../../../colors'
+import { agentColor, event, ink, inkMuted } from '../../../colors'
 import { type ModelInput } from '../../../model'
 import { type Round } from '../../../trace'
+import { FONT, selectedControl } from '../../../styles'
 import { KeyHint } from '../../KeyHint'
 import { colStyle, labelW, leftGlyph, priorW, rowGap, sub } from './layout'
 
 // the agent's-view header: the ω glyph over the left region, then a focus
-// button per agent sitting over its posterior qᵢ. the active agent's button is
-// bold with a ▸ marker
+// button per agent sitting over its posterior qᵢ, with the qᵢ = P(A) legend
 export function AgentHeader(props: {
   model: ModelInput
   round: Round
@@ -16,8 +16,16 @@ export function AgentHeader(props: {
   const { model, round, focus, onToggle } = props
   const numAgents = model.partitions.length
   const agents = model.partitions.map((_, a) => a)
+  const A = <span style={{ color: event }}>A</span>
 
   return (
+    <>
+    {/* qᵢ legend */}
+    <div
+      style={{ marginTop: 6, textAlign: 'right', fontSize: `${FONT.tiny}px`, color: inkMuted }}
+    >
+      q{'\u1d62'} = P({A})
+    </div>
     <div style={{ display: 'flex', alignItems: 'flex-end', marginTop: rowGap / 2 }}>
       {/* the ω glyph */}
       <div style={{ width: priorW }} />
@@ -28,22 +36,23 @@ export function AgentHeader(props: {
           <div style={{ position: 'relative' }}>
             {/* number key a+1 focuses this agent */}
             <KeyHint
-              style={{ position: 'absolute', bottom: '100%', left: 0, right: 0 }}
+              style={{ position: 'absolute', bottom: '100%', left: 0, right: 0, fontSize: 8 }}
             >
               {a + 1}
             </KeyHint>
             <button
               onClick={() => onToggle(a)}
               style={{
-                fontWeight: focus === a ? 'bold' : 'normal',
                 color: ink,
                 background: agentColor(a, numAgents),
                 border: `1px solid ${ink}`,
                 borderRadius: '3px',
                 padding: '2px 8px',
+                cursor: 'pointer',
+                ...(focus === a ? selectedControl('center') : null),
               }}
             >
-              {focus === a ? '\u25b8 ' : ''}agent {a + 1}
+              agent {a + 1}
             </button>
           </div>
           <div style={{ fontSize: '15px' }}>
@@ -52,5 +61,6 @@ export function AgentHeader(props: {
         </div>
       ))}
     </div>
+    </>
   )
 }

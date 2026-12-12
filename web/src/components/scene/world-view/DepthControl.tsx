@@ -1,4 +1,4 @@
-import { agentColor, ink, inkDim, inkFaint, inkMuted, surface } from '../../../colors'
+import { accent, agentColor, ink, inkDim, inkFaint, inkMuted, surface } from '../../../colors'
 import { type Round } from '../../../trace'
 import { KEY, useArrowKeys } from '../../../useKeys'
 import { FONT } from '../../../styles'
@@ -68,8 +68,8 @@ export function DepthControl(props: {
     >
       <div style={{ width: leftW }} />
       {focus === null || regress === null ? (
-        <span style={{ color: inkMuted }}>
-          focus an agent to step through its knowledge depths
+        <span style={{ color: inkMuted, fontSize: `${FONT.tiny}px` }}>
+          focus an agent to step through its reasoning
         </span>
       ) : (
         (() => {
@@ -180,7 +180,7 @@ export function DepthControl(props: {
                     : everyone
                       ? `#ffffff${active ? '14' : '0a'}`
                       : `${hue}${active ? '40' : '1f'}`,
-                  border: '1px solid #222',
+                  border: `1px solid ${active ? accent : '#222'}`,
                   borderRadius: '3px',
                   padding: '0 6px 0 9px',
                   cursor: 'pointer',
@@ -242,17 +242,20 @@ export function DepthControl(props: {
 
           return (
             <>
-              {/* left / right steps the lens depth through the chips */}
-              <PairHint
-                dir="h"
-                a={KEY.left}
-                b={KEY.right}
-                style={{
-                  marginRight: 8,
-                  alignSelf: 'center',
-                  transform: 'translateY(-10px)',
-                }}
-              />
+              {/* left / right steps the lens depth through the chips; 
+                  hidden if common knowledge is the only chip */}
+              {maxDepth > 1 && (
+                <PairHint
+                  dir="h"
+                  a={KEY.left}
+                  b={KEY.right}
+                  style={{
+                    marginRight: 8,
+                    alignSelf: 'center',
+                    transform: 'translateY(-18px)',
+                  }}
+                />
+              )}
               <div
                 style={{
                   display: 'grid',

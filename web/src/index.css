@@ -5,8 +5,32 @@
   font-family: system-ui, -apple-system, sans-serif;
   font-size: 15px;
   line-height: 1.4;
+  accent-color: #8fcf5f;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
   margin: 0;
+}
+
+main {
+  padding-bottom: 6rem;
+}
+
+button {
+  color: inherit;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .key-hint {
+    display: none !important;
+  }
+
+  main {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-bottom: 10rem;
+  }
 }

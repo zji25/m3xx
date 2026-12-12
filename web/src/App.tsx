@@ -13,7 +13,7 @@ function App() {
   const model = page === 'run' ? exampleById(route.params.ex).model : undefined
 
   return (
-    <main style={{ fontFamily: 'ui-monospace, monospace', paddingBottom: '6rem' }}>
+    <main style={{ fontFamily: 'ui-monospace, monospace' }}>
       <TopBar model={model} page={page} />
 
       {page === 'about' ? (

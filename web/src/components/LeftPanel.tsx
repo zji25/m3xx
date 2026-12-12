@@ -1,4 +1,6 @@
+import { accent, line } from '../colors'
 import { KEY, useCommandArrowKeys } from '../useKeys'
+import { selectedControl } from '../styles'
 import { KeyHint, PairHint } from './KeyHint'
 
 // the left column: the example picker
@@ -17,8 +19,6 @@ export function LeftPanel(props: {
   }
   useCommandArrowKeys({ onDown: () => step(1), onUp: () => step(-1) })
 
-  const selectedBg = '#2a2a2a'
-
   const panelW = 116
   const padX = 4
   const textW = panelW - padX * 2 - 6 * 2 - 1 * 2
@@ -35,8 +35,8 @@ export function LeftPanel(props: {
         padding: `8px ${padX}px`,
         width: panelW,
         flexShrink: 0,
-        borderRight: '1px solid',
-        borderBottom: '1px solid',
+        borderRight: `1px solid ${line}`,
+        borderBottom: `1px solid ${line}`,
       }}
     >
       {examples.map((e) => {
@@ -50,16 +50,15 @@ export function LeftPanel(props: {
               fontSize,
               whiteSpace: 'nowrap',
               textAlign: 'left',
-              fontWeight: active ? 'bold' : 'normal',
-              background: active ? selectedBg : 'transparent',
+              background: active ? `${accent}1f` : 'transparent',
               border: '1px solid',
-              borderColor: active ? 'currentColor' : 'transparent',
+              borderColor: 'transparent',
               borderRadius: '3px',
               padding: '2px 6px',
               cursor: 'pointer',
+              ...(active ? selectedControl('left') : null),
             }}
           >
-            {active ? '\u25b8 ' : ''}
             {e.name}
           </button>
         )

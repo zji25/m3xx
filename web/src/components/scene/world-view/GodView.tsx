@@ -2,7 +2,7 @@ import { ink, inkMuted } from '../../../colors'
 import { type ModelInput } from '../../../model'
 import { parseQ } from '../../../trace'
 import { FONT } from '../../../styles'
-import { godStroke, labelW, leftGlyph, priorW, rowGap, type Layout } from './layout'
+import { godStroke, headerH, labelW, leftGlyph, priorW, rowGap, type Layout } from './layout'
 
 // god's view: the fixed structure. prior gutter, ω labels, and each partition
 // as flat hollow {…} cells in its agent's hue, ω* highlighted. no fill — the
@@ -25,7 +25,7 @@ export function GodView(props: { model: ModelInput; layout: Layout }) {
   return (
     <>
       {/* god's-view header: the p(ω) and ω glyphs over the left region */}
-      <div style={{ display: 'flex' }}>
+      <div style={{ display: 'flex', height: headerH }}>
         {leftGlyph(priorW, <>p(&omega;)</>)}
         {leftGlyph(labelW, <>&omega;</>)}
       </div>

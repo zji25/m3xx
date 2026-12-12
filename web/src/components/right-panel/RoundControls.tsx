@@ -1,5 +1,5 @@
 import { chartGeom } from '../../chart'
-import { ink } from '../../colors'
+import { accent, ink } from '../../colors'
 import type { Round } from '../../trace'
 import { KEY, useArrowKeys } from '../../useKeys'
 import { FONT } from '../../styles'
@@ -31,12 +31,13 @@ export function RoundControls(props: {
 
   return (
     <div style={{ position: 'relative' }}>
-      {/* up / down moves along the rail, sitting at its high end */}
+      {/* up / down moves along the rail, level with its high end and left of
+          the round labels */}
       <PairHint
         dir="v"
         a={KEY.up}
         b={KEY.down}
-        style={{ position: 'absolute', top: 4, left: x + 1, transform: 'translateX(-50%)' }}
+        style={{ position: 'absolute', top: yFor(maxRound) - 6, left: -4 }}
       />
       {/* transparent border matches the charts' bordered box so the caption
           below lines up with theirs */}
@@ -59,8 +60,9 @@ export function RoundControls(props: {
                 y={y}
                 textAnchor="end"
                 dominantBaseline="central"
-                fontSize={FONT.small}
+                fontSize={FONT.tiny}
                 fontWeight={current ? 'bold' : 'normal'}
+                fill={ink}
               >
                 {r.round}
               </text>
@@ -69,7 +71,7 @@ export function RoundControls(props: {
               {current && (
                 <polygon
                   points={`${x - 10},${y - 5} ${x - 10},${y + 5} ${x - 2},${y}`}
-                  fill={ink}
+                  fill={accent}
                 />
               )}
             </g>

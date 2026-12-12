@@ -1,7 +1,26 @@
 import { chartGeom } from '../../chart'
-import { agentColor, ink } from '../../colors'
-import { parseQ, type Round } from '../../trace'
+import { agentColor, ink, line } from '../../colors'
+import { parseQ, type Q, type Round } from '../../trace'
 import { FONT } from '../../styles'
+
+const qToFrac = (q: Q): [number, number] => {
+  const [n, d] = q.split('/')
+  return d === undefined ? [Number(n), 1] : [Number(n), Number(d)]
+}
+
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
+
+const spreadQ = (lo: Q, hi: Q): Q => {
+  const [ln, ld] = qToFrac(lo)
+  const [hn, hd] = qToFrac(hi)
+  const num = hn * ld - ln * hd
+  const den = hd * ld
+  if (num === 0) return '0'
+  const g = gcd(Math.abs(num), den)
+  const d = den / g
+  const n = num / g
+  return d === 1 ? String(n) : `${n}/${d}`
+}
 
 // the same posteriors by round, read for agreement: a grey band between the
 // lowest and highest posterior is the disagreement, collapsing to a line once
@@ -10,34 +29,32 @@ export function ConvergenceFunnel(props: { rounds: Round[]; roundIndex: number }
   const { rounds, roundIndex } = props
   const { w, h, pad, maxRound, numAgents, xFor, yFor } = chartGeom(rounds)
 
-  // per round: all posteriors, and the min/max bounding the band
-  const valuesByRound = rounds.map((r) => r.posteriors.map(parseQ))
-  const minOf = (vs: number[]) => Math.min(...vs)
-  const maxOf = (vs: number[]) => Math.max(...vs)
+  // the band edges each round
+  const lowest = (qs: Q[]) => qs.reduce((a, b) => (parseQ(b) < parseQ(a) ? b : a))
+  const highest = (qs: Q[]) => qs.reduce((a, b) => (parseQ(b) > parseQ(a) ? b : a))
+  const edges = rounds.map((r) => ({ lo: lowest(r.posteriors), hi: highest(r.posteriors) }))
 
-  // band polygon: the max edge bottom to top, then the min edge back down
+  // band polygon: the high edge bottom to top, then the low edge back down
   const band = [
-    ...rounds.map((r, i) => `${xFor(maxOf(valuesByRound[i]))},${yFor(r.round)}`),
-    ...rounds
-      .map((r, i) => `${xFor(minOf(valuesByRound[i]))},${yFor(r.round)}`)
-      .reverse(),
+    ...edges.map((e, i) => `${xFor(parseQ(e.hi))},${yFor(rounds[i].round)}`),
+    ...edges.map((e, i) => `${xFor(parseQ(e.lo))},${yFor(rounds[i].round)}`).reverse(),
   ].join(' ')
 
-  // spread at the current round; 0 when they agree
-  const cur = valuesByRound[roundIndex]
-  const spread = maxOf(cur) - minOf(cur)
-  const fmt = (v: number) => (Math.round(v * 1000) / 1000).toString()
+  // the current round's edges drive the bracket, and their difference the
+  // spread Δ = max − min, exact like the posteriors: "0" when they agree
+  const { lo, hi } = edges[roundIndex]
+  const spread = spreadQ(lo, hi)
 
   return (
     <div>
-      <svg width={w} height={h} style={{ border: '1px solid' }}>
+      <svg width={w} height={h} style={{ border: `1px solid ${line}` }}>
         {/* axes: round up the left edge, posterior 0 → 1 along the bottom */}
         <line x1={pad} y1={yFor(0)} x2={w - pad} y2={yFor(0)} stroke={ink} />
         <line x1={pad} y1={yFor(0)} x2={pad} y2={yFor(maxRound)} stroke={ink} />
-        <text x={xFor(0)} y={yFor(0) + 14} fontSize={FONT.small} textAnchor="middle">
+        <text x={xFor(0)} y={yFor(0) + 14} fontSize={FONT.small} textAnchor="middle" fill={ink}>
           0
         </text>
-        <text x={xFor(1)} y={yFor(0) + 14} fontSize={FONT.small} textAnchor="middle">
+        <text x={xFor(1)} y={yFor(0) + 14} fontSize={FONT.small} textAnchor="middle" fill={ink}>
           1
         </text>
 
@@ -68,8 +85,8 @@ export function ConvergenceFunnel(props: { rounds: Round[]; roundIndex: number }
             whichever side has room */}
         {(() => {
           const by = yFor(roundIndex)
-          const xLo = xFor(minOf(cur))
-          const xHi = xFor(maxOf(cur))
+          const xLo = xFor(parseQ(lo))
+          const xHi = xFor(parseQ(hi))
           const below = by < h / 2
           return (
             <g stroke={ink}>
@@ -84,7 +101,7 @@ export function ConvergenceFunnel(props: { rounds: Round[]; roundIndex: number }
                 stroke="none"
                 fill={ink}
               >
-                &Delta; {fmt(spread)}
+                &Delta; = {spread}
               </text>
             </g>
           )

@@ -1,5 +1,6 @@
 import type { ModelInput } from '../../model'
 import type { Round } from '../../trace'
+import { line } from '../../colors'
 import { FONT, placeholderStyle } from '../../styles'
 import { WorldView } from './world-view/WorldView'
 import { stageWidth } from './world-view/layout'
@@ -47,9 +48,9 @@ export function Scene(props: {
       <div
         style={{
           ...placeholderStyle,
-          border: '1px dashed',
+          border: `1px dashed ${line}`,
           padding: '4px',
-          fontSize: `${FONT.small}px`,
+          fontSize: `${FONT.tiny}px`,
         }}
       >
         who speaks next (later)

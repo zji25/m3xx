@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode } from 'react'
 
-import { agentColor, ink } from '../../../colors'
+import { agentColor, ink, line } from '../../../colors'
 import { cellOf, type ModelInput } from '../../../model'
 import { parseQ, type Round } from '../../../trace'
 import { FONT } from '../../../styles'
@@ -13,6 +13,9 @@ export const labelW = 38
 export const colW = 180
 export const gap = 28
 export const leftW = priorW + labelW
+// the p(ω)/ω glyph row above the god's view grid. the right panel offsets its
+// chart block by this so the charts start level with the grid, not its header
+export const headerH = 15
 
 // left edge of a column
 export const colX = (agent: number) => leftW + agent * (colW + gap)
@@ -363,7 +366,7 @@ export function buildLayout(model: ModelInput, round: Round) {
       width={totalW - leftW - 0.5}
       height={svgHeight - 2 * vPad - 1}
       fill="none"
-      stroke={ink}
+      stroke={line}
     />
   )
 

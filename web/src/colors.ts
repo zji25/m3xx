@@ -4,11 +4,17 @@ export const inkDim = '#9a9a9a' // secondary emphasis
 export const inkMuted = '#6f6f6f' // secondary text
 export const inkFaint = '#4d4d4d' // faintest
 export const surface = '#1a1a1a' // page background, mirrors index.css
+export const line = '#333333' // decorative frames
+
+// interaction accent
+export const accent = '#8fcf5f'
+
+// the event every posterior estimates
+export const event = '#4a90d9'
 
 // per-agent palette, shared by the stage and timelines so each agent keeps
 // one colour. cycles when agents outnumber hues
-
-const agentHues = ['#3D737A', '#7A3D5D', '#A59837', '#FA0080', '#00DDFA', '#FADD00']
+const agentHues = ['#3D737A', '#7A3D5D', '#A59837', '#C86A5F', '#5EC8AD', '#9871A8']
 
 // start hue per model size: the triangular number n*(n-1)/2 mod hue count
 const startHue = (numAgents: number) =>

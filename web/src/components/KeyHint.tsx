@@ -4,7 +4,7 @@ import { keyHintStyle } from '../styles'
 // a hint naming the keys that drive the adjacent control
 export function KeyHint(props: { children: ReactNode; style?: CSSProperties }) {
   return (
-    <span aria-hidden style={{ ...keyHintStyle, ...props.style }}>
+    <span aria-hidden className="key-hint" style={{ ...keyHintStyle, ...props.style }}>
       {props.children}
     </span>
   )
@@ -22,6 +22,7 @@ export function PairHint(props: {
   return (
     <span
       aria-hidden
+      className="key-hint"
       style={{
         ...keyHintStyle,
         display: 'inline-flex',
