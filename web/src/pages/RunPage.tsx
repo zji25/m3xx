@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { EXAMPLES, exampleById } from '../examples'
+import type { Segment, Shift } from '../shift'
 import type { Navigate } from '../useRoute'
-import { useTrace } from '../useEngine'
+import { useEngine, useTrace, type EngineCall } from '../useEngine'
 import { LeftPanel } from '../components/LeftPanel'
 import { Scene } from '../components/scene/Scene'
 import { headerH } from '../components/scene/world-view/layout'
@@ -11,16 +12,19 @@ import {
   parseRunState,
   toRouteParams,
   withExample,
+  withSegment,
   withRound,
   withToggleAgent,
   withDepth,
   loadSavedRunState,
   saveRunState,
+  loadSavedShifts,
+  saveShifts,
 } from '../runState'
 
-// one run of the announce-and-revise dynamics: the example picker, the stage,
-// and the round controls. auto mode only: the trace is computed once per model
-// and the ui just picks which round to show
+// one run of the announce-and-revise dynamics, extended by ground shifts into
+// a sequence of segments. segment 0 runs via `run_json`; each shift appends a
+// segment via `resumeShifted`
 export function RunPage(props: {
   params: Record<string, string>
   navigate: Navigate
@@ -33,10 +37,57 @@ export function RunPage(props: {
   const sourceParams = hasParams ? params : saved ? toRouteParams(saved) : {}
 
   const example = exampleById(sourceParams.ex)
-  const { trace, calls, error } = useTrace(example.model)
+  const { trace, calls: baseCalls, error: traceError } = useTrace(example.model)
+  const { engine, error: engineError } = useEngine()
 
-  // the run view this page shows, null only until the trace is ready
-  const state = trace ? parseRunState(sourceParams, trace, example.model) : null
+  // authored shifts for the current example, replayed on reload to rebuild
+  // later segments
+  const [shiftLog, setShiftLog] = useState<{ ex: string; shifts: Shift[] }>(() => ({
+    ex: example.id,
+    shifts: loadSavedShifts(example.id),
+  }))
+
+  const activeShifts = useMemo(
+    () => (shiftLog.ex === example.id ? shiftLog.shifts : loadSavedShifts(example.id)),
+    [shiftLog, example.id],
+  )
+
+  // rebuild the segment chain from segment 0 plus each authored shift
+  const built = useMemo<{ segments: Segment[]; calls: EngineCall[][] } | null>(() => {
+    if (!trace) return null
+    if (activeShifts.length > 0 && !engine) return null
+    const segments: Segment[] = [
+      {
+        model: example.model,
+        shift: null,
+        rounds: trace.rounds,
+        agreed: trace.agreed,
+      },
+    ]
+    const calls: EngineCall[][] = [baseCalls]
+    if (engine) {
+      for (const shift of activeShifts) {
+        const prev = segments[segments.length - 1]
+        const prevLast = prev.rounds[prev.rounds.length - 1]
+        try {
+          const resumed = engine.resumeShifted(prev.model, prevLast.public_set, shift)
+          segments.push({
+            model: resumed.model,
+            shift,
+            rounds: resumed.rounds,
+            agreed: resumed.agreed,
+          })
+          calls.push([resumed.call])
+        } catch {
+          break
+        }
+      }
+    }
+    return { segments, calls }
+  }, [trace, baseCalls, engine, example.model, activeShifts])
+
+  // the run view this page shows, null only until the segments are ready
+  const state = built ? parseRunState(sourceParams, built.segments) : null
   const routeParams = state ? toRouteParams(state) : null
 
   // a resumed view becomes shareable again
@@ -49,20 +100,31 @@ export function RunPage(props: {
     if (state) saveRunState(state)
   }, [state])
 
+  const error = traceError ?? engineError
   if (error) return <pre style={{ color: 'crimson' }}>{error}</pre>
-  if (!trace || !state) return <div>loading&hellip;</div>
+  if (!built || !state) return <div>loading&hellip;</div>
 
-  const roundCount = trace.rounds.length
-  const round = trace.rounds[state.round]
+  const { segments, calls } = built
+  const segment = segments[state.seg]
+  const round = segment.rounds[state.round]
+  const isLastSegment = state.seg === segments.length - 1
+  const atSegmentEnd = state.round === segment.rounds.length - 1
+  const canShift = !!engine && isLastSegment && atSegmentEnd && round.stable
 
-  // a new example starts at the first round
+  // a new example starts at segment 0, round 0 with no shifts
   const selectExample = (name: string) => {
     const next = EXAMPLES.find((e) => e.name === name) ?? EXAMPLES[0]
+    saveShifts(next.id, [])
+    setShiftLog({ ex: next.id, shifts: [] })
     navigate('/', toRouteParams(withExample(state, next)))
   }
 
+  const selectSegment = (seg: number) => {
+    navigate('/', toRouteParams(withSegment(state, seg, segments, 0)), { replace: true })
+  }
+
   const selectRound = (r: number) => {
-    navigate('/', toRouteParams(withRound(state, r, roundCount, trace)), { replace: true })
+    navigate('/', toRouteParams(withRound(state, r, segment)), { replace: true })
   }
 
   // click or number-key an agent: enter, switch, or leave the perspective lens
@@ -73,6 +135,34 @@ export function RunPage(props: {
   // step the lens depth of the focused agent's knowledge regress
   const setDepth = (d: number) => {
     navigate('/', toRouteParams(withDepth(state, d, round)), { replace: true })
+  }
+
+  // validate and append a shifted segment, then jump to its round 0
+  const applyShift = (shift: Shift): string | null => {
+    if (!engine) return 'engine not ready'
+    try {
+      const resumed = engine.resumeShifted(segment.model, round.public_set, shift)
+      const nextSegment: Segment = {
+        model: resumed.model,
+        shift,
+        rounds: resumed.rounds,
+        agreed: resumed.agreed,
+      }
+      const nextSegments = [...segments, nextSegment]
+      const nextShifts = [...activeShifts, shift]
+      saveShifts(example.id, nextShifts)
+      setShiftLog({ ex: example.id, shifts: nextShifts })
+      navigate('/', toRouteParams(withSegment(state, segments.length, nextSegments, 0)))
+      return null
+    } catch (e) {
+      return String(e)
+    }
+  }
+
+  const resetShifts = () => {
+    saveShifts(example.id, [])
+    setShiftLog({ ex: example.id, shifts: [] })
+    navigate('/', toRouteParams(withSegment(state, 0, [segments[0]], 0)))
   }
 
   return (
@@ -96,22 +186,28 @@ export function RunPage(props: {
         }}
       >
         <Scene
-          model={example.model}
+          model={segment.model}
           round={round}
-          rounds={trace.rounds}
+          rounds={segment.rounds}
           currentIndex={state.round}
-          agreed={trace.agreed}
+          agreed={segment.agreed}
           focus={state.agent}
           depth={state.depth}
+          canShift={canShift}
+          segmentCount={segments.length}
+          segmentIndex={state.seg}
           onToggleFocus={toggleFocus}
           onSetDepth={setDepth}
+          onApplyShift={applyShift}
+          onSelectSegment={selectSegment}
+          onResetShifts={resetShifts}
         />
 
         <div style={{ marginTop: headerH }}>
           <RightPanel
-            rounds={trace.rounds}
+            rounds={segment.rounds}
             roundIndex={state.round}
-            calls={calls}
+            calls={calls[state.seg]}
             onSelect={selectRound}
           />
         </div>

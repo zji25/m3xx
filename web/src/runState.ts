@@ -1,20 +1,23 @@
-// the run view's state: which example, round, focused agent and lens depth
+// the run view's state: which example, segment, round, focused agent and lens
+// depth
 
 import { clampRound, exampleById, type Example } from './examples'
-import type { ModelInput } from './model'
-import type { Round, Trace } from './trace'
+import type { Segment, Shift } from './shift'
+import type { Round } from './trace'
 
-// the whole run view in one object. `agent` is null for god's view; `depth` is
-// Infinity for common knowledge (∞), a finite k for a lens depth below the
-// terminal level
+// the whole run view in one object. `seg` selects a run segment and `round` is
+// within that segment. `agent` is null for god's view; `depth` is Infinity for
+// common knowledge (∞), a finite k for a lens depth below the terminal level
 export interface RunState {
   ex: string
+  seg: number
   round: number
   agent: number | null
   depth: number
 }
 
 const STORAGE_KEY = 'm3xx:run'
+const SHIFTS_KEY = 'm3xx:shifts'
 
 // where agent a's knowledge regress at ω* closes into Mₜ: any deeper depth is
 // the same view
@@ -49,26 +52,28 @@ function parseDepth(
   return normalizeDepth(depth, maxDepthOf(round, agent))
 }
 
-// read the state out of the url params, clamped against the trace and model
+// read the state out of the url params, clamped against the segments
 export function parseRunState(
   params: Record<string, string>,
-  trace: Trace,
-  model: ModelInput,
+  segments: Segment[],
 ): RunState {
   const ex = exampleById(params.ex).id
-  const round = clampRound(Number(params.round), trace.rounds.length)
-  const agent = parseAgent(params.agent, model.partitions.length)
-  const depth = parseDepth(params.depth, agent, trace.rounds[round])
-  return { ex, round, agent, depth }
+  const seg = clampRound(Number(params.seg), segments.length)
+  const segment = segments[seg]
+  const round = clampRound(Number(params.round), segment.rounds.length)
+  const agent = parseAgent(params.agent, segment.model.partitions.length)
+  const depth = parseDepth(params.depth, agent, segment.rounds[round])
+  return { ex, seg, round, agent, depth }
 }
 
-// the minimal param map for the url: `agent` only when focused, `depth` only
-// when focused and finite (∞ is the absent default)
+// the minimal param map for the url: `seg` only past segment 0, `agent` only
+// when focused, `depth` only when focused and finite (∞ is the absent default)
 export function toRouteParams(state: RunState): Record<string, string> {
   const params: Record<string, string> = {
     ex: state.ex,
-    round: String(state.round),
   }
+  if (state.seg > 0) params.seg = String(state.seg)
+  params.round = String(state.round)
   if (state.agent !== null) {
     params.agent = String(state.agent + 1)
     if (state.depth !== Infinity) params.depth = String(state.depth)
@@ -76,31 +81,49 @@ export function toRouteParams(state: RunState): Record<string, string> {
   return params
 }
 
-// change example: start at round 0 and common knowledge, keeping focus on a
-// clamped agent (never unfocusing)
+// change example: start at segment 0, round 0 and common knowledge, keeping
+// focus on a clamped agent (never unfocusing)
 export function withExample(state: RunState, nextExample: Example): RunState {
   const numAgents = nextExample.model.partitions.length
   return {
     ex: nextExample.id,
+    seg: 0,
     round: 0,
     agent: state.agent === null ? null : Math.min(state.agent, numAgents - 1),
     depth: Infinity,
   }
 }
 
-// change round within an example: keep the focus, promote the depth to ∞ when
-// the new round's terminal level cannot show it
-export function withRound(
+// jump to a segment and within-segment round, keeping focus and promoting
+// depth to ∞ when the target round's terminal level cannot show it
+export function withSegment(
   state: RunState,
-  nextRound: number,
-  roundCount: number,
-  trace: Trace,
+  nextSeg: number,
+  segments: Segment[],
+  nextRound = 0,
 ): RunState {
-  const round = clampRound(nextRound, roundCount)
+  const seg = clampRound(nextSeg, segments.length)
+  const segment = segments[seg]
+  const round = clampRound(nextRound, segment.rounds.length)
   const depth =
     state.agent === null
       ? Infinity
-      : normalizeDepth(state.depth, maxDepthOf(trace.rounds[round], state.agent))
+      : normalizeDepth(state.depth, maxDepthOf(segment.rounds[round], state.agent))
+  return { ...state, seg, round, depth }
+}
+
+// change round within the active segment: keep the focus, promote the depth to
+// ∞ when the new round's terminal level cannot show it
+export function withRound(
+  state: RunState,
+  nextRound: number,
+  segment: Segment,
+): RunState {
+  const round = clampRound(nextRound, segment.rounds.length)
+  const depth =
+    state.agent === null
+      ? Infinity
+      : normalizeDepth(state.depth, maxDepthOf(segment.rounds[round], state.agent))
   return { ...state, round, depth }
 }
 
@@ -151,15 +174,40 @@ export function loadSavedRunState(): RunState | null {
     if (raw === null) return null
     const value = JSON.parse(raw) as {
       ex?: unknown
+      seg?: unknown
       round?: unknown
       agent?: unknown
       depth?: unknown
     }
     if (typeof value.ex !== 'string' || typeof value.round !== 'number') return null
+    const seg = typeof value.seg === 'number' ? value.seg : 0
     const agent = typeof value.agent === 'number' ? value.agent : null
     const depth = typeof value.depth === 'number' ? value.depth : Infinity
-    return { ex: value.ex, round: value.round, agent, depth }
+    return { ex: value.ex, seg, round: value.round, agent, depth }
   } catch {
     return null
+  }
+}
+
+// the authored shifts for the current example, so a reload restores later
+// segments alongside `seg` and `round`
+export function saveShifts(ex: string, shifts: Shift[]): void {
+  try {
+    if (shifts.length === 0) window.localStorage.removeItem(SHIFTS_KEY)
+    else window.localStorage.setItem(SHIFTS_KEY, JSON.stringify({ ex, shifts }))
+  } catch {
+    // storage may be blocked
+  }
+}
+
+export function loadSavedShifts(ex: string): Shift[] {
+  try {
+    const raw = window.localStorage.getItem(SHIFTS_KEY)
+    if (raw === null) return []
+    const value = JSON.parse(raw) as { ex?: unknown; shifts?: unknown }
+    if (value.ex !== ex || !Array.isArray(value.shifts)) return []
+    return value.shifts as Shift[]
+  } catch {
+    return []
   }
 }

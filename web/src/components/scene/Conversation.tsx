@@ -69,7 +69,8 @@ export function Conversation(props: {
       <div style={{ fontStyle: 'italic' }}>
         <div>round 0</div>
         <div style={tiny}>
-          event <span style={{ color: event }}>A</span> = {asSet(model.event)}, shared prior p over S₀ = Ω ={' '}
+          event <span style={{ color: event }}>A</span> = {asSet(model.event)}, shared prior p over{' '}
+          {round0.public_set.length === model.worlds.length ? 'S₀ = Ω =' : 'S₀ ='}{' '}
           {asSet(round0.public_set)}
         </div>
         {model.partitions.map((_, a) => (

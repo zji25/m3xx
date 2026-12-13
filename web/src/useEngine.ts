@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 
-import init, { run_json } from './wasm/engine'
+import init, { Engine, applyShift as applyShiftWasm, run_json } from './wasm/engine'
 import type { ModelInput } from './model'
-import type { Trace } from './trace'
+import type { Shift } from './shift'
+import type { Round, StateInput, Trace } from './trace'
 
 // one engine call as made by the ui: the exported function name and the raw
 // json it returned
@@ -43,4 +44,75 @@ export function useTrace(model: ModelInput): {
   // a stale trace may not fit the new model
   const fresh = result?.model === model ? result : null
   return { trace: fresh?.trace ?? null, calls: fresh?.calls ?? [], error }
+}
+
+// the shifted model and the rounds of the segment that runs on it
+export interface ShiftResult {
+  model: ModelInput
+  rounds: Round[]
+  agreed: boolean
+  call: EngineCall
+}
+
+// the engine entry points a segmented run needs. each call builds a fresh
+// `Engine`, since one `Engine` wraps one immutable model
+export interface EngineApi {
+  // round 0 on `model`
+  initial(model: ModelInput): Round
+  // round-robin from `state`, starting with `firstSpeaker`; only the new rounds
+  runFrom(model: ModelInput, state: StateInput, firstSpeaker: number): Round[]
+  // the model `shift` produces from `model`
+  applyShift(model: ModelInput, shift: Shift): ModelInput
+  // shift the model, carry the terminal Sₜ `prevPublicSet`, run the next segment
+  resumeShifted(model: ModelInput, prevPublicSet: string[], shift: Shift): ShiftResult
+}
+
+// bind an engine to one model, use it, then release its wasm memory
+function withEngine<T>(model: ModelInput, call: (engine: Engine) => T): T {
+  const engine = new Engine(JSON.stringify(model))
+  try {
+    return call(engine)
+  } finally {
+    engine.free()
+  }
+}
+
+const api: EngineApi = {
+  initial(model) {
+    return withEngine(model, (engine) => JSON.parse(engine.initial()) as Round)
+  },
+  runFrom(model, state, firstSpeaker) {
+    return withEngine(
+      model,
+      (engine) => JSON.parse(engine.runFrom(JSON.stringify(state), firstSpeaker)) as Round[],
+    )
+  },
+  applyShift(model, shift) {
+    return JSON.parse(applyShiftWasm(JSON.stringify(model), JSON.stringify(shift))) as ModelInput
+  },
+  resumeShifted(model, prevPublicSet, shift) {
+    return withEngine(model, (engine) => {
+      const response = engine.resumeShifted(
+        JSON.stringify(prevPublicSet),
+        JSON.stringify(shift),
+      )
+      const parsed = JSON.parse(response) as Omit<ShiftResult, 'call'>
+      return { ...parsed, call: { fn: 'resumeShifted', response } }
+    })
+  },
+}
+
+// loads the wasm engine once, then hands back the `EngineApi` (null until
+// ready). the resume-after-shift path; `useTrace` still drives the first segment
+export function useEngine(): { engine: EngineApi | null; error: string | null } {
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    init()
+      .then(() => setReady(true))
+      .catch((e) => setError(String(e)))
+  }, [])
+
+  return { engine: ready ? api : null, error }
 }

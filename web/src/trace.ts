@@ -38,6 +38,12 @@ export interface Trace {
   agreed: boolean
 }
 
+// the slice of a round needed to resume from it
+export interface StateInput {
+  round: number
+  public_set: string[]
+}
+
 // "a/b" -> a/b, "n" -> n. only for the chart; display uses the string as is
 export function parseQ(q: Q): number {
   const [n, d] = q.split('/')
