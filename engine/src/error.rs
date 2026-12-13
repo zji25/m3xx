@@ -22,6 +22,22 @@ pub enum ModelError {
     OverlappingCells { agent: usize, world: String },
     #[error("agent {agent}: world {world} is in no cell")]
     UncoveredWorld { agent: usize, world: String },
+    // raised only by ground shifts (`shift::apply`)
+    #[error("cannot drop the true world {0}")]
+    CannotDropTrueWorld(String),
+    #[error("new world mass {0} must be strictly between 0 and 1")]
+    MassOutOfRange(String),
+    #[error("join has {got} entries for {expected} agents")]
+    JoinLength { expected: usize, got: usize },
+}
+
+/// a resume fails rebuilding the model or running from the carried state
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum ShiftError {
+    #[error(transparent)]
+    Model(#[from] ModelError),
+    #[error(transparent)]
+    Step(#[from] StepError),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]

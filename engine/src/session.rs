@@ -8,8 +8,9 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::engine::{self, State, Step};
-use crate::error::{ModelError, StepError};
+use crate::error::{ModelError, ShiftError, StepError};
 use crate::model::{Model, ModelInput};
+use crate::shift::{self, Shift};
 use crate::trace::{self, Round, Trace};
 
 /// the part of a round needed to continue from it. a serialized `Round`
@@ -82,6 +83,29 @@ impl Engine {
             .iter()
             .map(|step| trace::build_round(&self.model, step))
             .collect())
+    }
+
+    /// apply a ground shift and run the next segment. returns the shifted
+    /// model (web renders it) and the segment's rounds, starting with round 0
+    /// on the carried Sₜ
+    pub fn resume_shifted(
+        &self,
+        prev_public_set: &[String],
+        shift: &Shift,
+    ) -> Result<(ModelInput, Vec<Round>), ShiftError> {
+        let next = shift::apply(&self.model.to_input(), shift)?;
+        let engine = Engine::new(&next)?;
+        let start = shift::carry(shift, prev_public_set, &next);
+        let start_state = engine.state(&start)?;
+        let mut rounds = vec![trace::build_round(
+            &engine.model,
+            &Step {
+                state: start_state,
+                announcement: None,
+            },
+        )];
+        rounds.extend(engine.run_from(&start, 0)?);
+        Ok((next, rounds))
     }
 
     fn check_agent(&self, agent: usize) -> Result<(), StepError> {

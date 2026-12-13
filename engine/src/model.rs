@@ -180,4 +180,19 @@ impl Model {
     pub fn labels_of<'a>(&self, worlds: impl IntoIterator<Item = &'a usize>) -> Vec<String> {
         worlds.into_iter().map(|&w| self.labels[w].clone()).collect()
     }
+
+    /// the label-based input this model was built from; a shift applies to it
+    pub fn to_input(&self) -> ModelInput {
+        ModelInput {
+            worlds: self.labels.clone(),
+            prior: self.prior.iter().map(|w| Q(w.clone())).collect(),
+            partitions: self
+                .cells
+                .iter()
+                .map(|partition| partition.iter().map(|cell| self.labels_of(cell)).collect())
+                .collect(),
+            event: self.labels_of(&self.event),
+            true_world: self.labels[self.true_world].clone(),
+        }
+    }
 }

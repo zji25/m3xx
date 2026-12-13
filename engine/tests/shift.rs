@@ -1,0 +1,350 @@
+use m3xx_engine::{apply, carry, Model, ModelError, ModelInput, Q, Shift, StateInput};
+
+fn model(json: &str) -> ModelInput {
+    serde_json::from_str(json).expect("valid model json")
+}
+
+fn q(x: &str) -> Q {
+    x.parse().unwrap()
+}
+
+fn s(x: &str) -> String {
+    x.to_string()
+}
+
+fn prior(xs: &[&str]) -> Vec<Q> {
+    xs.iter().map(|x| q(x)).collect()
+}
+
+const BASE: &str = r#"{
+    "worlds": ["1","2","3","4"],
+    "prior": ["1/4","1/4","1/4","1/4"],
+    "partitions": [
+        [["1","2"],["3","4"]],
+        [["1"],["2","3","4"]]
+    ],
+    "event": ["1","3"],
+    "true_world": "1"
+}"#;
+
+#[test]
+fn drop_world_renormalizes_and_still_validates() {
+    let out = apply(&model(BASE), &Shift::DropWorld { label: s("4") }).unwrap();
+    assert_eq!(out.worlds, vec![s("1"), s("2"), s("3")]);
+    assert_eq!(out.prior, prior(&["1/3", "1/3", "1/3"]));
+    assert_eq!(
+        out.partitions,
+        vec![
+            vec![vec![s("1"), s("2")], vec![s("3")]],
+            vec![vec![s("1")], vec![s("2"), s("3")]],
+        ]
+    );
+    assert_eq!(out.event, vec![s("1"), s("3")]);
+    assert!(Model::from_input(&out).is_ok());
+}
+
+#[test]
+fn drop_world_removes_emptied_cells() {
+    let out = apply(
+        &model(
+            r#"{
+                "worlds": ["1","2","3"],
+                "prior": ["1/3","1/3","1/3"],
+                "partitions": [
+                    [["1"],["2"],["3"]],
+                    [["1","2","3"]]
+                ],
+                "event": ["3"],
+                "true_world": "1"
+            }"#,
+        ),
+        &Shift::DropWorld { label: s("3") },
+    )
+    .unwrap();
+    assert_eq!(out.worlds, vec![s("1"), s("2")]);
+    assert_eq!(
+        out.partitions,
+        vec![vec![vec![s("1")], vec![s("2")]], vec![vec![s("1"), s("2")]]]
+    );
+    assert_eq!(out.event, Vec::<String>::new());
+    assert!(Model::from_input(&out).is_ok());
+}
+
+#[test]
+fn drop_world_rejects_the_true_world() {
+    let err = apply(&model(BASE), &Shift::DropWorld { label: s("1") }).unwrap_err();
+    assert_eq!(err, ModelError::CannotDropTrueWorld(s("1")));
+}
+
+#[test]
+fn drop_world_rejects_unknown_label() {
+    let err = apply(&model(BASE), &Shift::DropWorld { label: s("9") }).unwrap_err();
+    assert!(matches!(err, ModelError::UnknownWorld { world, .. } if world == "9"));
+}
+
+#[test]
+fn reprice_swaps_the_shared_prior_and_stays_common() {
+    let shift = Shift::Reprice {
+        prior: vec![
+            (s("1"), q("1/2")),
+            (s("2"), q("1/6")),
+            (s("3"), q("1/6")),
+            (s("4"), q("1/6")),
+        ],
+    };
+    let base = model(BASE);
+    let out = apply(&base, &shift).unwrap();
+    assert_eq!(out.prior, prior(&["1/2", "1/6", "1/6", "1/6"]));
+    assert_eq!(out.worlds, base.worlds);
+    assert_eq!(out.partitions, base.partitions);
+    assert_eq!(out.event, base.event);
+    assert_eq!(out.true_world, base.true_world);
+    assert!(Model::from_input(&out).is_ok());
+}
+
+#[test]
+fn reprice_pairs_may_be_given_in_any_order() {
+    let shift = Shift::Reprice {
+        prior: vec![
+            (s("3"), q("1/6")),
+            (s("1"), q("1/2")),
+            (s("4"), q("1/6")),
+            (s("2"), q("1/6")),
+        ],
+    };
+    let out = apply(&model(BASE), &shift).unwrap();
+    assert_eq!(out.prior, prior(&["1/2", "1/6", "1/6", "1/6"]));
+}
+
+#[test]
+fn reprice_not_summing_to_one_is_caught_downstream() {
+    let shift = Shift::Reprice {
+        prior: vec![
+            (s("1"), q("1/2")),
+            (s("2"), q("1/2")),
+            (s("3"), q("1/2")),
+            (s("4"), q("1/2")),
+        ],
+    };
+    let out = apply(&model(BASE), &shift).unwrap();
+    assert_eq!(Model::from_input(&out).unwrap_err(), ModelError::PriorSum(s("2")));
+}
+
+#[test]
+fn reprice_rejects_unknown_label() {
+    let shift = Shift::Reprice {
+        prior: vec![
+            (s("1"), q("1/4")),
+            (s("2"), q("1/4")),
+            (s("3"), q("1/4")),
+            (s("9"), q("1/4")),
+        ],
+    };
+    let err = apply(&model(BASE), &shift).unwrap_err();
+    assert!(matches!(err, ModelError::UnknownWorld { world, .. } if world == "9"));
+}
+
+#[test]
+fn reprice_rejects_missing_a_world() {
+    let shift = Shift::Reprice {
+        prior: vec![(s("1"), q("1/2")), (s("2"), q("1/4")), (s("3"), q("1/4"))],
+    };
+    let err = apply(&model(BASE), &shift).unwrap_err();
+    assert_eq!(err, ModelError::PriorLength { expected: 4, got: 3 });
+}
+
+const RATIO: &str = r#"{
+    "worlds": ["1","2","3","4"],
+    "prior": ["1/2","1/4","1/8","1/8"],
+    "partitions": [
+        [["1","2"],["3","4"]],
+        [["1"],["2","3","4"]]
+    ],
+    "event": ["1","3"],
+    "true_world": "1"
+}"#;
+
+#[test]
+fn add_world_preserves_old_ratios_and_validates() {
+    let shift = Shift::AddWorld {
+        label: s("5"),
+        mass: q("1/5"),
+        join: vec![Some(s("1")), None],
+    };
+    let out = apply(&model(RATIO), &shift).unwrap();
+    assert_eq!(out.worlds, vec![s("1"), s("2"), s("3"), s("4"), s("5")]);
+    assert_eq!(
+        out.prior,
+        prior(&["2/5", "1/5", "1/10", "1/10", "1/5"])
+    );
+    assert_eq!(
+        out.partitions,
+        vec![
+            vec![vec![s("1"), s("2"), s("5")], vec![s("3"), s("4")]],
+            vec![vec![s("1")], vec![s("2"), s("3"), s("4")], vec![s("5")]],
+        ]
+    );
+    assert!(Model::from_input(&out).is_ok());
+}
+
+#[test]
+fn add_world_rejects_duplicate_label() {
+    let shift = Shift::AddWorld {
+        label: s("1"),
+        mass: q("1/5"),
+        join: vec![None, None],
+    };
+    assert_eq!(
+        apply(&model(BASE), &shift).unwrap_err(),
+        ModelError::DuplicateWorld(s("1"))
+    );
+}
+
+#[test]
+fn add_world_rejects_mass_outside_the_open_unit_interval() {
+    for bad in ["0", "1", "3/2", "-1/5"] {
+        let shift = Shift::AddWorld {
+            label: s("5"),
+            mass: q(bad),
+            join: vec![None, None],
+        };
+        assert_eq!(
+            apply(&model(BASE), &shift).unwrap_err(),
+            ModelError::MassOutOfRange(s(bad))
+        );
+    }
+}
+
+#[test]
+fn add_world_rejects_join_of_the_wrong_length() {
+    let shift = Shift::AddWorld {
+        label: s("5"),
+        mass: q("1/5"),
+        join: vec![None],
+    };
+    assert_eq!(
+        apply(&model(BASE), &shift).unwrap_err(),
+        ModelError::JoinLength { expected: 2, got: 1 }
+    );
+}
+
+#[test]
+fn add_world_rejects_unknown_join_member() {
+    let shift = Shift::AddWorld {
+        label: s("5"),
+        mass: q("1/5"),
+        join: vec![Some(s("9")), None],
+    };
+    let err = apply(&model(BASE), &shift).unwrap_err();
+    assert!(matches!(err, ModelError::UnknownWorld { world, .. } if world == "9"));
+}
+
+fn set(xs: &[&str]) -> Vec<String> {
+    xs.iter().map(|x| s(x)).collect()
+}
+
+#[test]
+fn carry_after_drop_removes_the_dropped_label() {
+    let shift = Shift::DropWorld { label: s("3") };
+    let next = apply(&model(BASE), &shift).unwrap();
+    let start = carry(&shift, &set(&["1", "3"]), &next);
+    assert_eq!(start.round, 0);
+    assert_eq!(start.public_set, set(&["1"]));
+}
+
+#[test]
+fn carry_after_reprice_resets_to_all_worlds() {
+    let shift = Shift::Reprice {
+        prior: vec![
+            (s("1"), q("1/2")),
+            (s("2"), q("1/6")),
+            (s("3"), q("1/6")),
+            (s("4"), q("1/6")),
+        ],
+    };
+    let next = apply(&model(BASE), &shift).unwrap();
+    let start = carry(&shift, &set(&["1", "3"]), &next);
+    assert_eq!(start.round, 0);
+    assert_eq!(start.public_set, set(&["1", "2", "3", "4"]));
+}
+
+#[test]
+fn carry_after_add_injects_the_new_world() {
+    let shift = Shift::AddWorld {
+        label: s("5"),
+        mass: q("1/5"),
+        join: vec![Some(s("1")), None],
+    };
+    let next = apply(&model(RATIO), &shift).unwrap();
+    let start = carry(&shift, &set(&["1", "3"]), &next);
+    assert_eq!(start.round, 0);
+    assert_eq!(start.public_set, set(&["1", "3", "5"]));
+}
+
+#[test]
+fn carry_always_keeps_the_true_world() {
+    // ω* is in a terminal Sₜ; every shift keeps it
+    let prev = set(&["1", "3"]);
+    let drop = Shift::DropWorld { label: s("3") };
+    let reprice = Shift::Reprice {
+        prior: vec![
+            (s("1"), q("1/2")),
+            (s("2"), q("1/6")),
+            (s("3"), q("1/6")),
+            (s("4"), q("1/6")),
+        ],
+    };
+    let add = Shift::AddWorld {
+        label: s("5"),
+        mass: q("1/5"),
+        join: vec![None, None],
+    };
+    for shift in [&drop, &reprice, &add] {
+        let next = apply(&model(BASE), shift).unwrap();
+        let start = carry(shift, &prev, &next);
+        assert!(start.public_set.contains(&s("1")));
+    }
+}
+
+#[test]
+fn carried_set_lets_run_from_resume_without_error() {
+    let shift = Shift::DropWorld { label: s("4") };
+    let next = apply(&model(BASE), &shift).unwrap();
+    let engine = m3xx_engine::Engine::new(&next).unwrap();
+    let start = carry(&shift, &set(&["1", "2", "3", "4"]), &next);
+    assert_eq!(start.public_set, set(&["1", "2", "3"]));
+    let _: StateInput = start.clone();
+    engine.run_from(&start, 0).expect("resume from carried set");
+}
+
+#[test]
+fn resume_shifted_returns_the_new_model_and_an_agreeing_segment() {
+    let engine = m3xx_engine::Engine::new(&model(BASE)).unwrap();
+    let shift = Shift::DropWorld { label: s("4") };
+    let (next, rounds) = engine
+        .resume_shifted(&set(&["1", "2", "3", "4"]), &shift)
+        .unwrap();
+    // the returned model is the shifted one, so web can render it
+    assert_eq!(next.worlds, set(&["1", "2", "3"]));
+    // round 0 is the carried Sₜ before any announcement in the new segment
+    assert_eq!(rounds[0].round, 0);
+    assert!(rounds[0].announcement.is_none());
+    assert_eq!(rounds[0].public_set, set(&["1", "2", "3"]));
+    // the segment runs to a stable, agreed terminal round
+    let last = rounds.last().expect("at least one round");
+    assert!(last.stable);
+    assert!(last.posteriors.windows(2).all(|p| p[0] == p[1]));
+    assert!(!last.public_set.contains(&s("4")));
+}
+
+#[test]
+fn shift_round_trips_through_json() {
+    let shift = Shift::AddWorld {
+        label: s("5"),
+        mass: q("1/5"),
+        join: vec![Some(s("1")), None],
+    };
+    let json = serde_json::to_string(&shift).unwrap();
+    let back: Shift = serde_json::from_str(&json).unwrap();
+    assert_eq!(back, shift);
+}
