@@ -9,6 +9,9 @@ export const line = '#333333' // decorative frames
 // interaction accent
 export const accent = '#8fcf5f'
 
+// the faded accent marking a ground shift
+export const shiftAccent = `${accent}60`
+
 // the event every posterior estimates
 export const event = '#4a90d9'
 

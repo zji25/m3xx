@@ -1,15 +1,16 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import type { ModelInput } from '../../model'
-import { defaultAddedLabel, type Segment, type Shift } from '../../shift'
+import { nextWorldLabel, type Segment, type Shift } from '../../shift'
 import type { Round } from '../../trace'
-import { inkMuted, line, surface } from '../../colors'
-import { FONT, placeholderStyle, selectedControl } from '../../styles'
+import { line } from '../../colors'
+import { FONT, placeholderStyle } from '../../styles'
 import { WorldView } from './world-view/WorldView'
 import type { GodViewShiftEdit } from './world-view/GodView'
 import { leftW, stageWidth } from './world-view/layout'
 import { Conversation } from './Conversation'
 import { ShiftPanel, type AddWorldDraft, type ShiftKind } from './ShiftPanel'
+import { useKeyDown } from '../../useKeys'
 
 interface ShiftDraft {
   model: ModelInput
@@ -20,14 +21,14 @@ interface ShiftDraft {
   error: string | null
 }
 
-function emptyDraft(model: ModelInput): ShiftDraft {
+function emptyDraft(model: ModelInput, addedLabel: string): ShiftDraft {
   return {
     model,
     kind: null,
     dropTarget: null,
     reprice: [...model.prior],
     add: {
-      label: defaultAddedLabel(model.worlds),
+      label: addedLabel,
       mass: '1/5',
       join: model.partitions.map(() => null),
     },
@@ -53,22 +54,37 @@ export function Scene(props: {
   onToggleFocus: (a: number) => void
   onSetDepth: (d: number) => void
   onApplyShift: (shift: Shift) => string | null
-  onSelectSegment: (seg: number) => void
-  onResetShifts: () => void
+  onResetShiftsFrom: (seg: number) => void
+  onRevertAll: () => void
 }) {
   const { frameWidth, segments, segmentIndex, model, round, currentIndex } = props
   const { focus, depth, canShift } = props
-  const { onToggleFocus, onSetDepth, onApplyShift, onSelectSegment, onResetShifts } = props
-  const segmentCount = segments.length
+  const { onToggleFocus, onSetDepth, onApplyShift } = props
+  const { onResetShiftsFrom, onRevertAll } = props
 
-  const [rawDraft, setRawDraft] = useState<ShiftDraft>(() => emptyDraft(model))
+  const addedLabel = useMemo(
+    () => nextWorldLabel(segments.flatMap((s) => s.model.worlds)),
+    [segments],
+  )
+
+  const [rawDraft, setRawDraft] = useState<ShiftDraft>(() => emptyDraft(model, addedLabel))
   // a draft belongs to one model and only lives while at a terminal state
-  const draft = canShift && rawDraft.model === model ? rawDraft : emptyDraft(model)
+  const draft =
+    canShift && rawDraft.model === model ? rawDraft : emptyDraft(model, addedLabel)
 
   const selectShiftKind = (next: ShiftKind | null) => {
-    const base = emptyDraft(model)
+    const base = emptyDraft(model, addedLabel)
     setRawDraft({ ...base, kind: next })
   }
+
+  // the right rail's ✕ stages a world as the drop target (clicking the staged
+  // one again clears it); apply in the panel commits it to the next segment
+  const stageDrop = (world: string) =>
+    setRawDraft(
+      draft.kind === 'dropWorld' && draft.dropTarget === world
+        ? emptyDraft(model, addedLabel)
+        : { ...emptyDraft(model, addedLabel), kind: 'dropWorld', dropTarget: world },
+    )
 
   const applyShift = () => {
     let shift: Shift | null = null
@@ -90,29 +106,32 @@ export function Scene(props: {
     }
     if (!shift) return
     const err = onApplyShift(shift)
-    setRawDraft(err ? { ...draft, error: err } : emptyDraft(model))
+    setRawDraft(err ? { ...draft, error: err } : emptyDraft(model, addedLabel))
   }
 
-  const shiftEdit: GodViewShiftEdit = !canShift
-    ? null
-    : draft.kind === 'dropWorld'
+  // Enter applies the staged shift. in a form field (reprice / add inputs) the
+  // field's own Enter handler covers it, so this catches the drop case where
+  // focus sits outside any input
+  useKeyDown((e) => {
+    if (e.key !== 'Enter' || !canShift || draft.kind === null) return false
+    applyShift()
+    return true
+  })
+
+  const shiftEdit: GodViewShiftEdit =
+    canShift && draft.kind === 'reprice'
       ? {
-          kind: 'dropWorld',
-          selected: draft.dropTarget,
-          onSelect: (w) => setRawDraft({ ...draft, dropTarget: w, error: null }),
+          kind: 'reprice',
+          values: draft.reprice,
+          onChange: (i, val) =>
+            setRawDraft({
+              ...draft,
+              reprice: draft.reprice.map((v, idx) => (idx === i ? val : v)),
+              error: null,
+            }),
+          onApply: applyShift,
         }
-      : draft.kind === 'reprice'
-        ? {
-            kind: 'reprice',
-            values: draft.reprice,
-            onChange: (i, val) =>
-              setRawDraft({
-                ...draft,
-                reprice: draft.reprice.map((v, idx) => (idx === i ? val : v)),
-                error: null,
-              }),
-          }
-        : null
+      : null
 
   // a little wider than the stage, so its long lines wrap rather than stretch
   const convWidth = Math.min(stageWidth(model.partitions.length) + 120, frameWidth)
@@ -122,108 +141,66 @@ export function Scene(props: {
 
   return (
     <div style={{ width: frameWidth }}>
-      {segmentCount > 1 && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            marginBottom: '8px',
-            fontSize: `${FONT.tiny}px`,
-            color: inkMuted,
-          }}
-        >
-          <span>segment:</span>
-          {Array.from({ length: segmentCount }, (_, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => onSelectSegment(i)}
-              style={{
-                background: surface,
-                border: `1px solid ${line}`,
-                padding: '1px 6px',
-                fontSize: `${FONT.tiny}px`,
-                cursor: 'pointer',
-                fontFamily: 'inherit',
-                ...(i === segmentIndex ? selectedControl('center') : {}),
-              }}
-            >
-              {i}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={onResetShifts}
-            style={{
-              background: surface,
-              border: `1px solid ${line}`,
-              padding: '1px 6px',
-              fontSize: `${FONT.tiny}px`,
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-              marginLeft: '4px',
-            }}
-          >
-            reset shifts
-          </button>
-        </div>
-      )}
-
       <WorldView
         model={model}
         round={round}
         focus={focus}
         depth={depth}
         shiftEdit={shiftEdit}
+        dropRail={
+          canShift
+            ? { target: draft.kind === 'dropWorld' ? draft.dropTarget : null, onDrop: stageDrop }
+            : null
+        }
         onToggleFocus={onToggleFocus}
         onSetDepth={onSetDepth}
       />
 
-      {canShift ? (
-        <div style={{ width: convWidth - convLeft, marginLeft: convLeft, marginTop: '16px' }}>
-          <ShiftPanel
-            model={model}
-            kind={draft.kind}
-            onSelectKind={selectShiftKind}
-            dropTarget={draft.dropTarget}
-            onSelectDrop={(w) => setRawDraft({ ...draft, dropTarget: w, error: null })}
-            onResetReprice={() =>
-              setRawDraft({ ...draft, reprice: [...model.prior], error: null })
-            }
-            addDraft={draft.add}
-            onChangeAdd={(add) => setRawDraft({ ...draft, add, error: null })}
-            onApply={applyShift}
-            error={draft.error}
+      <div style={{ width: convWidth - convLeft, marginLeft: convLeft }}>
+        {canShift ? (
+          <div style={{ marginTop: '16px' }}>
+            <ShiftPanel
+              model={model}
+              kind={draft.kind}
+              onSelectKind={selectShiftKind}
+              dropTarget={draft.dropTarget}
+              onResetReprice={() =>
+                setRawDraft({ ...draft, reprice: [...model.prior], error: null })
+              }
+              addDraft={draft.add}
+              onChangeAdd={(add) => setRawDraft({ ...draft, add, error: null })}
+              onApply={applyShift}
+              error={draft.error}
+            />
+          </div>
+        ) : (
+          // reserves the shift editor's control-row height so the conversation
+          // below holds still as the round moves off the terminal state
+          <div
+            style={{
+              ...placeholderStyle,
+              marginTop: '16px',
+              display: 'flex',
+              alignItems: 'center',
+              minHeight: `${FONT.tiny * 1.4 + 6}px`,
+              border: `1px dashed ${line}`,
+              padding: '6px',
+              fontSize: `${FONT.small}px`,
+            }}
+          >
+            who speaks next (later)
+          </div>
+        )}
+
+        <div style={{ marginTop: '8px' }}>
+          <Conversation
+            segments={segments}
+            segmentIndex={segmentIndex}
+            currentIndex={currentIndex}
+            onResetShiftsFrom={onResetShiftsFrom}
+            onRevertAll={onRevertAll}
           />
         </div>
-      ) : (
-        // reserves the shift editor's control-row height so the conversation
-        // below holds still as the round moves off the terminal state
-        <div
-          style={{
-            ...placeholderStyle,
-            width: convWidth - convLeft,
-            marginLeft: convLeft,
-            display: 'flex',
-            alignItems: 'center',
-            minHeight: `${FONT.tiny * 1.4 + 6}px`,
-            border: `1px dashed ${line}`,
-            padding: '6px',
-            marginTop: '16px',
-            fontSize: `${FONT.small}px`,
-          }}
-        >
-          who speaks next (later)
-        </div>
-      )}
-
-      <div style={{ width: convWidth - convLeft, marginLeft: convLeft, marginTop: '8px' }}>
-        <Conversation
-          segments={segments}
-          segmentIndex={segmentIndex}
-          currentIndex={currentIndex}
-        />
       </div>
     </div>
   )

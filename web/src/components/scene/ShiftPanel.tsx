@@ -32,13 +32,14 @@ const inputStyle: CSSProperties = {
 }
 
 // ground-shift editor shown at a segment's terminal state. beyond 1976/1982
-// (awareness / reverse bayesianism): rewrites the shared model between runs
+// (awareness / reverse bayesianism): rewrites the shared model between runs.
+// drop has no mode button: its target is chosen by the right-rail ✕.
+// the panel still hosts the apply for all three shifts — reprice, add, and drop
 export function ShiftPanel(props: {
   model: ModelInput
   kind: ShiftKind | null
   onSelectKind: (kind: ShiftKind | null) => void
   dropTarget: string | null
-  onSelectDrop: (world: string) => void
   onResetReprice: () => void
   addDraft: AddWorldDraft
   onChangeAdd: (next: AddWorldDraft) => void
@@ -50,7 +51,6 @@ export function ShiftPanel(props: {
     kind,
     onSelectKind,
     dropTarget,
-    onSelectDrop,
     onResetReprice,
     addDraft,
     onChangeAdd,
@@ -58,7 +58,6 @@ export function ShiftPanel(props: {
     error,
   } = props
 
-  const droppable = model.worlds.filter((w) => w !== model.true_world)
   const tiny = { fontSize: `${FONT.tiny}px`, color: inkMuted } as const
 
   const modeButton = (k: ShiftKind, label: string) => (
@@ -84,51 +83,26 @@ export function ShiftPanel(props: {
         <span>ground shift</span>
         <span style={tiny}>(beyond 1976/1982)</span>
         <span style={{ display: 'inline-flex', gap: '4px', marginLeft: 'auto' }}>
-          {modeButton('dropWorld', 'drop world')}
           {modeButton('reprice', 'reprice')}
           {modeButton('addWorld', 'add world')}
         </span>
       </div>
 
-      {kind === 'dropWorld' && (
+      {kind === 'dropWorld' && dropTarget !== null && (
         <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          {droppable.length === 0 ? (
-            <div style={tiny}>only &omega;* remains — no world can be dropped</div>
-          ) : (
-            <>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
-                <span style={tiny}>click a world in god&apos;s view (not &omega;*):</span>
-                {droppable.map((w) => (
-                  <button
-                    key={w}
-                    type="button"
-                    onClick={() => onSelectDrop(w)}
-                    style={{
-                      ...buttonStyle,
-                      ...(dropTarget === w ? selectedControl('center') : {}),
-                    }}
-                  >
-                    {w}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  disabled={dropTarget === null}
-                  onClick={onApply}
-                  style={{
-                    ...buttonStyle,
-                    marginLeft: 'auto',
-                    borderColor: dropTarget !== null ? accent : line,
-                    opacity: dropTarget !== null ? 1 : 0.45,
-                    cursor: dropTarget !== null ? 'pointer' : 'default',
-                  }}
-                >
-                  apply
-                </button>
-              </div>
-              <div style={tiny}>renormalizes p over the remaining worlds; carries Sₜ</div>
-            </>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <span style={tiny}>
+              staged: drop {dropTarget} (✕ again to clear)
+            </span>
+            <button
+              type="button"
+              onClick={onApply}
+              style={{ ...buttonStyle, marginLeft: 'auto', borderColor: accent }}
+            >
+              apply
+            </button>
+          </div>
+          <div style={tiny}>renormalizes p over the remaining worlds; carries Sₜ</div>
         </div>
       )}
 
@@ -158,21 +132,19 @@ export function ShiftPanel(props: {
       {kind === 'addWorld' && (
         <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <span style={tiny}>label</span>
-              <input
-                type="text"
-                value={addDraft.label}
-                onChange={(e) => onChangeAdd({ ...addDraft, label: e.target.value })}
-                style={{ ...inputStyle, width: '44px' }}
-              />
-            </label>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <span style={tiny}>new</span>
+              <span style={tiny}>&omega; {addDraft.label}:</span>
+            </span>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
               <span style={tiny}>mass</span>
               <input
                 type="text"
                 value={addDraft.mass}
                 onChange={(e) => onChangeAdd({ ...addDraft, mass: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') onApply()
+                }}
                 style={{ ...inputStyle, width: '54px' }}
               />
             </label>

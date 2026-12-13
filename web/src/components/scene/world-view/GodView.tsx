@@ -4,12 +4,20 @@ import { parseQ } from '../../../trace'
 import { FONT } from '../../../styles'
 import { godStroke, headerH, labelW, leftGlyph, priorW, rowGap, type Layout } from './layout'
 
-// active ground-shift interaction on god's view: pick a world to drop, or edit
-// the shared prior gutter in place
+// active ground-shift interaction on god's view
 export type GodViewShiftEdit =
-  | { kind: 'dropWorld'; selected: string | null; onSelect: (w: string) => void }
-  | { kind: 'reprice'; values: string[]; onChange: (index: number, value: string) => void }
+  | {
+      kind: 'reprice'
+      values: string[]
+      onChange: (index: number, value: string) => void
+      onApply: () => void
+    }
   | null
+
+// the right-hand drop rail at a terminal state: a per-world ✕ that stages that
+// world as the drop target on click. ω* carries none — it cannot be dropped
+// (engine: TrueWorldMissing)
+export type DropRail = { target: string | null; onDrop: (world: string) => void } | null
 
 // god's view: the fixed structure. prior gutter, ω labels, and each partition
 // as flat hollow {…} cells in its agent's hue, ω* highlighted. no fill — the
@@ -18,9 +26,10 @@ export function GodView(props: {
   model: ModelInput
   layout: Layout
   shiftEdit?: GodViewShiftEdit
+  dropRail?: DropRail
 }) {
-  const { model, layout, shiftEdit = null } = props
-  const { worldY, svgW, svgHeight } = layout
+  const { model, layout, shiftEdit = null, dropRail = null } = props
+  const { worldY, svgW, svgHeight, railX } = layout
 
   // prior weight per world: a grayscale gutter block, brighter = more probable,
   // normalised to the heaviest world
@@ -56,6 +65,9 @@ export function GodView(props: {
                 aria-label={`prior for world ${w}`}
                 value={shiftEdit.values[i] ?? ''}
                 onChange={(e) => shiftEdit.onChange(i, e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') shiftEdit.onApply()
+                }}
                 style={{
                   width: '100%',
                   height: '18px',
@@ -77,7 +89,7 @@ export function GodView(props: {
             {model.worlds.map((w, i) => (
               <text
                 key={`prior-${w}`}
-                x={(priorW - 12) / 2 - 6}
+                x={priorW - 16 - 4}
                 y={worldY.get(w)! + 3}
                 textAnchor="end"
                 fontSize={FONT.tiny}
@@ -90,7 +102,7 @@ export function GodView(props: {
             {model.worlds.map((w, i) => (
               <rect
                 key={`weight-${w}`}
-                x={(priorW - 12) / 2}
+                x={priorW - 16}
                 y={worldY.get(w)! - 9}
                 width={12}
                 height={18}
@@ -119,48 +131,50 @@ export function GodView(props: {
           fillOpacity={0.32}
           stroke="none"
         />
-        {shiftEdit?.kind === 'dropWorld'
-          ? model.worlds.map((w) => {
-              const canDrop = w !== model.true_world
-              const selected = shiftEdit.selected === w
-              const y = worldY.get(w)!
-              return (
-                <g
-                  key={w}
-                  onClick={canDrop ? () => shiftEdit.onSelect(w) : undefined}
-                  style={{ cursor: canDrop ? 'pointer' : 'default' }}
-                >
-                  {canDrop && (
-                    <rect
-                      x={priorW}
-                      y={y - rowGap / 2}
-                      width={labelW}
-                      height={rowGap}
-                      fill={selected ? accent : 'transparent'}
-                      fillOpacity={selected ? 0.16 : 0}
-                    />
-                  )}
-                  <text
-                    x={priorW + labelW / 2}
-                    y={y + 4}
-                    textAnchor="middle"
-                    fontSize={FONT.small}
-                    fill={selected ? accent : ink}
-                    fontWeight={selected ? 'bold' : undefined}
-                    style={canDrop ? { textDecoration: 'underline' } : undefined}
-                  >
-                    {w + (w === model.true_world ? '*' : '')}
-                  </text>
-                </g>
-              )
-            })
-          : layout.worldLabels(
-              () => ink,
-              (w) => w + (w === model.true_world ? '*' : ''),
-            )}
+        {layout.worldLabels(
+          () => ink,
+          (w) => w + (w === model.true_world ? '*' : ''),
+        )}
 
         {layout.cellLabels()}
         {layout.columnsBorder()}
+
+        {dropRail &&
+          model.worlds.map((w) => {
+            if (w === model.true_world) return null
+            const y = worldY.get(w)!
+            const staged = dropRail.target === w
+            return (
+              <g
+                key={`drop-${w}`}
+                role="button"
+                aria-label={`drop world ${w}`}
+                onClick={() => dropRail.onDrop(w)}
+                style={{ cursor: 'pointer' }}
+              >
+                <rect
+                  x={railX - 8}
+                  y={y - rowGap / 2}
+                  width={16}
+                  height={rowGap}
+                  fill="transparent"
+                />
+                <text
+                  x={railX}
+                  y={y}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontSize={staged ? 16 : FONT.small}
+                  fill={staged ? accent : inkMuted}
+                  stroke={staged ? accent : undefined}
+                  strokeWidth={staged ? 1 : undefined}
+                  fontWeight={staged ? 'bold' : undefined}
+                >
+                  ✕
+                </text>
+              </g>
+            )
+          })}
       </svg>
     </>
   )

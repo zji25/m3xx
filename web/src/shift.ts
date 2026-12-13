@@ -35,16 +35,14 @@ export function describeShift(shift: Shift): string {
   return `add world ${shift.label} at mass ${shift.mass} (inject into Sₜ)`
 }
 
-// default unused label for an added world: next integer past existing numeric
-// labels, or w<n> otherwise
-export function defaultAddedLabel(worlds: string[]): string {
-  const nums = worlds.map((w) => Number(w)).filter((n) => Number.isInteger(n))
-  const start = nums.length > 0 ? Math.max(...nums) + 1 : worlds.length + 1
-  let candidate = nums.length > 0 ? String(start) : `w${start}`
-  let n = start
-  while (worlds.includes(candidate)) {
-    n += 1
-    candidate = nums.length > 0 ? String(n) : `w${n}`
-  }
-  return candidate
+// the label for a newly added world. awareness only grows, so a world number
+// is never reused, even once the world has been dropped
+export function nextWorldLabel(seen: string[]): string {
+  const nums = seen.map((w) => Number(w)).filter((n) => Number.isInteger(n))
+  if (nums.length > 0) return String(Math.max(...nums) + 1)
+  const wNums = seen
+    .map((w) => /^w(\d+)$/.exec(w))
+    .filter((m): m is RegExpExecArray => m !== null)
+    .map((m) => Number(m[1]))
+  return `w${wNums.length > 0 ? Math.max(...wNums) + 1 : seen.length + 1}`
 }

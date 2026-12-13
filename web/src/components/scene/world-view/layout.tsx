@@ -36,6 +36,9 @@ export const vPad = 6
 // the event A bracket) extend this far on each side so they tuck behind the
 // box border, and the svg carries it as right-hand padding
 export const bleed = 6
+// the right rail's ✕ sits this far past the columns border; its centre rides
+// the stage's right edge, so it tracks agent count
+export const railInset = 14
 // cells are inset by cellPad so they float on a black margin
 export const cellPad = 4
 // god's-view outline weight, shared by the hollow blocks and the spine offset
@@ -83,8 +86,10 @@ export function buildLayout(model: ModelInput, round: Round) {
 
   const top = rowGap / 2 + vPad
   const svgHeight = top + (model.worlds.length - 1) * rowGap + rowGap / 2 + vPad
-  // extra room on the right so the event-A corner label is not clipped
-  const svgW = totalW + 2 * bleed + 12
+  const railX = totalW + bleed + railInset
+  // extra room on the right so neither the event-A corner label nor the rail ✕
+  // is clipped
+  const svgW = railX + 10
 
   const worldY = new Map(model.worlds.map((w, i) => [w, top + i * rowGap]))
   const cellYOf = (cell: string[]) =>
@@ -378,6 +383,7 @@ export function buildLayout(model: ModelInput, round: Round) {
     top,
     svgHeight,
     svgW,
+    railX,
     worldY,
     cellYOf,
     sameCell,

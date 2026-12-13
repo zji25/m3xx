@@ -130,10 +130,6 @@ export function RunPage(props: {
     navigate('/', toRouteParams(withExample(state, next)))
   }
 
-  const selectSegment = (seg: number) => {
-    navigate('/', toRouteParams(withSegment(state, seg, segments, 0)), { replace: true })
-  }
-
   const selectGlobalRound = (globalIdx: number) => {
     let seg = segments.length - 1
     while (seg > 0 && globalIdx < segmentOffsets[seg]) seg -= 1
@@ -177,7 +173,20 @@ export function RunPage(props: {
     }
   }
 
-  const resetShifts = () => {
+  // undo the shift that produced segment `seg` and every shift after it, so the
+  // run falls back to segment `seg - 1`. `seg = 1` drops all shifts
+  const resetShiftsFrom = (seg: number) => {
+    const kept = activeShifts.slice(0, seg - 1)
+    saveShifts(example.id, kept)
+    setShiftLog({ ex: example.id, shifts: kept })
+    const nextSegments = segments.slice(0, seg)
+    // land on the previous segment's terminal round, keeping its rounds
+    const prev = nextSegments[seg - 1]
+    navigate('/', toRouteParams(withSegment(state, seg - 1, nextSegments, prev.rounds.length - 1)))
+  }
+
+  // drop every shift and rewind segment 0 to round 0 — back to the very start
+  const revertAll = () => {
     saveShifts(example.id, [])
     setShiftLog({ ex: example.id, shifts: [] })
     navigate('/', toRouteParams(withSegment(state, 0, [segments[0]], 0)))
@@ -219,8 +228,8 @@ export function RunPage(props: {
           onToggleFocus={toggleFocus}
           onSetDepth={setDepth}
           onApplyShift={applyShift}
-          onSelectSegment={selectSegment}
-          onResetShifts={resetShifts}
+          onResetShiftsFrom={resetShiftsFrom}
+          onRevertAll={revertAll}
         />
 
         <div style={{ marginTop: headerH }}>

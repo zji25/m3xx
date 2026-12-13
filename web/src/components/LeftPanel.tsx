@@ -1,6 +1,6 @@
 import { accent, line } from '../colors'
 import { KEY, useCommandArrowKeys } from '../useKeys'
-import { selectedControl } from '../styles'
+import { FONT, selectedControl } from '../styles'
 import { KeyHint, PairHint } from './KeyHint'
 
 // the left column: the example picker
@@ -19,11 +19,11 @@ export function LeftPanel(props: {
   }
   useCommandArrowKeys({ onDown: () => step(1), onUp: () => step(-1) })
 
-  const panelW = 116
+  const panelW = 96
   const padX = 4
   const textW = panelW - padX * 2 - 6 * 2 - 1 * 2
   const labelChars = Math.max(...examples.map((e) => e.name.length)) + 2
-  const fontSize = Math.min(13, textW / (labelChars * 0.6))
+  const fontSize = Math.min(FONT.small, textW / (labelChars * 0.6))
 
   return (
     <div

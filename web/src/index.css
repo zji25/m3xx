@@ -48,7 +48,7 @@ button {
 }
 
 .shift-available {
-  animation: shift-available 2.3s ease-in-out infinite;
+  animation: shift-available 4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

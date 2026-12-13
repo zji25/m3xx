@@ -1,9 +1,26 @@
+import type { CSSProperties } from 'react'
+
 import { asSet, cellOf } from '../../model'
-import { accent, event, line } from '../../colors'
+import { accent, event, line, shiftAccent } from '../../colors'
 import { describeShift, type Segment } from '../../shift'
 import type { Q, Round } from '../../trace'
 import { FONT } from '../../styles'
 import { colW, gap } from './world-view/layout'
+
+// the ⏮ control that unwinds shifts: a bare green glyph button
+const revertButton: CSSProperties = {
+  background: 'transparent',
+  border: 'none',
+  padding: 0,
+  fontFamily: 'inherit',
+  fontSize: `${FONT.small}px`,
+  lineHeight: 1,
+  color: accent,
+  cursor: 'pointer',
+}
+
+// the faded dashed rule framing a ground-shift block
+const shiftRule = `1px dashed ${shiftAccent}`
 
 // the conversation log: the announce-and-revise dynamics read as a transcript
 // that grows upward — the newest block sits on top, round 0 at the bottom.
@@ -13,8 +30,12 @@ export function Conversation(props: {
   segments: Segment[]
   segmentIndex: number
   currentIndex: number
+  // undo the shift that opened segment and every shift after it
+  onResetShiftsFrom: (seg: number) => void
+  // drop every shift and rewind segment 0 to its first round
+  onRevertAll: () => void
 }) {
-  const { segments, segmentIndex, currentIndex } = props
+  const { segments, segmentIndex, currentIndex, onResetShiftsFrom, onRevertAll } = props
   const tiny = { fontSize: `${FONT.tiny}px` } as const
 
   const renderSegment = (seg: Segment, segIdx: number) => {
@@ -60,7 +81,7 @@ export function Conversation(props: {
       ({
         width: colW,
         marginLeft: agent * (colW + gap),
-        textAlign: agent === 0 ? 'left' : 'center',
+        textAlign: 'center',
       } as const)
 
     return (
@@ -109,7 +130,21 @@ export function Conversation(props: {
         })}
 
         <div style={{ fontStyle: 'italic', marginTop: '6px' }}>
-          <div>round 0</div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+            <span style={{ flex: 1 }}>round 0</span>
+            {/* revert the whole chain to the start; lives on segment 0 only;
+                hidden at the very first state */}
+            {segIdx === 0 && !(segmentIndex === 0 && currentIndex === 0) && (
+              <button
+                type="button"
+                onClick={onRevertAll}
+                title="revert every shift and return to the start"
+                style={revertButton}
+              >
+                ⏮
+              </button>
+            )}
+          </div>
           <div style={tiny}>
             event <span style={{ color: event }}>A</span> = {asSet(model.event)}, shared prior p over{' '}
             {round0.public_set.length === model.worlds.length ? 'S₀ = Ω =' : 'S₀ ='}{' '}
@@ -130,11 +165,22 @@ export function Conversation(props: {
               marginTop: '8px',
               paddingTop: '6px',
               paddingBottom: '6px',
-              borderTop: `1px dashed ${accent}80`,
-              borderBottom: `1px dashed ${accent}80`,
+              borderTop: shiftRule,
+              borderBottom: shiftRule,
+              display: 'flex',
+              alignItems: 'baseline',
+              gap: '6px',
             }}
           >
-            <div>ground shift: {describeShift(shift)}</div>
+            <div style={{ flex: 1 }}>ground shift: {describeShift(shift)}</div>
+            <button
+              type="button"
+              onClick={() => onResetShiftsFrom(segIdx)}
+              title="undo this shift and every shift after it"
+              style={revertButton}
+            >
+              ⏮
+            </button>
           </div>
         )}
       </div>

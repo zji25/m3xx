@@ -3,7 +3,7 @@ import { type Round } from '../../../trace'
 import { useNumberKeys } from '../../../useKeys'
 import { buildLayout } from './layout'
 import { focusRegress } from './regress'
-import { GodView, type GodViewShiftEdit } from './GodView'
+import { GodView, type DropRail, type GodViewShiftEdit } from './GodView'
 import { AgentHeader } from './AgentHeader'
 import { AgentView } from './AgentView'
 import { DepthControl } from './DepthControl'
@@ -19,10 +19,12 @@ export function WorldView(props: {
   focus: number | null
   depth: number
   shiftEdit?: GodViewShiftEdit
+  dropRail?: DropRail
   onToggleFocus: (a: number) => void
   onSetDepth: (d: number) => void
 }) {
-  const { model, round, focus, depth, shiftEdit = null, onToggleFocus, onSetDepth } = props
+  const { model, round, focus, depth, shiftEdit = null, dropRail = null } = props
+  const { onToggleFocus, onSetDepth } = props
   const numAgents = model.partitions.length
 
   // number keys 1..n focus an agent, toggling off when it is already focused
@@ -33,7 +35,7 @@ export function WorldView(props: {
 
   return (
     <div style={{ width: layout.totalW }}>
-      <GodView model={model} layout={layout} shiftEdit={shiftEdit} />
+      <GodView model={model} layout={layout} shiftEdit={shiftEdit} dropRail={dropRail} />
       <AgentHeader
         model={model}
         round={round}

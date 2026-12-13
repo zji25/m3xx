@@ -1,5 +1,5 @@
 import { chartGeom } from '../../chart'
-import { accent, ink } from '../../colors'
+import { accent, ink, shiftAccent } from '../../colors'
 import type { Round } from '../../trace'
 import { KEY, useArrowKeys } from '../../useKeys'
 import { FONT } from '../../styles'
@@ -69,7 +69,7 @@ export function RoundControls(props: {
               y1={y}
               x2={w - 2}
               y2={y}
-              stroke={accent}
+              stroke={shiftAccent}
               strokeDasharray="2 2"
             />
           )
