@@ -16,10 +16,12 @@ import { RawDump } from './RawDump'
 export function RightPanel(props: {
   rounds: Round[]
   roundIndex: number
+  segmentStarts: number[]
+  segmentRoundIndex: number
   calls: EngineCall[]
   onSelect: (round: number) => void
 }) {
-  const { rounds, roundIndex, calls, onSelect } = props
+  const { rounds, roundIndex, segmentStarts, segmentRoundIndex, calls, onSelect } = props
 
   return (
     <div
@@ -31,11 +33,20 @@ export function RightPanel(props: {
     >
       {/* the round rail then the charts, side by side, sharing the round axis */}
       <div style={{ display: 'flex', gap: '12px' }}>
-        <RoundControls rounds={rounds} roundIndex={roundIndex} onSelect={onSelect} />
-        <Timeline rounds={rounds} roundIndex={roundIndex} />
+        <RoundControls
+          rounds={rounds}
+          roundIndex={roundIndex}
+          segmentStarts={segmentStarts}
+          onSelect={onSelect}
+        />
+        <Timeline rounds={rounds} roundIndex={roundIndex} segmentStarts={segmentStarts} />
         {/* one agent has no spread to show */}
         {rounds[0].posteriors.length > 1 && (
-          <ConvergenceFunnel rounds={rounds} roundIndex={roundIndex} />
+          <ConvergenceFunnel
+            rounds={rounds}
+            roundIndex={roundIndex}
+            segmentStarts={segmentStarts}
+          />
         )}
       </div>
 
@@ -59,7 +70,7 @@ export function RightPanel(props: {
         >
           raw dump
         </summary>
-        <RawDump calls={calls} roundIndex={roundIndex} />
+        <RawDump calls={calls} roundIndex={segmentRoundIndex} />
       </details>
     </div>
   )

@@ -111,6 +111,17 @@ export function RunPage(props: {
   const atSegmentEnd = state.round === segment.rounds.length - 1
   const canShift = !!engine && isLastSegment && atSegmentEnd && round.stable
 
+  // flatten segments onto one continuous round axis for the rail and charts
+  const segmentOffsets: number[] = []
+  let offset = 0
+  for (const s of segments) {
+    segmentOffsets.push(offset)
+    offset += s.rounds.length
+  }
+  const allRounds = segments.flatMap((s) => s.rounds)
+  const segmentStarts = segmentOffsets.slice(1)
+  const globalRoundIndex = segmentOffsets[state.seg] + state.round
+
   // a new example starts at segment 0, round 0 with no shifts
   const selectExample = (name: string) => {
     const next = EXAMPLES.find((e) => e.name === name) ?? EXAMPLES[0]
@@ -123,8 +134,15 @@ export function RunPage(props: {
     navigate('/', toRouteParams(withSegment(state, seg, segments, 0)), { replace: true })
   }
 
-  const selectRound = (r: number) => {
-    navigate('/', toRouteParams(withRound(state, r, segment)), { replace: true })
+  const selectGlobalRound = (globalIdx: number) => {
+    let seg = segments.length - 1
+    while (seg > 0 && globalIdx < segmentOffsets[seg]) seg -= 1
+    const withinSeg = globalIdx - segmentOffsets[seg]
+    const next =
+      seg === state.seg
+        ? withRound(state, withinSeg, segment)
+        : withSegment(state, seg, segments, withinSeg)
+    navigate('/', toRouteParams(next), { replace: true })
   }
 
   // click or number-key an agent: enter, switch, or leave the perspective lens
@@ -186,16 +204,14 @@ export function RunPage(props: {
         }}
       >
         <Scene
+          segments={segments}
+          segmentIndex={state.seg}
           model={segment.model}
           round={round}
-          rounds={segment.rounds}
           currentIndex={state.round}
-          agreed={segment.agreed}
           focus={state.agent}
           depth={state.depth}
           canShift={canShift}
-          segmentCount={segments.length}
-          segmentIndex={state.seg}
           onToggleFocus={toggleFocus}
           onSetDepth={setDepth}
           onApplyShift={applyShift}
@@ -205,10 +221,12 @@ export function RunPage(props: {
 
         <div style={{ marginTop: headerH }}>
           <RightPanel
-            rounds={segment.rounds}
-            roundIndex={state.round}
+            rounds={allRounds}
+            roundIndex={globalRoundIndex}
+            segmentStarts={segmentStarts}
+            segmentRoundIndex={state.round}
             calls={calls[state.seg]}
-            onSelect={selectRound}
+            onSelect={selectGlobalRound}
           />
         </div>
       </div>

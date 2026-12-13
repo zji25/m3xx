@@ -25,8 +25,12 @@ const spreadQ = (lo: Q, hi: Q): Q => {
 // the same posteriors by round, read for agreement: a grey band between the
 // lowest and highest posterior is the disagreement, collapsing to a line once
 // they agree. a bracket on the current-round marker gives the spread Δ
-export function ConvergenceFunnel(props: { rounds: Round[]; roundIndex: number }) {
-  const { rounds, roundIndex } = props
+export function ConvergenceFunnel(props: {
+  rounds: Round[]
+  roundIndex: number
+  segmentStarts: number[]
+}) {
+  const { rounds, roundIndex, segmentStarts } = props
   const { w, h, pad, maxRound, numAgents, xFor, yFor } = chartGeom(rounds)
 
   // the band edges each round
@@ -36,8 +40,8 @@ export function ConvergenceFunnel(props: { rounds: Round[]; roundIndex: number }
 
   // band polygon: the high edge bottom to top, then the low edge back down
   const band = [
-    ...edges.map((e, i) => `${xFor(parseQ(e.hi))},${yFor(rounds[i].round)}`),
-    ...edges.map((e, i) => `${xFor(parseQ(e.lo))},${yFor(rounds[i].round)}`).reverse(),
+    ...edges.map((e, i) => `${xFor(parseQ(e.hi))},${yFor(i)}`),
+    ...edges.map((e, i) => `${xFor(parseQ(e.lo))},${yFor(i)}`).reverse(),
   ].join(' ')
 
   // the current round's edges drive the bracket, and their difference the
@@ -58,6 +62,21 @@ export function ConvergenceFunnel(props: { rounds: Round[]; roundIndex: number }
           1
         </text>
 
+        {segmentStarts.map((s) => {
+          const y = (yFor(s - 1) + yFor(s)) / 2
+          return (
+            <line
+              key={s}
+              x1={pad}
+              y1={y}
+              x2={w - pad}
+              y2={y}
+              stroke={line}
+              strokeDasharray="3 2"
+            />
+          )
+        })}
+
         {/* disagreement band: min..max each round, behind the lines */}
         <polygon points={band} fill={ink} fillOpacity={0.12} stroke="none" />
 
@@ -68,7 +87,7 @@ export function ConvergenceFunnel(props: { rounds: Round[]; roundIndex: number }
             stroke={agentColor(agent, numAgents)}
             strokeWidth={2.5}
             points={rounds
-              .map((r) => `${xFor(parseQ(r.posteriors[agent]))},${yFor(r.round)}`)
+              .map((r, i) => `${xFor(parseQ(r.posteriors[agent]))},${yFor(i)}`)
               .join(' ')}
           />
         ))}

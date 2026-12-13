@@ -23,6 +23,18 @@ export interface Segment {
   agreed: boolean
 }
 
+// one-line description of a shift for the conversation log
+export function describeShift(shift: Shift): string {
+  if (shift.kind === 'dropWorld') {
+    return `drop world ${shift.label} (renormalize p, carry Sₜ)`
+  }
+  if (shift.kind === 'reprice') {
+    const weights = shift.prior.map(([w, q]) => `${w}: ${q}`).join(', ')
+    return `reprice shared p (${weights}; reset Sₜ = Ω)`
+  }
+  return `add world ${shift.label} at mass ${shift.mass} (inject into Sₜ)`
+}
+
 // default unused label for an added world: next integer past existing numeric
 // labels, or w<n> otherwise
 export function defaultAddedLabel(worlds: string[]): string {

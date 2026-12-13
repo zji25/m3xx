@@ -7,8 +7,12 @@ import { FONT } from '../../styles'
 // (shared with the stage), with the round up the vertical axis so a later
 // round sits higher.
 // a horizontal marker shows the current round
-export function Timeline(props: { rounds: Round[]; roundIndex: number }) {
-  const { rounds, roundIndex } = props
+export function Timeline(props: {
+  rounds: Round[]
+  roundIndex: number
+  segmentStarts: number[]
+}) {
+  const { rounds, roundIndex, segmentStarts } = props
   const { w, h, pad, maxRound, numAgents, xFor, yFor } = chartGeom(rounds)
 
   return (
@@ -24,6 +28,21 @@ export function Timeline(props: { rounds: Round[]; roundIndex: number }) {
           1
         </text>
 
+        {segmentStarts.map((s) => {
+          const y = (yFor(s - 1) + yFor(s)) / 2
+          return (
+            <line
+              key={s}
+              x1={pad}
+              y1={y}
+              x2={w - pad}
+              y2={y}
+              stroke={line}
+              strokeDasharray="3 2"
+            />
+          )
+        })}
+
         {Array.from({ length: numAgents }, (_, agent) => (
           <polyline
             key={agent}
@@ -31,7 +50,7 @@ export function Timeline(props: { rounds: Round[]; roundIndex: number }) {
             stroke={agentColor(agent, numAgents)}
             strokeWidth={2.5}
             points={rounds
-              .map((r) => `${xFor(parseQ(r.posteriors[agent]))},${yFor(r.round)}`)
+              .map((r, i) => `${xFor(parseQ(r.posteriors[agent]))},${yFor(i)}`)
               .join(' ')}
           />
         ))}

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import type { ModelInput } from '../../model'
-import { defaultAddedLabel, type Shift } from '../../shift'
+import { defaultAddedLabel, type Segment, type Shift } from '../../shift'
 import type { Round } from '../../trace'
 import { inkMuted, line, surface } from '../../colors'
 import { FONT, placeholderStyle, selectedControl } from '../../styles'
@@ -35,28 +35,30 @@ function emptyDraft(model: ModelInput): ShiftDraft {
   }
 }
 
-// the scene: the stage, the conversation, then either the ground-shift editor
-// at a terminal state or the reserved "who speaks next" slot
+// the scene, top to bottom:
+// - the stage
+// - at a terminal state, the ground-shift editor; otherwise the reserved
+//   "who speaks next" slot
+// - the conversation log
 export function Scene(props: {
+  segments: Segment[]
+  segmentIndex: number
   model: ModelInput
   round: Round
-  rounds: Round[]
   currentIndex: number
-  agreed: boolean
   focus: number | null
   depth: number
   canShift: boolean
-  segmentCount: number
-  segmentIndex: number
   onToggleFocus: (a: number) => void
   onSetDepth: (d: number) => void
   onApplyShift: (shift: Shift) => string | null
   onSelectSegment: (seg: number) => void
   onResetShifts: () => void
 }) {
-  const { model, round, rounds, currentIndex, agreed } = props
-  const { focus, depth, canShift, segmentCount, segmentIndex } = props
+  const { segments, segmentIndex, model, round, currentIndex } = props
+  const { focus, depth, canShift } = props
   const { onToggleFocus, onSetDepth, onApplyShift, onSelectSegment, onResetShifts } = props
+  const segmentCount = segments.length
 
   const [rawDraft, setRawDraft] = useState<ShiftDraft>(() => emptyDraft(model))
   // a draft belongs to one model and only lives while at a terminal state
@@ -174,17 +176,8 @@ export function Scene(props: {
         onSetDepth={onSetDepth}
       />
 
-      <div style={{ width: convWidth, marginTop: '16px' }}>
-        <Conversation
-          model={model}
-          rounds={rounds}
-          currentIndex={currentIndex}
-          agreed={agreed}
-        />
-      </div>
-
       {canShift ? (
-        <div style={{ width: convWidth, marginTop: '8px' }}>
+        <div style={{ width: convWidth, marginTop: '16px' }}>
           <ShiftPanel
             model={model}
             kind={draft.kind}
@@ -201,17 +194,32 @@ export function Scene(props: {
           />
         </div>
       ) : (
+        // reserves the shift editor's control-row height so the conversation
+        // below holds still as the round moves off the terminal state
         <div
           style={{
             ...placeholderStyle,
+            width: convWidth,
+            display: 'flex',
+            alignItems: 'center',
+            minHeight: `${FONT.tiny * 1.4 + 6}px`,
             border: `1px dashed ${line}`,
-            padding: '4px',
-            fontSize: `${FONT.tiny}px`,
+            padding: '6px',
+            marginTop: '16px',
+            fontSize: `${FONT.small}px`,
           }}
         >
           who speaks next (later)
         </div>
       )}
+
+      <div style={{ width: convWidth, marginTop: '8px' }}>
+        <Conversation
+          segments={segments}
+          segmentIndex={segmentIndex}
+          currentIndex={currentIndex}
+        />
+      </div>
     </div>
   )
 }

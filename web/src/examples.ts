@@ -126,6 +126,28 @@ export const EXAMPLE_J: ModelInput = {
   true_world: '1',
 }
 
+export const EXAMPLE_K: ModelInput = {
+  worlds: ['1', '2', '3', '4'],
+  prior: ['1/4', '1/4', '1/4', '1/4'],
+  partitions: [
+    [['1', '2'], ['3', '4']],
+    [['1', '3'], ['2', '4']],
+  ],
+  event: ['1', '4'],
+  true_world: '1',
+}
+
+export const EXAMPLE_L: ModelInput = {
+  worlds: ['1', '2', '3', '4', '5'],
+  prior: ['1/5', '1/5', '1/5', '1/5', '1/5'],
+  partitions: [
+    [['1', '2', '3'], ['4', '5']],
+    [['1', '2'], ['3', '4'], ['5']],
+  ],
+  event: ['1', '4'],
+  true_world: '1',
+}
+
 export interface Example {
   id: string
   name: string
@@ -143,6 +165,8 @@ export const EXAMPLES: Example[] = [
   { id: 'h', name: 'example h', model: EXAMPLE_H },
   { id: 'i', name: 'example i', model: EXAMPLE_I },
   { id: 'j', name: 'example j', model: EXAMPLE_J },
+  { id: 'k', name: 'example k', model: EXAMPLE_K },
+  { id: 'l', name: 'example l', model: EXAMPLE_L },
 ]
 
 // the preset for an id, or the first when unknown
