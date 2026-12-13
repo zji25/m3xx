@@ -169,6 +169,9 @@ export const EXAMPLES: Example[] = [
   { id: 'l', name: 'example l', model: EXAMPLE_L },
 ]
 
+// the most agents any preset shows
+export const MAX_AGENTS = Math.max(...EXAMPLES.map((e) => e.model.partitions.length))
+
 // the preset for an id, or the first when unknown
 export function exampleById(id: string | undefined): Example {
   return EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0]

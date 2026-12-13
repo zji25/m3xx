@@ -1,3 +1,4 @@
+import { chartGeom } from '../../chart'
 import { inkMuted } from '../../colors'
 import type { Round } from '../../trace'
 import type { EngineCall } from '../../useEngine'
@@ -23,6 +24,8 @@ export function RightPanel(props: {
 }) {
   const { rounds, roundIndex, segmentStarts, segmentRoundIndex, calls, onSelect } = props
 
+  const { w: chartW } = chartGeom(rounds)
+
   return (
     <div
       style={{
@@ -41,13 +44,15 @@ export function RightPanel(props: {
         />
         <Timeline rounds={rounds} roundIndex={roundIndex} segmentStarts={segmentStarts} />
         {/* one agent has no spread to show */}
-        {rounds[0].posteriors.length > 1 && (
-          <ConvergenceFunnel
-            rounds={rounds}
-            roundIndex={roundIndex}
-            segmentStarts={segmentStarts}
-          />
-        )}
+        <div style={{ width: chartW }}>
+          {rounds[0].posteriors.length > 1 && (
+            <ConvergenceFunnel
+              rounds={rounds}
+              roundIndex={roundIndex}
+              segmentStarts={segmentStarts}
+            />
+          )}
+        </div>
       </div>
 
       {/* mode switch: read-only. auto is fixed, manual is out of scope in v1 */}

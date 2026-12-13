@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import { EXAMPLES, exampleById } from '../examples'
+import { EXAMPLES, MAX_AGENTS, exampleById } from '../examples'
 import type { Segment, Shift } from '../shift'
 import type { Navigate } from '../useRoute'
 import { useEngine, useTrace, type EngineCall } from '../useEngine'
 import { LeftPanel } from '../components/LeftPanel'
 import { Scene } from '../components/scene/Scene'
-import { headerH } from '../components/scene/world-view/layout'
+import { headerH, stageWidth } from '../components/scene/world-view/layout'
 import { RightPanel } from '../components/right-panel/RightPanel'
 import {
   parseRunState,
@@ -183,6 +183,9 @@ export function RunPage(props: {
     navigate('/', toRouteParams(withSegment(state, 0, [segments[0]], 0)))
   }
 
+  // room for the widest preset, so the stage and right panel hold still
+  const frameWidth = stageWidth(MAX_AGENTS)
+
   return (
     // left panel flush under the top bar (so its border joins the bar's); the
     // scene and right panel sit in a group that keeps the top gap
@@ -204,6 +207,7 @@ export function RunPage(props: {
         }}
       >
         <Scene
+          frameWidth={frameWidth}
           segments={segments}
           segmentIndex={state.seg}
           model={segment.model}

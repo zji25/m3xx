@@ -3,6 +3,7 @@ import { event, line } from '../../colors'
 import { describeShift, type Segment } from '../../shift'
 import type { Q, Round } from '../../trace'
 import { FONT } from '../../styles'
+import { colW, gap } from './world-view/layout'
 
 // the conversation log: the announce-and-revise dynamics read as a transcript
 // that grows upward — the newest block sits on top, round 0 at the bottom.
@@ -54,15 +55,13 @@ export function Conversation(props: {
         .map((j) => ({ agent: j, from: prev.posteriors[j], to: r.posteriors[j] }))
     }
 
-    // give each speaker its own column, left to right by index
+    // line each speaker's announcements up under its column in the stage above
     const columnStyle = (agent: number) =>
-      numAgents <= 1
-        ? ({ textAlign: 'left' } as const)
-        : ({
-            width: `${100 / numAgents}%`,
-            marginLeft: `${(100 * agent) / numAgents}%`,
-            textAlign: 'center',
-          } as const)
+      ({
+        width: colW,
+        marginLeft: agent * (colW + gap),
+        textAlign: agent === 0 ? 'left' : 'center',
+      } as const)
 
     return (
       <div key={segIdx} style={segIdx < segmentIndex ? { marginTop: '8px' } : undefined}>

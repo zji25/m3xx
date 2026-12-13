@@ -7,7 +7,7 @@ import { inkMuted, line, surface } from '../../colors'
 import { FONT, placeholderStyle, selectedControl } from '../../styles'
 import { WorldView } from './world-view/WorldView'
 import type { GodViewShiftEdit } from './world-view/GodView'
-import { stageWidth } from './world-view/layout'
+import { leftW, stageWidth } from './world-view/layout'
 import { Conversation } from './Conversation'
 import { ShiftPanel, type AddWorldDraft, type ShiftKind } from './ShiftPanel'
 
@@ -41,6 +41,7 @@ function emptyDraft(model: ModelInput): ShiftDraft {
 //   "who speaks next" slot
 // - the conversation log
 export function Scene(props: {
+  frameWidth: number
   segments: Segment[]
   segmentIndex: number
   model: ModelInput
@@ -55,7 +56,7 @@ export function Scene(props: {
   onSelectSegment: (seg: number) => void
   onResetShifts: () => void
 }) {
-  const { segments, segmentIndex, model, round, currentIndex } = props
+  const { frameWidth, segments, segmentIndex, model, round, currentIndex } = props
   const { focus, depth, canShift } = props
   const { onToggleFocus, onSetDepth, onApplyShift, onSelectSegment, onResetShifts } = props
   const segmentCount = segments.length
@@ -114,10 +115,13 @@ export function Scene(props: {
         : null
 
   // a little wider than the stage, so its long lines wrap rather than stretch
-  const convWidth = stageWidth(model.partitions.length) + 120
+  const convWidth = Math.min(stageWidth(model.partitions.length) + 120, frameWidth)
+  // the shift editor and log carry no prior/ω gutter, so they begin at the
+  // stage's first column
+  const convLeft = leftW - 5
 
   return (
-    <div>
+    <div style={{ width: frameWidth }}>
       {segmentCount > 1 && (
         <div
           style={{
@@ -177,7 +181,7 @@ export function Scene(props: {
       />
 
       {canShift ? (
-        <div style={{ width: convWidth, marginTop: '16px' }}>
+        <div style={{ width: convWidth - convLeft, marginLeft: convLeft, marginTop: '16px' }}>
           <ShiftPanel
             model={model}
             kind={draft.kind}
@@ -199,7 +203,8 @@ export function Scene(props: {
         <div
           style={{
             ...placeholderStyle,
-            width: convWidth,
+            width: convWidth - convLeft,
+            marginLeft: convLeft,
             display: 'flex',
             alignItems: 'center',
             minHeight: `${FONT.tiny * 1.4 + 6}px`,
@@ -213,7 +218,7 @@ export function Scene(props: {
         </div>
       )}
 
-      <div style={{ width: convWidth, marginTop: '8px' }}>
+      <div style={{ width: convWidth - convLeft, marginLeft: convLeft, marginTop: '8px' }}>
         <Conversation
           segments={segments}
           segmentIndex={segmentIndex}
