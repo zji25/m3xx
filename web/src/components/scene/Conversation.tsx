@@ -4,12 +4,13 @@ import type { Q, Round } from '../../trace'
 import { FONT } from '../../styles'
 
 // the conversation log: the announce-and-revise dynamics read as a transcript
-//   - round 0: the event A, the shared prior, S₀ = Ω, and each agent's private
-//     cell with its starting estimate qᵢ
-//   - one block per announcement: the speaker's qsₜ, why it rules worlds out,
-//     how Sₜ narrows, and each listener revising its estimate in response
+// that grows upward — the newest block sits on top, round 0 at the bottom
 //   - a closing line once stable: the shared value as p(A ∩ Sₜ)/p(Sₜ), and that
 //     it is common knowledge. a lone agent has no one to agree with
+//   - one block per announcement: the speaker's qsₜ, why it rules worlds out,
+//     how Sₜ narrows, and each listener revising its estimate in response
+//   - round 0: the event A, the shared prior, S₀ = Ω, and each agent's private
+//     cell with its starting estimate qᵢ
 export function Conversation(props: {
   model: ModelInput
   rounds: Round[]
@@ -66,43 +67,8 @@ export function Conversation(props: {
 
   return (
     <div style={{ border: `1px solid ${line}`, padding: '4px', fontSize: `${FONT.small}px` }}>
-      <div style={{ fontStyle: 'italic' }}>
-        <div>round 0</div>
-        <div style={tiny}>
-          event <span style={{ color: event }}>A</span> = {asSet(model.event)}, shared prior p over{' '}
-          {round0.public_set.length === model.worlds.length ? 'S₀ = Ω =' : 'S₀ ='}{' '}
-          {asSet(round0.public_set)}
-        </div>
-        {model.partitions.map((_, a) => (
-          <div key={a} style={tiny}>
-            agent {a + 1} sees {asSet(cellOf(model, a, model.true_world))} → estimate{' '}
-            {round0.posteriors[a]}
-          </div>
-        ))}
-      </div>
-
-      {shown.map((r) => {
-        if (!r.announcement) return null
-        const a = r.announcement
-        const prev = rounds[r.round - 1]
-        return (
-          <div key={r.round} style={{ ...columnStyle(a.agent), marginTop: '6px' }}>
-            <div>
-              agent {a.agent + 1} announces {a.value}
-            </div>
-            <div style={tiny}>{ruleOutReason(r, prev)}</div>
-            {a.removed.length > 0 && <div style={tiny}>Sₜ narrows to {asSet(r.public_set)}</div>}
-            {revisions(r, prev).map((rv) => (
-              <div key={rv.agent} style={tiny}>
-                agent {rv.agent + 1} revises {rv.from} → {rv.to}
-              </div>
-            ))}
-          </div>
-        )
-      })}
-
       {atEnd && last?.stable && (
-        <div style={{ fontStyle: 'italic', marginTop: '6px' }}>
+        <div style={{ fontStyle: 'italic' }}>
           <div>
             {numAgents === 1
               ? `stable at ${last.posteriors[0]}`
@@ -123,6 +89,41 @@ export function Conversation(props: {
           )}
         </div>
       )}
+
+      {[...shown].reverse().map((r) => {
+        if (!r.announcement) return null
+        const a = r.announcement
+        const prev = rounds[r.round - 1]
+        return (
+          <div key={r.round} style={{ ...columnStyle(a.agent), marginTop: '6px' }}>
+            <div>
+              agent {a.agent + 1} announces {a.value}
+            </div>
+            <div style={tiny}>{ruleOutReason(r, prev)}</div>
+            {a.removed.length > 0 && <div style={tiny}>Sₜ narrows to {asSet(r.public_set)}</div>}
+            {revisions(r, prev).map((rv) => (
+              <div key={rv.agent} style={tiny}>
+                agent {rv.agent + 1} revises {rv.from} → {rv.to}
+              </div>
+            ))}
+          </div>
+        )
+      })}
+
+      <div style={{ fontStyle: 'italic', marginTop: '6px' }}>
+        <div>round 0</div>
+        <div style={tiny}>
+          event <span style={{ color: event }}>A</span> = {asSet(model.event)}, shared prior p over{' '}
+          {round0.public_set.length === model.worlds.length ? 'S₀ = Ω =' : 'S₀ ='}{' '}
+          {asSet(round0.public_set)}
+        </div>
+        {model.partitions.map((_, a) => (
+          <div key={a} style={tiny}>
+            agent {a + 1} sees {asSet(cellOf(model, a, model.true_world))} → estimate{' '}
+            {round0.posteriors[a]}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
