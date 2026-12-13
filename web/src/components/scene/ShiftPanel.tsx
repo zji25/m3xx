@@ -76,7 +76,10 @@ export function ShiftPanel(props: {
   )
 
   return (
-    <div style={{ border: `1px solid ${line}`, padding: '6px', fontSize: `${FONT.small}px` }}>
+    <div
+      className="shift-available"
+      style={{ border: `1px solid ${line}`, padding: '6px', fontSize: `${FONT.small}px` }}
+    >
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
         <span>ground shift</span>
         <span style={tiny}>(beyond 1976/1982)</span>

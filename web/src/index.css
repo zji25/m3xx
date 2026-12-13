@@ -34,3 +34,26 @@ button {
     padding-bottom: 10rem;
   }
 }
+
+/* the ground-shift editor pulses its border in the accent green while a shift
+   is available at a terminal state */
+@keyframes shift-available {
+  0%,
+  100% {
+    border-color: #333333;
+  }
+  50% {
+    border-color: #8fcf5f;
+  }
+}
+
+.shift-available {
+  animation: shift-available 2.3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shift-available {
+    animation: none;
+    border-color: #8fcf5f;
+  }
+}

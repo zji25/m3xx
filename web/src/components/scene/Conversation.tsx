@@ -1,5 +1,5 @@
 import { asSet, cellOf } from '../../model'
-import { event, line } from '../../colors'
+import { accent, event, line } from '../../colors'
 import { describeShift, type Segment } from '../../shift'
 import type { Q, Round } from '../../trace'
 import { FONT } from '../../styles'
@@ -130,8 +130,8 @@ export function Conversation(props: {
               marginTop: '8px',
               paddingTop: '6px',
               paddingBottom: '6px',
-              borderTop: `1px dashed ${line}`,
-              borderBottom: `1px dashed ${line}`,
+              borderTop: `1px dashed ${accent}80`,
+              borderBottom: `1px dashed ${accent}80`,
             }}
           >
             <div>ground shift: {describeShift(shift)}</div>
