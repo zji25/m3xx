@@ -3,7 +3,7 @@
 
 import { clampRound, exampleById, type Example } from './examples'
 import type { Segment, Shift } from './shift'
-import type { Round } from './trace'
+import { maxDepthOf, type Round } from './trace'
 
 // the whole run view in one object. `seg` selects a run segment and `round` is
 // within that segment. `agent` is null for god's view; `depth` is Infinity for
@@ -19,13 +19,58 @@ export interface RunState {
 const STORAGE_KEY = 'm3xx:run'
 const SHIFTS_KEY = 'm3xx:shifts'
 
-// where agent a's knowledge regress at ω* closes into Mₜ: any deeper depth is
-// the same view
-export function maxDepthOf(round: Round, agent: number): number {
-  return Math.max(1, ...round.knowledge_depths[agent].map((d) => d ?? 0))
+// the run's rounds across every segment on one axis, each at a global index.
+// converts that index to and from a (segment, round) pair and locates the
+// segment boundaries the rail and charts mark
+export interface RoundAxis {
+  // rounds summed across every segment
+  total: number
+  segmentCount: number
+  // where each segment past the first starts
+  starts: number[]
+  // the segment owning a global index
+  segmentOf: (index: number) => number
+  // a global index as its segment and the round within it
+  locate: (index: number) => { seg: number; round: number }
+  // a segment and within-segment round as a global index
+  indexOf: (seg: number, round: number) => number
+  // a segment's first and last global index
+  range: (seg: number) => { first: number; last: number }
 }
 
-// a finite depth at or past the terminal level is common knowledge
+export function roundAxis(segmentLengths: number[]): RoundAxis {
+  const offsets: number[] = []
+  let offset = 0
+  for (const len of segmentLengths) {
+    offsets.push(offset)
+    offset += len
+  }
+  const total = offset
+  const segmentCount = segmentLengths.length
+  const segmentOf = (index: number) => {
+    let seg = segmentCount - 1
+    while (seg > 0 && index < offsets[seg]) seg -= 1
+    return seg
+  }
+  return {
+    total,
+    segmentCount,
+    starts: offsets.slice(1),
+    segmentOf,
+    locate: (index) => {
+      const seg = segmentOf(index)
+      return { seg, round: index - offsets[seg] }
+    },
+    indexOf: (seg, round) => offsets[seg] + round,
+    range: (seg) => ({
+      first: offsets[seg],
+      last: (seg === segmentCount - 1 ? total : offsets[seg + 1]) - 1,
+    }),
+  }
+}
+
+// the one place the terminal level maps to common knowledge (∞): callers pass
+// a plain finite depth and let this collapse it
 export function normalizeDepth(depth: number, maxDepth: number): number {
   return depth === Infinity || depth >= maxDepth ? Infinity : depth
 }

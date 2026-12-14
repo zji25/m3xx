@@ -1,6 +1,7 @@
 import { chartGeom } from '../../chart'
 import { inkMuted } from '../../colors'
 import type { Round } from '../../trace'
+import type { RoundAxis } from '../../runState'
 import type { EngineCall } from '../../useEngine'
 import { FONT, placeholderStyle } from '../../styles'
 import { Timeline } from './Timeline'
@@ -17,12 +18,12 @@ import { RawDump } from './RawDump'
 export function RightPanel(props: {
   rounds: Round[]
   roundIndex: number
-  segmentStarts: number[]
+  axis: RoundAxis
   segmentRoundIndex: number
   calls: EngineCall[]
   onSelect: (round: number) => void
 }) {
-  const { rounds, roundIndex, segmentStarts, segmentRoundIndex, calls, onSelect } = props
+  const { rounds, roundIndex, axis, segmentRoundIndex, calls, onSelect } = props
 
   const { w: chartW } = chartGeom(rounds)
 
@@ -39,17 +40,17 @@ export function RightPanel(props: {
         <RoundControls
           rounds={rounds}
           roundIndex={roundIndex}
-          segmentStarts={segmentStarts}
+          axis={axis}
           onSelect={onSelect}
         />
-        <Timeline rounds={rounds} roundIndex={roundIndex} segmentStarts={segmentStarts} />
+        <Timeline rounds={rounds} roundIndex={roundIndex} segmentStarts={axis.starts} />
         {/* one agent has no spread to show */}
         <div style={{ width: chartW }}>
           {rounds[0].posteriors.length > 1 && (
             <ConvergenceFunnel
               rounds={rounds}
               roundIndex={roundIndex}
-              segmentStarts={segmentStarts}
+              segmentStarts={axis.starts}
             />
           )}
         </div>
@@ -64,7 +65,7 @@ export function RightPanel(props: {
         </label>{' '}
         <label style={placeholderStyle}>
           <input type="radio" name="mode" checked={false} disabled readOnly />
-          manual (later)
+          manual (tbd)
         </label>
       </span>
 

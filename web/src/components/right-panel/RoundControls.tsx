@@ -1,6 +1,7 @@
-import { chartGeom } from '../../chart'
-import { accent, ink, shiftAccent } from '../../colors'
+import { chartGeom, segmentBoundaryY, segmentRule } from '../../chart'
+import { accent, ink } from '../../colors'
 import type { Round } from '../../trace'
+import type { RoundAxis } from '../../runState'
 import { KEY, useArrowKeys } from '../../useKeys'
 import { FONT } from '../../styles'
 import { PairHint } from '../KeyHint'
@@ -15,10 +16,10 @@ import { PairHint } from '../KeyHint'
 export function RoundControls(props: {
   rounds: Round[]
   roundIndex: number
-  segmentStarts: number[]
+  axis: RoundAxis
   onSelect: (round: number) => void
 }) {
-  const { rounds, roundIndex, segmentStarts, onSelect } = props
+  const { rounds, roundIndex, axis, onSelect } = props
   const { h, maxRound, yFor } = chartGeom(rounds)
 
   const clamp = (r: number) => Math.max(0, Math.min(maxRound, r))
@@ -27,14 +28,9 @@ export function RoundControls(props: {
     onDown: () => onSelect(clamp(roundIndex - 1)),
   })
 
-  // segmentStarts holds the first round of each segment after the first, so
-  // segment k runs from its start to the round before the next start
-  const segmentCount = segmentStarts.length + 1
-  const segmentOf = (i: number) => segmentStarts.filter((s) => s <= i).length
-  const currentSegment = segmentOf(roundIndex)
-  const segmentLabels = Array.from({ length: segmentCount }, (_, seg) => {
-    const first = seg === 0 ? 0 : segmentStarts[seg - 1]
-    const last = seg === segmentCount - 1 ? rounds.length - 1 : segmentStarts[seg] - 1
+  const currentSegment = axis.segmentOf(roundIndex)
+  const segmentLabels = Array.from({ length: axis.segmentCount }, (_, seg) => {
+    const { first, last } = axis.range(seg)
     return { seg, y: (yFor(first) + yFor(last)) / 2 }
   })
 
@@ -60,8 +56,8 @@ export function RoundControls(props: {
           below line up with theirs */}
       <svg width={w} height={h} style={{ border: '1px solid transparent', marginLeft: gutter }}>
         <line x1={x} y1={yFor(0)} x2={x} y2={yFor(maxRound)} stroke={ink} />
-        {segmentStarts.map((s) => {
-          const y = (yFor(s - 1) + yFor(s)) / 2
+        {axis.starts.map((s) => {
+          const y = segmentBoundaryY(yFor, s)
           return (
             <line
               key={s}
@@ -69,8 +65,7 @@ export function RoundControls(props: {
               y1={y}
               x2={w - 2}
               y2={y}
-              stroke={shiftAccent}
-              strokeDasharray="2 2"
+              {...segmentRule}
             />
           )
         })}

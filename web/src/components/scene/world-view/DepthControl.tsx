@@ -17,7 +17,6 @@ import { depthClauses, type FocusRegress } from './regress'
 // prompts to focus one
 export function DepthControl(props: {
   focus: number | null
-  depth: number
   setDepth: (d: number) => void
   numAgents: number
   round: Round
@@ -25,13 +24,13 @@ export function DepthControl(props: {
 }) {
   const { focus, setDepth, numAgents, round, regress } = props
 
-  // left / right arrows step the lens depth k through the chips.
-  // only acts while an agent is focused (regress present)
+  // left / right arrows step the lens depth k through the chips, only while an
+  // agent is focused
   const stepDepth = (delta: number) => {
     if (regress === null) return
     const { maxDepth, k } = regress
     const next = Math.max(1, Math.min(maxDepth, k + delta))
-    if (next !== k) setDepth(next === maxDepth ? Infinity : next)
+    if (next !== k) setDepth(next)
   }
   useArrowKeys({ onLeft: () => stepDepth(-1), onRight: () => stepDepth(1) })
 
@@ -158,7 +157,7 @@ export function DepthControl(props: {
             const chipColumn = [
               <button
                 key={`chip-${n}`}
-                onClick={() => setDepth(isInf ? Infinity : n)}
+                onClick={() => setDepth(n)}
                 style={{
                   position: 'relative',
                   overflow: 'hidden',

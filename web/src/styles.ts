@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
-import { accent } from './colors'
+import { accent, line } from './colors'
 
-// dimmed style marking out-of-scope "(later)" placeholders
+// dimmed style marking out-of-scope "(tbd)" placeholders
 export const placeholderStyle: CSSProperties = { opacity: 0.5 }
 
 // keyboard hints: small glyphs marking the keys that drive a nearby control
@@ -24,3 +24,16 @@ export const FONT = {
   small: 11, // svg annotations, chart captions, secondary text lines
   label: 12, // svg glyph labels: cells and event A
 } as const
+
+// the conversation log's secondary detail lines
+export const logDetailSize = FONT.tiny
+// the ground-shift editor's hints
+export const shiftHintSize = FONT.tiny
+
+// the shared frame for the scene column's bordered blocks: the conversation
+// log, the ground-shift editor, and the dashed "(tbd)" placeholder
+export const panelBox: CSSProperties = {
+  border: `1px solid ${line}`,
+  padding: '6px',
+  fontSize: `${FONT.small}px`,
+}

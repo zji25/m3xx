@@ -3,8 +3,7 @@ import { useMemo, useState } from 'react'
 import type { ModelInput } from '../../model'
 import { nextWorldLabel, type Segment, type Shift } from '../../shift'
 import type { Round } from '../../trace'
-import { line } from '../../colors'
-import { FONT, placeholderStyle } from '../../styles'
+import { FONT, panelBox, placeholderStyle } from '../../styles'
 import { WorldView } from './world-view/WorldView'
 import type { GodViewShiftEdit } from './world-view/GodView'
 import { leftW, stageWidth } from './world-view/layout'
@@ -179,16 +178,15 @@ export function Scene(props: {
           <div
             style={{
               ...placeholderStyle,
+              ...panelBox,
+              borderStyle: 'dashed',
               marginTop: '16px',
               display: 'flex',
               alignItems: 'center',
               minHeight: `${FONT.tiny * 1.4 + 6}px`,
-              border: `1px dashed ${line}`,
-              padding: '6px',
-              fontSize: `${FONT.small}px`,
             }}
           >
-            who speaks next (later)
+            who speaks next (tbd)
           </div>
         )}
 

@@ -1,10 +1,10 @@
 import type { CSSProperties } from 'react'
 
 import { asSet, cellOf } from '../../model'
-import { accent, event, line, shiftAccent } from '../../colors'
+import { accent, event, shiftAccent } from '../../colors'
 import { describeShift, type Segment } from '../../shift'
 import type { Q, Round } from '../../trace'
-import { FONT } from '../../styles'
+import { FONT, logDetailSize, panelBox } from '../../styles'
 import { colW, gap } from './world-view/layout'
 
 // the ⏮ control that unwinds shifts: a bare green glyph button
@@ -36,7 +36,7 @@ export function Conversation(props: {
   onRevertAll: () => void
 }) {
   const { segments, segmentIndex, currentIndex, onResetShiftsFrom, onRevertAll } = props
-  const tiny = { fontSize: `${FONT.tiny}px` } as const
+  const tiny = { fontSize: `${logDetailSize}px` } as const
 
   const renderSegment = (seg: Segment, segIdx: number) => {
     const { model, rounds, agreed, shift } = seg
@@ -191,7 +191,7 @@ export function Conversation(props: {
   const visible = segments.slice(0, segmentIndex + 1)
 
   return (
-    <div style={{ border: `1px solid ${line}`, padding: '4px', fontSize: `${FONT.small}px` }}>
+    <div style={panelBox}>
       {visible
         .map((seg, segIdx) => ({ seg, segIdx }))
         .reverse()

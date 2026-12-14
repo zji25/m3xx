@@ -1,5 +1,5 @@
 import { cellOf, type ModelInput } from '../../../model'
-import type { Round } from '../../../trace'
+import { maxDepthOf, type Round } from '../../../trace'
 import { sub } from './layout'
 
 // one world in the focused agent's knowledge regress out from ω*
@@ -114,7 +114,7 @@ export function focusRegress(
 ) {
   const depths = round.knowledge_depths[focus]
   const depthOf = (w: string) => depths[model.worlds.indexOf(w)] ?? null
-  const maxDepth = Math.max(1, ...depths.map((d) => d ?? 0))
+  const maxDepth = maxDepthOf(round, focus)
   const k = Math.min(depth, maxDepth)
 
   const inS = new Set(round.public_set)

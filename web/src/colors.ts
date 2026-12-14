@@ -3,11 +3,17 @@ export const ink = '#cccccc' // primary text
 export const inkDim = '#9a9a9a' // secondary emphasis
 export const inkMuted = '#6f6f6f' // secondary text
 export const inkFaint = '#4d4d4d' // faintest
-export const surface = '#1a1a1a' // page background, mirrors index.css
+export const surface = '#1a1a1a' // page background (see cssTheme / index.css)
 export const line = '#333333' // decorative frames
+
+// grey outline for a cell ruled out of Sₜ
+export const outS = '#655f59'
 
 // interaction accent
 export const accent = '#8fcf5f'
+
+// error text
+export const errorInk = '#e06c75'
 
 // the faded accent marking a ground shift
 export const shiftAccent = `${accent}60`
@@ -29,6 +35,16 @@ const startHues = Array.from({ length: 9 }, (_, i) => startHue(i + 1))
 export const agentColor = (agent: number, numAgents: number) => {
   const start = startHues[numAgents - 1] ?? startHue(numAgents)
   return agentHues[(start + agent) % agentHues.length]
+}
+
+// the tokens index.css reads through var(--name), so the palette lives here
+export const cssTheme = { surface, ink, accent, line } as const
+
+// publish the tokens as --name custom properties; run once before render
+export function applyTheme(root: HTMLElement = document.documentElement) {
+  for (const [name, value] of Object.entries(cssTheme)) {
+    root.style.setProperty(`--${name}`, value)
+  }
 }
 
 // mix a hue toward its own grey by `keep` in [0, 1]: keep = 1 leaves the

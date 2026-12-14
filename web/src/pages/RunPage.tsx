@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { EXAMPLES, MAX_AGENTS, exampleById } from '../examples'
+import { errorInk } from '../colors'
 import type { Segment, Shift } from '../shift'
 import type { Navigate } from '../useRoute'
 import { useEngine, useTrace, type EngineCall } from '../useEngine'
@@ -10,6 +11,7 @@ import { headerH, stageWidth } from '../components/scene/world-view/layout'
 import { RightPanel } from '../components/right-panel/RightPanel'
 import {
   parseRunState,
+  roundAxis,
   toRouteParams,
   withExample,
   withSegment,
@@ -101,7 +103,7 @@ export function RunPage(props: {
   }, [state])
 
   const error = traceError ?? engineError
-  if (error) return <pre style={{ color: 'crimson' }}>{error}</pre>
+  if (error) return <pre style={{ color: errorInk }}>{error}</pre>
   if (!built || !state) return <div>loading&hellip;</div>
 
   const { segments, calls } = built
@@ -112,15 +114,9 @@ export function RunPage(props: {
   const canShift = !!engine && isLastSegment && atSegmentEnd && round.stable
 
   // flatten segments onto one continuous round axis for the rail and charts
-  const segmentOffsets: number[] = []
-  let offset = 0
-  for (const s of segments) {
-    segmentOffsets.push(offset)
-    offset += s.rounds.length
-  }
+  const axis = roundAxis(segments.map((s) => s.rounds.length))
   const allRounds = segments.flatMap((s) => s.rounds)
-  const segmentStarts = segmentOffsets.slice(1)
-  const globalRoundIndex = segmentOffsets[state.seg] + state.round
+  const globalRoundIndex = axis.indexOf(state.seg, state.round)
 
   // a new example starts at segment 0, round 0 with no shifts
   const selectExample = (name: string) => {
@@ -131,9 +127,7 @@ export function RunPage(props: {
   }
 
   const selectGlobalRound = (globalIdx: number) => {
-    let seg = segments.length - 1
-    while (seg > 0 && globalIdx < segmentOffsets[seg]) seg -= 1
-    const withinSeg = globalIdx - segmentOffsets[seg]
+    const { seg, round: withinSeg } = axis.locate(globalIdx)
     const next =
       seg === state.seg
         ? withRound(state, withinSeg, segment)
@@ -236,7 +230,7 @@ export function RunPage(props: {
           <RightPanel
             rounds={allRounds}
             roundIndex={globalRoundIndex}
-            segmentStarts={segmentStarts}
+            axis={axis}
             segmentRoundIndex={state.round}
             calls={calls[state.seg]}
             onSelect={selectGlobalRound}

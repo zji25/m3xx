@@ -1,4 +1,4 @@
-import { agentColor, event, ink, inkFaint, inkMuted } from '../../../colors'
+import { agentColor, event, ink, inkFaint, inkMuted, outS } from '../../../colors'
 import { cellOf, type ModelInput } from '../../../model'
 import { type Round } from '../../../trace'
 import { FONT } from '../../../styles'
@@ -33,8 +33,6 @@ export function AgentView(props: {
   // so if one world of a cell is in Mₜ, all are, and inM is constant on each
   // cell; the cue is per cell
   const inM = (w: string) => regress === null || regress.depthOf(w) !== null
-  // grey outline for a cell ruled out of Sₜ
-  const outM = '#655f59'
 
   // a cell's common-knowledge state, from its first row i0:
   //   'in'       — in Mₜ: solid column hue
@@ -210,7 +208,7 @@ export function AgentView(props: {
           carrying the cell's common-knowledge state (see ckState) */}
       {layout.cellCrisp(
         (agent, i0) =>
-          ckState(agent, i0) === 'ruled' ? outM : agentColor(agent, numAgents),
+          ckState(agent, i0) === 'ruled' ? outS : agentColor(agent, numAgents),
         (agent, i0) => (ckState(agent, i0) === 'ruled' ? 0.45 : 0.8),
         (agent, i0) => ckState(agent, i0) !== 'in',
       )}

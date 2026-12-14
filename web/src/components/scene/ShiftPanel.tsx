@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react'
 
-import { accent, ink, inkMuted, line, surface } from '../../colors'
+import { accent, errorInk, ink, inkMuted, line, surface } from '../../colors'
 import { asSet, type ModelInput } from '../../model'
 import type { Shift } from '../../shift'
-import { FONT, selectedControl } from '../../styles'
+import { FONT, panelBox, selectedControl, shiftHintSize } from '../../styles'
 
 export type ShiftKind = Shift['kind']
 
@@ -29,6 +29,30 @@ const inputStyle: CSSProperties = {
   padding: '2px 4px',
   fontSize: `${FONT.tiny}px`,
   fontFamily: 'inherit',
+}
+
+// the accented "apply" button that commits a staged shift
+const applyButton: CSSProperties = { ...buttonStyle, borderColor: accent }
+
+// one mode's body, stacked under the mode row
+const shiftSection: CSSProperties = {
+  marginTop: '8px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '6px',
+}
+
+const shiftRow: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: '6px',
+  flexWrap: 'wrap',
+}
+
+const inlineLabel: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '4px',
 }
 
 // ground-shift editor shown at a segment's terminal state. beyond 1976/1982
@@ -58,7 +82,7 @@ export function ShiftPanel(props: {
     error,
   } = props
 
-  const tiny = { fontSize: `${FONT.tiny}px`, color: inkMuted } as const
+  const tiny = { fontSize: `${shiftHintSize}px`, color: inkMuted } as const
 
   const modeButton = (k: ShiftKind, label: string) => (
     <button
@@ -77,9 +101,9 @@ export function ShiftPanel(props: {
   return (
     <div
       className="shift-available"
-      style={{ border: `1px solid ${line}`, padding: '6px', fontSize: `${FONT.small}px` }}
+      style={panelBox}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+      <div style={shiftRow}>
         <span>ground shift</span>
         <span style={tiny}>(beyond 1976/1982)</span>
         <span style={{ display: 'inline-flex', gap: '4px', marginLeft: 'auto' }}>
@@ -89,15 +113,15 @@ export function ShiftPanel(props: {
       </div>
 
       {kind === 'dropWorld' && dropTarget !== null && (
-        <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+        <div style={shiftSection}>
+          <div style={shiftRow}>
             <span style={tiny}>
               staged: drop {dropTarget} (✕ again to clear)
             </span>
             <button
               type="button"
               onClick={onApply}
-              style={{ ...buttonStyle, marginLeft: 'auto', borderColor: accent }}
+              style={{ ...applyButton, marginLeft: 'auto' }}
             >
               apply
             </button>
@@ -107,8 +131,8 @@ export function ShiftPanel(props: {
       )}
 
       {kind === 'reprice' && (
-        <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+        <div style={shiftSection}>
+          <div style={shiftRow}>
             <span style={tiny}>
               edit p(&omega;) in god&apos;s view — exact rationals summing to 1
             </span>
@@ -119,7 +143,7 @@ export function ShiftPanel(props: {
               <button
                 type="button"
                 onClick={onApply}
-                style={{ ...buttonStyle, borderColor: accent }}
+                style={applyButton}
               >
                 apply
               </button>
@@ -130,13 +154,13 @@ export function ShiftPanel(props: {
       )}
 
       {kind === 'addWorld' && (
-        <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <div style={shiftSection}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <span style={inlineLabel}>
               <span style={tiny}>new</span>
               <span style={tiny}>&omega; {addDraft.label}:</span>
             </span>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <label style={inlineLabel}>
               <span style={tiny}>mass</span>
               <input
                 type="text"
@@ -151,7 +175,7 @@ export function ShiftPanel(props: {
             <button
               type="button"
               onClick={onApply}
-              style={{ ...buttonStyle, marginLeft: 'auto', borderColor: accent }}
+              style={{ ...applyButton, marginLeft: 'auto' }}
             >
               apply
             </button>
@@ -159,10 +183,7 @@ export function ShiftPanel(props: {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             {model.partitions.map((partition, a) => (
-              <label
-                key={a}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-              >
+              <label key={a} style={inlineLabel}>
                 <span style={tiny}>agent {a + 1}</span>
                 <select
                   value={addDraft.join[a] ?? ''}
@@ -191,7 +212,7 @@ export function ShiftPanel(props: {
       )}
 
       {error && (
-        <div style={{ marginTop: '6px', fontSize: `${FONT.tiny}px`, color: '#e06c75' }}>
+        <div style={{ marginTop: '6px', fontSize: `${FONT.tiny}px`, color: errorInk }}>
           {error}
         </div>
       )}

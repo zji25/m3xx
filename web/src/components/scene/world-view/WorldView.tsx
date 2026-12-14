@@ -51,7 +51,6 @@ export function WorldView(props: {
       />
       <DepthControl
         focus={focus}
-        depth={depth}
         setDepth={onSetDepth}
         numAgents={numAgents}
         round={round}

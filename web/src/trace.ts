@@ -49,3 +49,9 @@ export function parseQ(q: Q): number {
   const [n, d] = q.split('/')
   return d === undefined ? Number(n) : Number(n) / Number(d)
 }
+
+// where agent a's knowledge regress at ω* closes into Mₜ: any deeper depth is
+// the same view
+export function maxDepthOf(round: Round, agent: number): number {
+  return Math.max(1, ...round.knowledge_depths[agent].map((d) => d ?? 0))
+}
