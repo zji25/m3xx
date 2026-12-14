@@ -5,8 +5,8 @@ import { FONT, selectedControl } from '../../../styles'
 import { KeyHint } from '../../KeyHint'
 import { colStyle, labelW, leftGlyph, priorW, rowGap, sub } from './layout'
 
-// the agent's-view header: the ω glyph over the left region, then a focus
-// button per agent sitting over its posterior qᵢ, with the qᵢ = P(A) legend
+// the agent's-view header: the qᵢ,ₜ definition, then the ω glyph over the left
+// region and a focus button per agent sitting over its posterior qᵢ
 export function AgentHeader(props: {
   model: ModelInput
   round: Round
@@ -20,11 +20,24 @@ export function AgentHeader(props: {
 
   return (
     <>
-    {/* qᵢ legend */}
-    <div
-      style={{ marginTop: 6, textAlign: 'right', fontSize: `${FONT.tiny}px`, color: inkMuted }}
-    >
-      q{'\u1d62'} = P({A})
+    <div style={{ marginTop: 6, display: 'flex', justifyContent: 'flex-start' }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'auto auto auto',
+          columnGap: 4,
+          fontSize: `${FONT.tiny}px`,
+          color: inkMuted,
+          whiteSpace: 'nowrap',
+        }}
+      >
+        <span style={{ textAlign: 'right' }}>qᵢ,ₜ(ω)</span>
+        <span>=</span>
+        <span style={{ textAlign: 'left' }}>P({A} | Pᵢ(ω) ∩ Sₜ)</span>
+        <span />
+        <span>=</span>
+        <span style={{ textAlign: 'left' }}>p({A} ∩ Pᵢ(ω) ∩ Sₜ) / p(Pᵢ(ω) ∩ Sₜ)</span>
+      </div>
     </div>
     <div style={{ display: 'flex', alignItems: 'flex-end', marginTop: rowGap / 2 }}>
       {/* the ω glyph */}

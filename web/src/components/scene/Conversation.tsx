@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 
 import { asSet, cellOf } from '../../model'
-import { accent, event, shiftAccent } from '../../colors'
+import { accent, event, inkMuted, shiftAccent } from '../../colors'
 import { describeShift, type Segment } from '../../shift'
 import type { Q, Round } from '../../trace'
 import { FONT, logDetailSize, panelBox } from '../../styles'
@@ -192,6 +192,10 @@ export function Conversation(props: {
 
   return (
     <div style={panelBox}>
+      <div style={{ ...tiny, color: inkMuted, fontStyle: 'italic', marginBottom: '6px' }}>
+        <div>announcement v = qₛ,ₜ(ω*) keeps in the public set only the worlds that share it:</div>
+        <div>{'Sₜ₊₁ = { ω ∈ Sₜ : qₛ,ₜ(ω) = v }'}</div>
+      </div>
       {visible
         .map((seg, segIdx) => ({ seg, segIdx }))
         .reverse()
