@@ -4,6 +4,7 @@ export const inkDim = '#9a9a9a' // secondary emphasis
 export const inkMuted = '#6f6f6f' // secondary text
 export const inkFaint = '#4d4d4d' // faintest
 export const surface = '#1a1a1a' // page background (see cssTheme / index.css)
+export const surfaceRaised = '#202020' // a bit lighter, under the main scene
 export const line = '#333333' // decorative frames
 
 // grey outline for a cell ruled out of Sₜ

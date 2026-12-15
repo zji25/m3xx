@@ -15,10 +15,6 @@ body {
   margin: 0;
 }
 
-main {
-  padding-bottom: 6rem;
-}
-
 button {
   color: inherit;
   -webkit-appearance: none;
@@ -28,12 +24,6 @@ button {
 @media (hover: none) and (pointer: coarse) {
   .key-hint {
     display: none !important;
-  }
-
-  main {
-    min-height: 100vh;
-    min-height: 100dvh;
-    padding-bottom: 10rem;
   }
 }
 

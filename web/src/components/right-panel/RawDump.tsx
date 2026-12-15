@@ -66,7 +66,16 @@ export function RawDump(props: { calls: EngineCall[]; roundIndex: number }) {
             <div>
               {c.fn}(){path} &rarr;
             </div>
-            <pre style={{ margin: 0, font: 'inherit' }}>{body}</pre>
+            <pre
+              style={{
+                margin: 0,
+                font: 'inherit',
+                whiteSpace: 'pre-wrap',
+                overflowWrap: 'anywhere',
+              }}
+            >
+              {body}
+            </pre>
           </div>
         )
       })}

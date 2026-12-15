@@ -22,8 +22,11 @@ export function RightPanel(props: {
   segmentRoundIndex: number
   calls: EngineCall[]
   onSelect: (round: number) => void
+  dumpOpen: boolean
+  onToggleDump: (open: boolean) => void
 }) {
-  const { rounds, roundIndex, axis, segmentRoundIndex, calls, onSelect } = props
+  const { rounds, roundIndex, axis, segmentRoundIndex, calls, onSelect, dumpOpen, onToggleDump } =
+    props
 
   const { w: chartW } = chartGeom(rounds)
 
@@ -70,7 +73,7 @@ export function RightPanel(props: {
       </span>
 
       {/* raw engine json, collapsed by default; expand to inspect the trace */}
-      <details>
+      <details open={dumpOpen} onToggle={(e) => onToggleDump(e.currentTarget.open)}>
         <summary
           style={{ fontSize: `${FONT.tiny}px`, color: inkMuted, cursor: 'pointer' }}
         >

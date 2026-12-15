@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { EXAMPLES, MAX_AGENTS, exampleById } from '../examples'
-import { errorInk } from '../colors'
+import { errorInk, surfaceRaised } from '../colors'
 import type { Segment, Shift } from '../shift'
 import type { Navigate } from '../useRoute'
 import { useEngine, useTrace, type EngineCall } from '../useEngine'
 import { LeftPanel } from '../components/LeftPanel'
 import { Scene } from '../components/scene/Scene'
-import { headerH, stageWidth } from '../components/scene/world-view/layout'
+import { stageWidth } from '../components/scene/world-view/layout'
 import { RightPanel } from '../components/right-panel/RightPanel'
+import { RightDock, dockWidth } from '../components/right-panel/RightDock'
 import {
   parseRunState,
   roundAxis,
@@ -48,6 +49,12 @@ export function RunPage(props: {
     ex: example.id,
     shifts: loadSavedShifts(example.id),
   }))
+
+  // whether the right dock is open
+  const [panelShown, setPanelShown] = useState(true)
+
+  // whether the raw dump is expanded
+  const [dumpOpen, setDumpOpen] = useState(false)
 
   const activeShifts = useMemo(
     () => (shiftLog.ex === example.id ? shiftLog.shifts : loadSavedShifts(example.id)),
@@ -186,47 +193,55 @@ export function RunPage(props: {
     navigate('/', toRouteParams(withSegment(state, 0, [segments[0]], 0)))
   }
 
-  // room for the widest preset, so the stage and right panel hold still
+  // room for the widest preset, so the stage holds still across examples
   const frameWidth = stageWidth(MAX_AGENTS)
 
   return (
     // left panel flush under the top bar (so its border joins the bar's); the
-    // scene and right panel sit in a group that keeps the top gap
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '32px' }}>
-      <LeftPanel
-        examples={EXAMPLES}
-        selected={example.name}
-        onSelect={selectExample}
-      />
-
-      <div
-        style={{
-          display: 'flex',
-          flex: 1,
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: '32px',
-          paddingTop: '12px',
-        }}
-      >
-        <Scene
-          frameWidth={frameWidth}
-          segments={segments}
-          segmentIndex={state.seg}
-          model={segment.model}
-          round={round}
-          currentIndex={state.round}
-          focus={state.agent}
-          depth={state.depth}
-          canShift={canShift}
-          onToggleFocus={toggleFocus}
-          onSetDepth={setDepth}
-          onApplyShift={applyShift}
-          onResetShiftsFrom={resetShiftsFrom}
-          onRevertAll={revertAll}
+    // scene fills the rest, with the right dock pinned full-height over it
+    <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', alignItems: 'stretch' }}>
+      <div style={{ flexShrink: 0, alignSelf: 'flex-start' }}>
+        <LeftPanel
+          examples={EXAMPLES}
+          selected={example.name}
+          onSelect={selectExample}
         />
+      </div>
 
-        <div style={{ marginTop: headerH }}>
+      {/* the dock floats over the scene's right, so a scene too wide to sit
+          beside it scrolls behind it rather than shrinking */}
+      <div style={{ position: 'relative', flex: 1, minWidth: 0, minHeight: 0 }}>
+        <div
+          style={{
+            height: '100%',
+            overflow: 'auto',
+            background: surfaceRaised,
+            paddingTop: '12px',
+            paddingLeft: '32px',
+            paddingRight: panelShown ? `${dockWidth + 32}px` : '32px',
+            transition: 'padding-right 0.2s ease',
+          }}
+        >
+          <Scene
+            frameWidth={frameWidth}
+            segments={segments}
+            segmentIndex={state.seg}
+            model={segment.model}
+            round={round}
+            currentIndex={state.round}
+            focus={state.agent}
+            depth={state.depth}
+            canShift={canShift}
+            onToggleFocus={toggleFocus}
+            onSetDepth={setDepth}
+            onApplyShift={applyShift}
+            onResetShiftsFrom={resetShiftsFrom}
+            onRevertAll={revertAll}
+          />
+          <div style={{ height: '6rem' }} />
+        </div>
+
+        <RightDock shown={panelShown} onToggle={() => setPanelShown((v) => !v)}>
           <RightPanel
             rounds={allRounds}
             roundIndex={globalRoundIndex}
@@ -234,8 +249,10 @@ export function RunPage(props: {
             segmentRoundIndex={state.round}
             calls={calls[state.seg]}
             onSelect={selectGlobalRound}
+            dumpOpen={dumpOpen}
+            onToggleDump={setDumpOpen}
           />
-        </div>
+        </RightDock>
       </div>
     </div>
   )

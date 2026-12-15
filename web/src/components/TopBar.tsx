@@ -25,6 +25,7 @@ export function TopBar(props: { model?: ModelInput; page: string }) {
         display: 'flex',
         alignItems: 'center',
         gap: '12px',
+        flexShrink: 0,
       }}
     >
       <a href={href} style={{ color: 'inherit', textDecoration: 'none' }}>
