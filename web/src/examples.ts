@@ -3,6 +3,11 @@
 
 import type { ModelInput } from './model'
 
+// a binary target f = 1_A, in worlds order: 1 on members of A, 0 elsewhere
+export function indicator(worlds: string[], members: string[]): string[] {
+  return worlds.map((w) => (members.includes(w) ? '1' : '0'))
+}
+
 export const EXAMPLE_A: ModelInput = {
   worlds: ['1', '2', '3', '4'],
   prior: ['1/4', '1/4', '1/4', '1/4'],
@@ -10,7 +15,7 @@ export const EXAMPLE_A: ModelInput = {
     [['1', '2'], ['3', '4']],
     [['1', '2', '3'], ['4']],
   ],
-  event: ['1', '2'],
+  target: indicator(['1', '2', '3', '4'], ['1', '2']),
   true_world: '1',
 }
 
@@ -21,7 +26,7 @@ export const EXAMPLE_B: ModelInput = {
     [['1', '2'], ['3', '4']],
     [['1', '2', '3'], ['4']],
   ],
-  event: ['1', '2'],
+  target: indicator(['1', '2', '3', '4'], ['1', '2']),
   true_world: '1',
 }
 
@@ -32,7 +37,7 @@ export const EXAMPLE_C: ModelInput = {
     [['1', '2'], ['3', '4']],
     [['1', '2', '3'], ['4']],
   ],
-  event: ['1', '3'],
+  target: indicator(['1', '2', '3', '4'], ['1', '3']),
   true_world: '1',
 }
 
@@ -43,7 +48,7 @@ export const EXAMPLE_D: ModelInput = {
     [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']],
     [['1', '2', '3', '4'], ['5', '6', '7', '8'], ['9']],
   ],
-  event: ['3', '4'],
+  target: indicator(['1', '2', '3', '4', '5', '6', '7', '8', '9'], ['3', '4']),
   true_world: '1',
 }
 
@@ -66,7 +71,7 @@ export const EXAMPLE_E: ModelInput = {
       ['5', '7'],
     ],
   ],
-  event: ['2', '3', '6', '7'],
+  target: indicator(['1', '2', '3', '4', '5', '6', '7', '8', '9'], ['2', '3', '6', '7']),
   true_world: '1',
 }
 
@@ -78,7 +83,7 @@ export const EXAMPLE_F: ModelInput = {
     [['1', '4'], ['2', '3']],
     [['1', '2', '3', '4']],
   ],
-  event: ['1', '3'],
+  target: indicator(['1', '2', '3', '4'], ['1', '3']),
   true_world: '1',
 }
 
@@ -86,7 +91,7 @@ export const EXAMPLE_G: ModelInput = {
   worlds: ['1', '2', '3', '4'],
   prior: ['1/4', '1/4', '1/4', '1/4'],
   partitions: [[['1', '2'], ['3', '4']]],
-  event: ['1', '2'],
+  target: indicator(['1', '2', '3', '4'], ['1', '2']),
   true_world: '1',
 }
 
@@ -97,7 +102,7 @@ export const EXAMPLE_H: ModelInput = {
     [['1', '2'], ['3', '4'], ['5', '6']],
     [['1'], ['2', '3'], ['4', '5'], ['6']],
   ],
-  event: ['1', '3', '4', '5'],
+  target: indicator(['1', '2', '3', '4', '5', '6'], ['1', '3', '4', '5']),
   true_world: '1',
 }
 
@@ -110,7 +115,7 @@ export const EXAMPLE_I: ModelInput = {
     [['1'], ['2'], ['3', '4'], ['5']],
     [['1'], ['2'], ['3'], ['4', '5']],
   ],
-  event: ['1', '3', '5'],
+  target: indicator(['1', '2', '3', '4', '5'], ['1', '3', '5']),
   true_world: '1',
 }
 
@@ -122,7 +127,7 @@ export const EXAMPLE_J: ModelInput = {
     [['1', '4'], ['2', '5'], ['3', '6']],
     [['1', '2'], ['3', '4'], ['5', '6']],
   ],
-  event: ['1', '2', '5', '6'],
+  target: indicator(['1', '2', '3', '4', '5', '6'], ['1', '2', '5', '6']),
   true_world: '1',
 }
 
@@ -133,7 +138,7 @@ export const EXAMPLE_K: ModelInput = {
     [['1', '2'], ['3', '4']],
     [['1', '3'], ['2', '4']],
   ],
-  event: ['1', '4'],
+  target: indicator(['1', '2', '3', '4'], ['1', '4']),
   true_world: '1',
 }
 
@@ -144,7 +149,7 @@ export const EXAMPLE_L: ModelInput = {
     [['1', '2', '3'], ['4', '5']],
     [['1', '2'], ['3', '4'], ['5']],
   ],
-  event: ['1', '4'],
+  target: indicator(['1', '2', '3', '4', '5'], ['1', '4']),
   true_world: '1',
 }
 

@@ -1,14 +1,14 @@
 import { agentColor, event, ink, inkFaint, inkMuted, outS } from '../../../colors'
-import { cellOf, type ModelInput } from '../../../model'
+import { cellOf, membersOfA, type ModelInput } from '../../../model'
 import { type Round } from '../../../trace'
 import { FONT } from '../../../styles'
 import { colW, colX, gap, rowGap, struck, sub, type Layout } from './layout'
 import { type FocusRegress } from './regress'
 
 // agent's view: the same cells as the god's view, now with the posterior as a
-// fill (stronger hue = surer of A), worlds out of Sₜ struck, the common-knowledge Mₜ
-// cue on the cell outlines, and the event A bracket. when an agent is focused
-// the regress chain rides in the gutter beside its column
+// fill (stronger hue = surer of f), worlds out of Sₜ struck, the common-knowledge Mₜ
+// cue on the cell outlines, and the {f = 1} bracket (A when f = 1_A). when an
+// agent is focused the regress chain rides in the gutter beside its column
 export function AgentView(props: {
   model: ModelInput
   round: Round
@@ -19,7 +19,7 @@ export function AgentView(props: {
   const { model, round, focus, layout, regress } = props
   const { numAgents, worldY, top, svgW, svgHeight, columnsSpan } = layout
   const inS = new Set(round.public_set)
-  const inE = new Set(model.event)
+  const inE = new Set(membersOfA(model))
 
   // Mₜ membership, the agent's-view common-knowledge cue. for the focused
   // agent i:
@@ -45,7 +45,7 @@ export function AgentView(props: {
       ? 'possible'
       : 'ruled'
 
-  // event A: A can be non-contiguous, so bracket each maximal run of A rows
+  // the {f = 1} set can be non-contiguous, so bracket each maximal run of rows
   const eventColor = event
   const eventRuns: string[][] = []
   model.worlds.forEach((w, i) => {

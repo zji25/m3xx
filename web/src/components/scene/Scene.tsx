@@ -100,6 +100,8 @@ export function Scene(props: {
         kind: 'addWorld',
         label: draft.add.label.trim(),
         mass: draft.add.mass.trim(),
+        // new worlds stay outside A (f = 0) while every example is binary
+        target: '0',
         join: draft.add.join,
       }
     }

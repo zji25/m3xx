@@ -75,7 +75,7 @@ export function DepthControl(props: {
           const { maxDepth, k, linkersByDepth } = regress
           // each depth's owner, via the regress Rₖ:
           // - depth 1 is R₁ = Kᵢ(ω);
-          // - the deeper Rₖ₊₁ = Rₖ ∪ { Kⱼ(ω′) : j, ω′ ∈ Rₖ }, so everyone owns it
+          // - the deeper Rₖ₊₁ = Rₖ ∪ { Kⱼ(ω') : j, ω' ∈ Rₖ }, so everyone owns it
           // null is everyone, no single hue; hue and label both read off it
           const stepAgent = (i: number): number | null => (i === 0 ? focus : null)
           // the agents whose cells link worlds in by depth n: the focus hue

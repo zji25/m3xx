@@ -6,7 +6,9 @@ export interface ModelInput {
   // one partition per agent; each partition is a list of cells; each cell is
   // a list of world labels
   partitions: string[][][]
-  event: string[]
+  // the target f, one value per world in `worlds` order. agents announce
+  // E[f | Pᵢ(ω) ∩ Sₜ]; the event A is the case f = 1_A
+  target: string[]
   true_world: string
 }
 
@@ -19,4 +21,9 @@ export function cellOf(model: ModelInput, agent: number, label: string): string[
 // render a set of labels as {a, b, c}
 export function asSet(labels: string[]): string {
   return `{${labels.join(', ')}}`
+}
+
+// the {f = 1} set, i.e. A when f = 1_A
+export function membersOfA(model: ModelInput): string[] {
+  return model.worlds.filter((_, i) => model.target[i] === '1')
 }

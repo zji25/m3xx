@@ -16,7 +16,12 @@ export function AgentHeader(props: {
   const { model, round, focus, onToggle } = props
   const numAgents = model.partitions.length
   const agents = model.partitions.map((_, a) => a)
-  const A = <span style={{ color: event }}>A</span>
+  const f = <span style={{ color: event }}>f</span>
+  const sigma = (
+    <>
+      Σ<span style={{ fontSize: '0.75em', verticalAlign: 'sub' }}>ω'∈Pᵢ(ω)∩Sₜ</span>
+    </>
+  )
 
   return (
     <>
@@ -26,6 +31,7 @@ export function AgentHeader(props: {
           display: 'grid',
           gridTemplateColumns: 'auto auto auto',
           columnGap: 4,
+          alignItems: 'center',
           fontSize: `${FONT.tiny}px`,
           color: inkMuted,
           whiteSpace: 'nowrap',
@@ -33,10 +39,18 @@ export function AgentHeader(props: {
       >
         <span style={{ textAlign: 'right' }}>qᵢ,ₜ(ω)</span>
         <span>=</span>
-        <span style={{ textAlign: 'left' }}>P({A} | Pᵢ(ω) ∩ Sₜ)</span>
+        <span style={{ textAlign: 'left' }}>E[{f} | Pᵢ(ω) ∩ Sₜ]</span>
         <span />
         <span>=</span>
-        <span style={{ textAlign: 'left' }}>p({A} ∩ Pᵢ(ω) ∩ Sₜ) / p(Pᵢ(ω) ∩ Sₜ)</span>
+        <span
+          style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'stretch' }}
+        >
+          <span style={{ textAlign: 'center', padding: '0 4px' }}>
+            {sigma} p(ω')·{f}(ω')
+          </span>
+          <span style={{ borderTop: '1px solid currentColor', margin: '1px 0' }} />
+          <span style={{ textAlign: 'center', padding: '0 4px' }}>{sigma} p(ω')</span>
+        </span>
       </div>
     </div>
     <div style={{ display: 'flex', alignItems: 'flex-end', marginTop: rowGap / 2 }}>

@@ -55,7 +55,7 @@ const inlineLabel: CSSProperties = {
   gap: '4px',
 }
 
-// ground-shift editor shown at a segment's terminal state. beyond 1976/1982
+// ground-shift editor shown at a segment's terminal state. beyond Aumann & GP
 // (awareness / reverse bayesianism): rewrites the shared model between runs.
 // drop has no mode button: its target is chosen by the right-rail ✕.
 // the panel still hosts the apply for all three shifts — reprice, add, and drop
@@ -105,7 +105,7 @@ export function ShiftPanel(props: {
     >
       <div style={shiftRow}>
         <span>ground shift</span>
-        <span style={tiny}>(beyond 1976/1982)</span>
+        <span style={tiny}>(beyond Aumann &amp; GP)</span>
         <span style={{ display: 'inline-flex', gap: '4px', marginLeft: 'auto' }}>
           {modeButton('reprice', 'reprice')}
           {modeButton('addWorld', 'add world')}

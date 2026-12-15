@@ -1,5 +1,5 @@
 // typescript mirror of the engine's ground shifts (see engine/src/shift.rs). a
-// shift rewrites the shared model (Ω, p, every Pᵢ, A) between runs
+// shift rewrites the shared model (Ω, p, every Pᵢ, f) between runs
 
 import type { ModelInput } from './model'
 import type { Q, Round } from './trace'
@@ -10,9 +10,10 @@ export type Shift =
   | { kind: 'dropWorld'; label: string }
   // replace the shared p: (label, weight) pairs covering every world once
   | { kind: 'reprice'; prior: [string, Q][] }
-  // add a world at mass in (0, 1), scaling the rest by (1 − mass). join[agent]
-  // is a member label to share that cell, or null for a new singleton
-  | { kind: 'addWorld'; label: string; mass: Q; join: (string | null)[] }
+  // add a world at mass in (0, 1), scaling the rest by (1 − mass). target is
+  // the new world's f value. join[agent] is a member label to share that cell,
+  // or null for a new singleton
+  | { kind: 'addWorld'; label: string; mass: Q; target: Q; join: (string | null)[] }
 
 // one run segment: the model it ran on, the shift that produced it (null for
 // the opening segment), its rounds, and whether the agents agreed

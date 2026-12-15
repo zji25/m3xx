@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-import { asSet, cellOf } from '../../model'
+import { asSet, cellOf, membersOfA } from '../../model'
 import { accent, event, inkMuted, shiftAccent } from '../../colors'
 import { describeShift, type Segment } from '../../shift'
 import type { Q, Round } from '../../trace'
@@ -97,7 +97,7 @@ export function Conversation(props: {
             </div>
             {(numAgents === 1 || agreed) && (
               <div style={tiny}>
-                {last.posteriors[0]} = p(<span style={{ color: event }}>A</span> ∩ Sₜ) / p(Sₜ) on Sₜ ={' '}
+                {last.posteriors[0]} = E[<span style={{ color: event }}>f</span> | Sₜ] on Sₜ ={' '}
                 {asSet(last.public_set)}
               </div>
             )}
@@ -146,7 +146,7 @@ export function Conversation(props: {
             )}
           </div>
           <div style={tiny}>
-            event <span style={{ color: event }}>A</span> = {asSet(model.event)}, shared prior p over{' '}
+            target <span style={{ color: event }}>f</span> = 1_A, A = {asSet(membersOfA(model))}, shared prior p over{' '}
             {round0.public_set.length === model.worlds.length ? 'S₀ = Ω =' : 'S₀ ='}{' '}
             {asSet(round0.public_set)}
           </div>

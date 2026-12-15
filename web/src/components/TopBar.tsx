@@ -1,4 +1,4 @@
-import { asSet, type ModelInput } from '../model'
+import { asSet, membersOfA, type ModelInput } from '../model'
 import { event, line } from '../colors'
 import { FONT } from '../styles'
 
@@ -9,7 +9,7 @@ export function TopBar(props: { model?: ModelInput; page: string }) {
 
   const summary = model ? (
     <>
-      <span style={{ color: event }}>A = {asSet(model.event)}</span> &middot; &omega;* ={' '}
+      <span style={{ color: event }}>f = 1_A, A = {asSet(membersOfA(model))}</span> &middot; &omega;* ={' '}
       {model.true_world}
     </>
   ) : null
