@@ -246,6 +246,8 @@ export function RunPage(props: {
             rounds={allRounds}
             roundIndex={globalRoundIndex}
             axis={axis}
+            model={segment.model}
+            segmentRounds={segment.rounds}
             segmentRoundIndex={state.round}
             calls={calls[state.seg]}
             onSelect={selectGlobalRound}

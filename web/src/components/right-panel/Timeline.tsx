@@ -8,5 +8,5 @@ export function Timeline(props: {
   roundIndex: number
   segmentStarts: number[]
 }) {
-  return <PosteriorChart {...props} caption="posterior qᵢ,ₜ(ω*) by round" />
+  return <PosteriorChart {...props} caption="posterior qᵢ,ₜ(ω*)" />
 }

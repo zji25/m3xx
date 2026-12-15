@@ -1,11 +1,13 @@
 import { chartGeom } from '../../chart'
 import { inkMuted } from '../../colors'
+import type { ModelInput } from '../../model'
 import type { Round } from '../../trace'
 import type { RoundAxis } from '../../runState'
 import type { EngineCall } from '../../useEngine'
 import { FONT, placeholderStyle } from '../../styles'
 import { Timeline } from './Timeline'
 import { ConvergenceFunnel } from './ConvergenceFunnel'
+import { ChainView } from './ChainView'
 import { RoundControls } from './RoundControls'
 import { RawDump } from './RawDump'
 
@@ -19,14 +21,26 @@ export function RightPanel(props: {
   rounds: Round[]
   roundIndex: number
   axis: RoundAxis
+  model: ModelInput
+  segmentRounds: Round[]
   segmentRoundIndex: number
   calls: EngineCall[]
   onSelect: (round: number) => void
   dumpOpen: boolean
   onToggleDump: (open: boolean) => void
 }) {
-  const { rounds, roundIndex, axis, segmentRoundIndex, calls, onSelect, dumpOpen, onToggleDump } =
-    props
+  const {
+    rounds,
+    roundIndex,
+    axis,
+    model,
+    segmentRounds,
+    segmentRoundIndex,
+    calls,
+    onSelect,
+    dumpOpen,
+    onToggleDump,
+  } = props
 
   const { w: chartW } = chartGeom(rounds)
 
@@ -58,6 +72,9 @@ export function RightPanel(props: {
           )}
         </div>
       </div>
+
+      {/* the meet drawn as a connectivity graph */}
+      <ChainView model={model} rounds={segmentRounds} roundIndex={segmentRoundIndex} />
 
       {/* mode switch: read-only. auto is fixed, manual is out of scope in v1 */}
       <span style={{ fontSize: `${FONT.small}px` }}>
