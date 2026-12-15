@@ -1,7 +1,7 @@
 //! the model: json input format, and the validated index-based form the
 //! engine works on
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 
 use num_rational::BigRational;
 use num_traits::{One, Zero};
@@ -23,7 +23,10 @@ pub struct ModelInput {
     /// one partition per agent; each partition is a list of cells; each cell
     /// is a list of world labels
     pub partitions: Vec<Vec<Vec<String>>>,
-    pub event: Vec<String>,
+    /// the target f: one value per world, in `worlds` order. agents announce
+    /// the conditional expectation of f; the event A is the case f = 1_A.
+    /// unlike `prior`, f has no positivity or sum constraint
+    pub target: Vec<Q>,
     pub true_world: String,
 }
 
@@ -36,7 +39,8 @@ pub struct Model {
     pub cells: Vec<Vec<Vec<usize>>>,
     /// `cell_of[agent][world]` = index into `cells[agent]`
     pub cell_of: Vec<Vec<usize>>,
-    pub event: BTreeSet<usize>,
+    /// f(ω) per world, indexed like `prior`
+    pub target: Vec<BigRational>,
     pub true_world: usize,
 }
 
@@ -44,10 +48,10 @@ impl Model {
     /// checks the input and builds the index-based model. must reject, with
     /// the matching `ModelError` and checked in this order: no worlds;
     /// duplicate labels; prior length mismatch; non-positive weights; weights
-    /// not summing to exactly 1; fewer than `MIN_AGENTS` partitions;
-    /// unknown labels in partitions, event or true world; empty cells; a world
-    /// listed more than once in one agent's partition (same or different
-    /// cells); a world in no cell of some agent. an empty event is valid
+    /// not summing to exactly 1; target length mismatch; fewer than
+    /// `MIN_AGENTS` partitions; unknown labels in partitions or true world;
+    /// empty cells; a world listed more than once in one agent's partition
+    /// (same or different cells); a world in no cell of some agent
     pub fn from_input(input: &ModelInput) -> Result<Self, ModelError> {
         if input.worlds.is_empty() {
             return Err(ModelError::NoWorlds);
@@ -86,6 +90,14 @@ impl Model {
             return Err(ModelError::PriorSum(sum.to_string()));
         }
 
+        // length only: f takes any rational, so no positivity or sum check
+        if input.target.len() != n {
+            return Err(ModelError::TargetLength {
+                expected: n,
+                got: input.target.len(),
+            });
+        }
+
         if input.partitions.len() < MIN_AGENTS {
             return Err(ModelError::AgentCount {
                 expected: MIN_AGENTS,
@@ -118,11 +130,6 @@ impl Model {
                     .collect::<Result<Vec<_>, _>>()
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let event = input
-            .event
-            .iter()
-            .map(|label| lookup("event", label))
-            .collect::<Result<BTreeSet<usize>, _>>()?;
         let true_world = lookup("true world", &input.true_world)?;
 
         for (agent, partition) in cells.iter().enumerate() {
@@ -159,7 +166,7 @@ impl Model {
             prior: input.prior.iter().map(|q| q.0.clone()).collect(),
             cells,
             cell_of,
-            event,
+            target: input.target.iter().map(|q| q.0.clone()).collect(),
             true_world,
         })
     }
@@ -191,7 +198,7 @@ impl Model {
                 .iter()
                 .map(|partition| partition.iter().map(|cell| self.labels_of(cell)).collect())
                 .collect(),
-            event: self.labels_of(&self.event),
+            target: self.target.iter().map(|v| Q(v.clone())).collect(),
             true_world: self.labels[self.true_world].clone(),
         }
     }

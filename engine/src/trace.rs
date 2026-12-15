@@ -20,9 +20,9 @@ pub struct Round {
     pub public_set: Vec<String>,
     /// one per agent, at the true world
     pub posteriors: Vec<Q>,
-    /// per agent, per cell (in partition order): that agent's posterior for A
-    /// on the cell restricted to Sₜ, or null when the cell has no world left
-    /// in Sₜ
+    /// per agent, per cell (in partition order): that agent's conditional
+    /// expectation of f on the cell restricted to Sₜ, or null when the cell
+    /// has no world left in Sₜ. with f = 1_A this is the posterior for A
     pub cell_posteriors: Vec<Vec<Option<Q>>>,
     /// common-knowledge component of the true world
     pub common_knowledge: Vec<String>,

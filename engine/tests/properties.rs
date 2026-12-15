@@ -14,18 +14,22 @@ fn model_strategy() -> impl Strategy<Value = ModelInput> {
                 prop::collection::vec(1u32..=5, n),
                 prop::collection::vec(0usize..n, n),
                 prop::collection::vec(0usize..n, n),
-                prop::collection::vec(any::<bool>(), n),
+                prop::collection::vec(0u32..=4, n),
                 0usize..n,
                 1usize..=2,
             )
         })
-        .prop_map(|(weights, cells_0, cells_1, in_event, true_world, num_agents)| {
+        .prop_map(|(weights, cells_0, cells_1, target_vals, true_world, num_agents)| {
             let n = weights.len();
             let labels: Vec<String> = (1..=n).map(|i| i.to_string()).collect();
             let total: u32 = weights.iter().sum();
             let prior = weights
                 .iter()
                 .map(|&w| Q(BigRational::new(BigInt::from(w), BigInt::from(total))))
+                .collect();
+            let target = target_vals
+                .iter()
+                .map(|&v| Q(BigRational::new(BigInt::from(v), BigInt::from(1u32))))
                 .collect();
             let partition = |cell_ids: &[usize]| -> Vec<Vec<String>> {
                 let mut cells: Vec<Vec<String>> = vec![Vec::new(); n];
@@ -41,12 +45,7 @@ fn model_strategy() -> impl Strategy<Value = ModelInput> {
                     .into_iter()
                     .take(num_agents)
                     .collect(),
-                event: labels
-                    .iter()
-                    .zip(&in_event)
-                    .filter(|(_, e)| **e)
-                    .map(|(l, _)| l.clone())
-                    .collect(),
+                target,
                 true_world: labels[true_world].clone(),
             }
         })

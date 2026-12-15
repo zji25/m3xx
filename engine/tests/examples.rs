@@ -1,4 +1,6 @@
 use m3xx_engine::{run, ModelInput, Trace};
+use num_rational::BigRational;
+use num_traits::Zero;
 
 fn model(json: &str) -> ModelInput {
     serde_json::from_str(json).expect("valid model json")
@@ -49,7 +51,7 @@ const EXAMPLE_A: &str = r#"{
         [["1","2","3"],["4","5","6"],["7","8","9"]],
         [["1","2","3","4"],["5","6","7","8"],["9"]]
     ],
-    "event": ["3","4"],
+    "target": ["0","0","1","1","0","0","0","0","0"],
     "true_world": "1"
 }"#;
 
@@ -60,7 +62,7 @@ const EXAMPLE_B: &str = r#"{
         [["1","2"],["3","4"]],
         [["1","2"],["3","4"]]
     ],
-    "event": ["1","3"],
+    "target": ["1","0","1","0"],
     "true_world": "1"
 }"#;
 
@@ -179,7 +181,7 @@ const SINGLE: &str = r#"{
     "partitions": [
         [["1","2"],["3","4"]]
     ],
-    "event": ["1","2"],
+    "target": ["1","1","0","0"],
     "true_world": "1"
 }"#;
 
@@ -213,7 +215,7 @@ fn common_knowledge_does_not_chain_through_ruled_out_worlds() {
                 [["4"],["1","3"],["2"]],
                 [["1","4"],["2","3"]]
             ],
-            "event": ["2","3","4"],
+            "target": ["0","1","1","1"],
             "true_world": "2"
         }"#,
     ))
@@ -230,7 +232,7 @@ const SPLIT: &str = r#"{
         [["1","2"],["3","4"],["5","6"]],
         [["1"],["2","3"],["4","5"],["6"]]
     ],
-    "event": ["1","3","4","5"],
+    "target": ["1","0","1","1","1","0"],
     "true_world": "1"
 }"#;
 
@@ -284,4 +286,48 @@ fn trace_round_trips_through_json() {
     assert!(json.contains(r#""value":"1/3""#));
     let back: Trace = serde_json::from_str(&json).unwrap();
     assert_eq!(back, trace);
+}
+
+
+const THREE_VALUES: &str = r#"{
+    "worlds": ["1","2","3","4","5","6","7","8","9"],
+    "prior": ["1/9","1/9","1/9","1/9","1/9","1/9","1/9","1/9","1/9"],
+    "partitions": [
+        [["1","2","3"],["4","5","6"],["7","8","9"]],
+        [["1","2","3","4"],["5","6","7","8"],["9"]]
+    ],
+    "target": ["2","2","5","2","8","8","5","5","8"],
+    "true_world": "1"
+}"#;
+
+/// E[f | Sₜ] over `public_set`, read straight off the model input
+fn expectation(input: &ModelInput, public_set: &[String]) -> BigRational {
+    let mut num = BigRational::zero();
+    let mut den = BigRational::zero();
+    for ((w, p), f) in input.worlds.iter().zip(&input.prior).zip(&input.target) {
+        if public_set.contains(w) {
+            num += &p.0 * &f.0;
+            den += &p.0;
+        }
+    }
+    num / den
+}
+
+#[test]
+fn three_valued_target_converges_to_its_expectation() {
+    let input = model(THREE_VALUES);
+    let trace = run(&input).unwrap();
+    assert!(trace.agreed);
+    let last = trace.rounds.last().unwrap();
+    let value = expectation(&input, &last.public_set);
+    for q in &last.posteriors {
+        assert_eq!(q.0, value, "agent posterior equals E[f | Sₜ]");
+    }
+    let distinct: std::collections::BTreeSet<String> = trace
+        .rounds
+        .iter()
+        .flat_map(|r| r.cell_posteriors.iter().flatten().flatten())
+        .map(|q| q.to_string())
+        .collect();
+    assert!(distinct.len() > 2, "saw {distinct:?}");
 }

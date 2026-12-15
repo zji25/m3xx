@@ -44,9 +44,10 @@ pub fn round_robin(previous_speaker: usize, num_agents: usize) -> usize {
     (previous_speaker + 1) % num_agents
 }
 
-/// qi(ω) = p(A ∩ Pi(ω) ∩ Sₜ) / p(Pi(ω) ∩ Sₜ).
+/// qi(ω) = E[f | Pi(ω) ∩ Sₜ]. 
+/// for f = 1_A this is the probability p(A | Pi(ω) ∩ Sₜ).
 /// `world` must be in Sₜ, so the denominator is never zero.
-/// note: aumann's static posterior is p(A ∩ Pi(ω)) / p(Pi(ω)), with no Sₜ.
+/// note: aumann's static posterior conditions on Pi(ω) alone, with no Sₜ.
 /// intersecting with Sₜ is intentional and is what makes this the dynamic
 /// (announce-and-revise) version: Sₜ is public, so each agent conditions on
 /// its own cell AND on everything the announcements have ruled out
@@ -56,17 +57,16 @@ pub fn posterior(model: &Model, state: &State, agent: usize, world: usize) -> Bi
         .expect("a world in Sₜ keeps its cell non-empty")
 }
 
-/// p(A ∩ cell ∩ Sₜ) / p(cell ∩ Sₜ), or `None` when the cell misses Sₜ
+/// E[f | cell ∩ Sₜ] = (Σ p·f) / (Σ p) over cell ∩ Sₜ,
+/// `None` when the cell misses Sₜ
 fn cell_posterior(model: &Model, state: &State, cell: &[usize]) -> Option<BigRational> {
-    let mut in_event = BigRational::zero();
+    let mut weighted = BigRational::zero();
     let mut total = BigRational::zero();
     for &w in cell.iter().filter(|w| state.public_set.contains(w)) {
         total += &model.prior[w];
-        if model.event.contains(&w) {
-            in_event += &model.prior[w];
-        }
+        weighted += &model.prior[w] * &model.target[w];
     }
-    (!total.is_zero()).then(|| in_event / total)
+    (!total.is_zero()).then(|| weighted / total)
 }
 
 /// posterior of `agent` on each of its cells, indexed like

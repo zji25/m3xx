@@ -9,7 +9,7 @@ fn valid() -> ModelInput {
                 [["1","2"],["3","4"]],
                 [["1"],["2","3","4"]]
             ],
-            "event": ["1","3"],
+            "target": ["1","0","1","0"],
             "true_world": "1"
         }"#,
     )
@@ -26,9 +26,9 @@ fn valid_model_is_accepted() {
 }
 
 #[test]
-fn empty_event_is_accepted() {
+fn non_binary_target_is_accepted() {
     let mut m = valid();
-    m.event.clear();
+    m.target = ["3", "-1/2", "0", "7/4"].iter().map(|x| x.parse().unwrap()).collect();
     assert!(run(&m).is_ok());
 }
 
@@ -38,7 +38,7 @@ fn rejects_no_worlds() {
         worlds: vec![],
         prior: vec![],
         partitions: vec![vec![], vec![]],
-        event: vec![],
+        target: vec![],
         true_world: s("1"),
     };
     assert_eq!(run(&m).unwrap_err(), ModelError::NoWorlds);
@@ -56,6 +56,13 @@ fn rejects_prior_length_mismatch() {
     let mut m = valid();
     m.prior.pop();
     assert_eq!(run(&m).unwrap_err(), ModelError::PriorLength { expected: 4, got: 3 });
+}
+
+#[test]
+fn rejects_target_length_mismatch() {
+    let mut m = valid();
+    m.target.pop();
+    assert_eq!(run(&m).unwrap_err(), ModelError::TargetLength { expected: 4, got: 3 });
 }
 
 #[test]
@@ -90,13 +97,6 @@ fn rejects_wrong_agent_count() {
 fn rejects_unknown_world_in_partition() {
     let mut m = valid();
     m.partitions[0][0].push(s("9"));
-    assert!(matches!(run(&m).unwrap_err(), ModelError::UnknownWorld { world, .. } if world == "9"));
-}
-
-#[test]
-fn rejects_unknown_world_in_event() {
-    let mut m = valid();
-    m.event.push(s("9"));
     assert!(matches!(run(&m).unwrap_err(), ModelError::UnknownWorld { world, .. } if world == "9"));
 }
 
@@ -150,23 +150,20 @@ fn rejects_duplicate_world_before_prior_length() {
 }
 
 #[test]
-fn rejects_wrong_agent_count_before_unknown_world() {
+fn rejects_wrong_agent_count_before_unknown_true_world() {
     let mut m = valid();
     m.partitions.clear();
-    m.event.push(s("9"));
+    m.true_world = s("9");
     assert_eq!(run(&m).unwrap_err(), ModelError::AgentCount { expected: 1, got: 0 });
 }
 
 #[test]
-fn reports_unknown_worlds_in_partitions_then_event_then_true_world() {
+fn reports_unknown_worlds_in_partitions_then_true_world() {
     let mut m = valid();
     m.partitions[1][0].push(s("7"));
-    m.event.push(s("8"));
     m.true_world = s("9");
     assert!(matches!(run(&m).unwrap_err(), ModelError::UnknownWorld { world, .. } if world == "7"));
     m.partitions[1][0].pop();
-    assert!(matches!(run(&m).unwrap_err(), ModelError::UnknownWorld { world, .. } if world == "8"));
-    m.event.pop();
     assert!(matches!(run(&m).unwrap_err(), ModelError::UnknownWorld { world, .. } if world == "9"));
 }
 
@@ -174,7 +171,7 @@ fn reports_unknown_worlds_in_partitions_then_event_then_true_world() {
 fn rejects_unknown_world_before_empty_cell() {
     let mut m = valid();
     m.partitions[0].push(vec![]);
-    m.event.push(s("9"));
+    m.true_world = s("9");
     assert!(matches!(run(&m).unwrap_err(), ModelError::UnknownWorld { world, .. } if world == "9"));
 }
 

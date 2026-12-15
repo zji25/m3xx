@@ -1,4 +1,4 @@
-//! ground shifts: a rewrite of the shared model (Ω, p, every Pᵢ, A) between
+//! ground shifts: a rewrite of the shared model (Ω, p, every Pᵢ, f) between
 //! runs. p stays common — a per-agent reprice is example c, not agreement.
 //! Shift and its variants are names invented for this project
 
@@ -22,11 +22,13 @@ pub enum Shift {
     /// replace the shared p: (label, weight) pairs covering every world once
     Reprice { prior: Vec<(String, Q)> },
     /// add a world at mass `mass` in (0, 1), scaling the rest by (1 − mass)
-    /// (ratios preserved). `join[agent]` is Some(member) to share that
-    /// member's cell, or None for a new singleton; one entry per agent
+    /// (ratios preserved). `target` is the new world's f value. `join[agent]`
+    /// is Some(member) to share that member's cell, or None for a new
+    /// singleton; one entry per agent
     AddWorld {
         label: String,
         mass: Q,
+        target: Q,
         join: Vec<Option<String>>,
     },
 }
@@ -38,7 +40,12 @@ pub fn apply(input: &ModelInput, shift: &Shift) -> Result<ModelInput, ModelError
     match shift {
         Shift::DropWorld { label } => drop_world(input, label),
         Shift::Reprice { prior } => reprice(input, prior),
-        Shift::AddWorld { label, mass, join } => add_world(input, label, mass, join),
+        Shift::AddWorld {
+            label,
+            mass,
+            target,
+            join,
+        } => add_world(input, label, mass, target, join),
     }
 }
 
@@ -108,17 +115,19 @@ fn drop_world(input: &ModelInput, label: &str) -> Result<ModelInput, ModelError>
                 .collect()
         })
         .collect();
-    let event = input
-        .event
+    // drop the entry; f is not renormalized
+    let target = input
+        .worlds
         .iter()
-        .filter(|w| w.as_str() != label)
-        .cloned()
+        .zip(&input.target)
+        .filter(|(w, _)| w.as_str() != label)
+        .map(|(_, t)| t.clone())
         .collect();
     Ok(ModelInput {
         worlds,
         prior,
         partitions,
-        event,
+        target,
         true_world: input.true_world.clone(),
     })
 }
@@ -160,6 +169,7 @@ fn add_world(
     input: &ModelInput,
     label: &str,
     mass: &Q,
+    target: &Q,
     join: &[Option<String>],
 ) -> Result<ModelInput, ModelError> {
     if input.worlds.iter().any(|w| w == label) {
@@ -183,6 +193,8 @@ fn add_world(
         .map(|weight| Q(&weight.0 * &scale))
         .collect();
     prior.push(mass.clone());
+    let mut targets = input.target.clone();
+    targets.push(target.clone());
     let partitions = input
         .partitions
         .iter()
@@ -193,7 +205,7 @@ fn add_world(
         worlds,
         prior,
         partitions,
-        event: input.event.clone(),
+        target: targets,
         true_world: input.true_world.clone(),
     })
 }
