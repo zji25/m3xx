@@ -63,8 +63,9 @@ export interface EngineApi {
   runFrom(model: ModelInput, state: StateInput, firstSpeaker: number): Round[]
   // the model `shift` produces from `model`
   applyShift(model: ModelInput, shift: Shift): ModelInput
-  // shift the model, carry the terminal Sₜ `prevPublicSet`, run the next segment
-  resumeShifted(model: ModelInput, prevPublicSet: string[], shift: Shift): ShiftResult
+  // run the single segment a ground shift produces, carrying the terminal Sₜ
+  // `prevPublicSet`
+  resumeShifted(model: ModelInput, prevPublicSet: string[], shifts: Shift[]): ShiftResult
 }
 
 // bind an engine to one model, use it, then release its wasm memory
@@ -90,12 +91,28 @@ const api: EngineApi = {
   applyShift(model, shift) {
     return JSON.parse(applyShiftWasm(JSON.stringify(model), JSON.stringify(shift))) as ModelInput
   },
-  resumeShifted(model, prevPublicSet, shift) {
-    return withEngine(model, (engine) => {
-      const response = engine.resumeShifted(
-        JSON.stringify(prevPublicSet),
-        JSON.stringify(shift),
-      )
+  resumeShifted(model, prevPublicSet, shifts) {
+    // a ground shift groups several edits into one segment, and the grouping
+    // lives here, not in the engine: fold the earlier edits through the pure
+    // `applyShift` transform, then let the engine apply the last edit and run
+    // the segment (building round 0 on the carried Sₜ). the ui only batches
+    // drops, whose carried Sₜ is the set minus the dropped world; a reprice or
+    // add has model-level carry, so it isn't grouped yet
+    const prefix = shifts.slice(0, -1)
+    const last = shifts[shifts.length - 1]
+    let midModel = model
+    let midSet = prevPublicSet
+    for (const edit of prefix) {
+      if (edit.kind !== 'dropWorld') {
+        throw new Error('batching a reprice or add is not supported yet')
+      }
+      midModel = JSON.parse(
+        applyShiftWasm(JSON.stringify(midModel), JSON.stringify(edit)),
+      ) as ModelInput
+      midSet = midSet.filter((w) => w !== edit.label)
+    }
+    return withEngine(midModel, (engine) => {
+      const response = engine.resumeShifted(JSON.stringify(midSet), JSON.stringify(last))
       const parsed = JSON.parse(response) as Omit<ShiftResult, 'call'>
       return { ...parsed, call: { fn: 'resumeShifted', response } }
     })

@@ -14,10 +14,10 @@ export type GodViewShiftEdit =
     }
   | null
 
-// the right-hand drop rail at a terminal state: a per-world ✕ that stages that
-// world as the drop target on click. ω* carries none — it cannot be dropped
-// (engine: TrueWorldMissing)
-export type DropRail = { target: string | null; onDrop: (world: string) => void } | null
+// the right-hand drop rail at a terminal state: a per-world ✕ that toggles that
+// world into the set staged to drop together on apply. ω* carries none — it
+// cannot be dropped (engine: TrueWorldMissing)
+export type DropRail = { targets: string[]; onDrop: (world: string) => void } | null
 
 // god's view: the fixed structure. prior gutter, ω labels, and each partition
 // as flat hollow {…} cells in its agent's hue, ω* highlighted. no fill — the
@@ -143,7 +143,7 @@ export function GodView(props: {
           model.worlds.map((w) => {
             if (w === model.true_world) return null
             const y = worldY.get(w)!
-            const staged = dropRail.target === w
+            const staged = dropRail.targets.includes(w)
             return (
               <g
                 key={`drop-${w}`}

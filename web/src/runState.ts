@@ -234,9 +234,9 @@ export function loadSavedRunState(): RunState | null {
   }
 }
 
-// the authored shifts for the current example, so a reload restores later
-// segments alongside `seg` and `round`
-export function saveShifts(ex: string, shifts: Shift[]): void {
+// the authored ground shifts for the current example, so a reload restores the
+// later segments alongside `seg` and `round`
+export function saveShifts(ex: string, shifts: Shift[][]): void {
   try {
     if (shifts.length === 0) window.localStorage.removeItem(SHIFTS_KEY)
     else window.localStorage.setItem(SHIFTS_KEY, JSON.stringify({ ex, shifts }))
@@ -245,13 +245,13 @@ export function saveShifts(ex: string, shifts: Shift[]): void {
   }
 }
 
-export function loadSavedShifts(ex: string): Shift[] {
+export function loadSavedShifts(ex: string): Shift[][] {
   try {
     const raw = window.localStorage.getItem(SHIFTS_KEY)
     if (raw === null) return []
     const value = JSON.parse(raw) as { ex?: unknown; shifts?: unknown }
     if (value.ex !== ex || !Array.isArray(value.shifts)) return []
-    return value.shifts as Shift[]
+    return value.shifts as Shift[][]
   } catch {
     return []
   }

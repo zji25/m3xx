@@ -15,16 +15,17 @@ export type Shift =
   // or null for a new singleton
   | { kind: 'addWorld'; label: string; mass: Q; target: Q; join: (string | null)[] }
 
-// one run segment: the model it ran on, the shift that produced it (null for
-// the opening segment), its rounds, and whether the agents agreed
+// one run segment: the model it ran on, the ground shift that produced it (the
+// batch of edits applied in one go, empty for the opening segment), its rounds,
+// and whether the agents agreed
 export interface Segment {
   model: ModelInput
-  shift: Shift | null
+  shifts: Shift[]
   rounds: Round[]
   agreed: boolean
 }
 
-// one-line description of a shift for the conversation log
+// one-line description of a single edit for the conversation log
 export function describeShift(shift: Shift): string {
   if (shift.kind === 'dropWorld') {
     return `drop world ${shift.label} (renormalize p, carry Sₜ)`
@@ -34,6 +35,16 @@ export function describeShift(shift: Shift): string {
     return `reprice shared p (${weights}; reset Sₜ = Ω)`
   }
   return `add world ${shift.label} at mass ${shift.mass} (inject into Sₜ)`
+}
+
+// one-line description of a ground shift for the conversation log: several
+// drops read as one "drop worlds …"; any other mix joins its edits
+export function describeShifts(shifts: Shift[]): string {
+  if (shifts.length > 1 && shifts.every((s) => s.kind === 'dropWorld')) {
+    const labels = shifts.map((s) => (s as { label: string }).label).join(', ')
+    return `drop worlds ${labels} (renormalize p, carry Sₜ)`
+  }
+  return shifts.map(describeShift).join('; ')
 }
 
 // the label for a newly added world. awareness only grows, so a world number

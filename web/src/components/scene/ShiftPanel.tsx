@@ -63,7 +63,7 @@ export function ShiftPanel(props: {
   model: ModelInput
   kind: ShiftKind | null
   onSelectKind: (kind: ShiftKind | null) => void
-  dropTarget: string | null
+  dropTargets: string[]
   onResetReprice: () => void
   addDraft: AddWorldDraft
   onChangeAdd: (next: AddWorldDraft) => void
@@ -74,7 +74,7 @@ export function ShiftPanel(props: {
     model,
     kind,
     onSelectKind,
-    dropTarget,
+    dropTargets,
     onResetReprice,
     addDraft,
     onChangeAdd,
@@ -112,11 +112,11 @@ export function ShiftPanel(props: {
         </span>
       </div>
 
-      {kind === 'dropWorld' && dropTarget !== null && (
+      {kind === 'dropWorld' && dropTargets.length > 0 && (
         <div style={shiftSection}>
           <div style={shiftRow}>
             <span style={tiny}>
-              staged: drop {dropTarget} (✕ again to clear)
+              staged: drop {dropTargets.join(', ')} (✕ again to clear)
             </span>
             <button
               type="button"
@@ -126,7 +126,9 @@ export function ShiftPanel(props: {
               apply
             </button>
           </div>
-          <div style={tiny}>renormalizes p over the remaining worlds; carries Sₜ</div>
+          <div style={tiny}>
+            drops staged worlds; renormalizes p over the remaining worlds; carries Sₜ
+          </div>
         </div>
       )}
 

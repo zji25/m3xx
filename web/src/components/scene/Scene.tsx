@@ -14,7 +14,7 @@ import { useKeyDown } from '../../useKeys'
 interface ShiftDraft {
   model: ModelInput
   kind: ShiftKind | null
-  dropTarget: string | null
+  dropTargets: string[]
   reprice: string[]
   add: AddWorldDraft
   error: string | null
@@ -24,7 +24,7 @@ function emptyDraft(model: ModelInput, addedLabel: string): ShiftDraft {
   return {
     model,
     kind: null,
-    dropTarget: null,
+    dropTargets: [],
     reprice: [...model.prior],
     add: {
       label: addedLabel,
@@ -53,7 +53,7 @@ export function Scene(props: {
   canShift: boolean
   onToggleFocus: (a: number) => void
   onSetDepth: (d: number) => void
-  onApplyShift: (shift: Shift) => string | null
+  onApplyShift: (shifts: Shift[]) => string | null
   onResetShiftsFrom: (seg: number) => void
   onRevertAll: () => void
 }) {
@@ -77,38 +77,48 @@ export function Scene(props: {
     setRawDraft({ ...base, kind: next })
   }
 
-  // the right rail's ✕ stages a world as the drop target (clicking the staged
-  // one again clears it); apply in the panel commits it to the next segment
-  const stageDrop = (world: string) =>
+  // the right rail's ✕ toggles a world into the set staged to drop; apply drops
+  // them all as one segment. clearing the last staged world leaves drop mode
+  const stageDrop = (world: string) => {
+    const base = draft.kind === 'dropWorld' ? draft : emptyDraft(model, addedLabel)
+    const dropTargets = base.dropTargets.includes(world)
+      ? base.dropTargets.filter((w) => w !== world)
+      : [...base.dropTargets, world]
     setRawDraft(
-      draft.kind === 'dropWorld' && draft.dropTarget === world
+      dropTargets.length === 0
         ? emptyDraft(model, addedLabel)
-        : { ...emptyDraft(model, addedLabel), kind: 'dropWorld', dropTarget: world },
+        : { ...base, kind: 'dropWorld', dropTargets, error: null },
     )
+  }
 
+  // author the ground shift. only drop fans out into several edits; reprice and
+  // add stay single-edit
   const applyShift = () => {
-    let shift: Shift | null = null
+    let shifts: Shift[] = []
     if (draft.kind === 'dropWorld') {
-      if (draft.dropTarget === null) return
-      shift = { kind: 'dropWorld', label: draft.dropTarget }
+      shifts = draft.dropTargets.map((label) => ({ kind: 'dropWorld', label }))
     } else if (draft.kind === 'reprice') {
-      shift = {
-        kind: 'reprice',
-        prior: model.worlds.map((w, i) => [w, (draft.reprice[i] ?? '').trim()]),
-      }
+      shifts = [
+        {
+          kind: 'reprice',
+          prior: model.worlds.map((w, i) => [w, (draft.reprice[i] ?? '').trim()]),
+        },
+      ]
     } else if (draft.kind === 'addWorld') {
-      shift = {
-        kind: 'addWorld',
-        label: draft.add.label.trim(),
-        mass: draft.add.mass.trim(),
-        // a provisional f = 0 for the added world; choosing f per shift is the
-        // ground-shifts surface, not yet wired here
-        target: '0',
-        join: draft.add.join,
-      }
+      shifts = [
+        {
+          kind: 'addWorld',
+          label: draft.add.label.trim(),
+          mass: draft.add.mass.trim(),
+          // a provisional f = 0 for the added world; choosing f per shift is
+          // the ground-shifts surface, not yet wired here
+          target: '0',
+          join: draft.add.join,
+        },
+      ]
     }
-    if (!shift) return
-    const err = onApplyShift(shift)
+    if (shifts.length === 0) return
+    const err = onApplyShift(shifts)
     setRawDraft(err ? { ...draft, error: err } : emptyDraft(model, addedLabel))
   }
 
@@ -147,7 +157,7 @@ export function Scene(props: {
         shiftEdit={shiftEdit}
         dropRail={
           canShift
-            ? { target: draft.kind === 'dropWorld' ? draft.dropTarget : null, onDrop: stageDrop }
+            ? { targets: draft.kind === 'dropWorld' ? draft.dropTargets : [], onDrop: stageDrop }
             : null
         }
         onToggleFocus={onToggleFocus}
@@ -165,7 +175,7 @@ export function Scene(props: {
               model={model}
               kind={draft.kind}
               onSelectKind={selectShiftKind}
-              dropTarget={draft.dropTarget}
+              dropTargets={draft.dropTargets}
               onResetReprice={() =>
                 setRawDraft({ ...draft, reprice: [...model.prior], error: null })
               }

@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 
 import { asSet, buildTargetProfile, cellOf, targetSummary } from '../../model'
 import { accent, event, inkMuted, shiftAccent } from '../../colors'
-import { describeShift, type Segment } from '../../shift'
+import { describeShifts, type Segment } from '../../shift'
 import type { Q, Round } from '../../trace'
 import { FONT, logDetailSize, panelBox } from '../../styles'
 import { colW, gap } from './world-view/layout'
@@ -43,7 +43,7 @@ export function Conversation(props: {
   const tiny = { fontSize: `${logDetailSize}px` } as const
 
   const renderSegment = (seg: Segment, segIdx: number) => {
-    const { model, rounds, agreed, shift } = seg
+    const { model, rounds, agreed, shifts } = seg
     const targetProfile = buildTargetProfile(model)
     const isCurrent = segIdx === segmentIndex
     const shown = isCurrent ? rounds.slice(0, currentIndex + 1) : rounds
@@ -164,7 +164,7 @@ export function Conversation(props: {
           ))}
         </div>
 
-        {shift && (
+        {shifts.length > 0 && (
           <div
             style={{
               fontStyle: 'italic',
@@ -178,7 +178,7 @@ export function Conversation(props: {
               gap: '6px',
             }}
           >
-            <div style={{ flex: 1 }}>ground shift: {describeShift(shift)}</div>
+            <div style={{ flex: 1 }}>ground shift: {describeShifts(shifts)}</div>
             <button
               type="button"
               onClick={() => onResetShiftsFrom(segIdx)}

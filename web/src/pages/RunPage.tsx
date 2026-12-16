@@ -44,9 +44,9 @@ export function RunPage(props: {
   const { trace, calls: baseCalls, error: traceError } = useTrace(example.model)
   const { engine, error: engineError } = useEngine()
 
-  // authored shifts for the current example, replayed on reload to rebuild
-  // later segments
-  const [shiftLog, setShiftLog] = useState<{ ex: string; shifts: Shift[] }>(() => ({
+  // authored ground shifts for the current example, replayed on reload to
+  // rebuild the later segments
+  const [shiftLog, setShiftLog] = useState<{ ex: string; shifts: Shift[][] }>(() => ({
     ex: example.id,
     shifts: loadSavedShifts(example.id),
   }))
@@ -62,28 +62,28 @@ export function RunPage(props: {
     [shiftLog, example.id],
   )
 
-  // rebuild the segment chain from segment 0 plus each authored shift
+  // rebuild the segment chain from segment 0 plus each authored ground shift
   const built = useMemo<{ segments: Segment[]; calls: EngineCall[][] } | null>(() => {
     if (!trace) return null
     if (activeShifts.length > 0 && !engine) return null
     const segments: Segment[] = [
       {
         model: example.model,
-        shift: null,
+        shifts: [],
         rounds: trace.rounds,
         agreed: trace.agreed,
       },
     ]
     const calls: EngineCall[][] = [baseCalls]
     if (engine) {
-      for (const shift of activeShifts) {
+      for (const batch of activeShifts) {
         const prev = segments[segments.length - 1]
         const prevLast = prev.rounds[prev.rounds.length - 1]
         try {
-          const resumed = engine.resumeShifted(prev.model, prevLast.public_set, shift)
+          const resumed = engine.resumeShifted(prev.model, prevLast.public_set, batch)
           segments.push({
             model: resumed.model,
-            shift,
+            shifts: batch,
             rounds: resumed.rounds,
             agreed: resumed.agreed,
           })
@@ -154,19 +154,20 @@ export function RunPage(props: {
     navigate('/', toRouteParams(withDepth(state, d, round)), { replace: true })
   }
 
-  // validate and append a shifted segment, then jump to its round 0
-  const applyShift = (shift: Shift): string | null => {
+  // validate and append the segment this ground shift produces, then jump to
+  // its round 0
+  const applyShift = (batch: Shift[]): string | null => {
     if (!engine) return 'engine not ready'
     try {
-      const resumed = engine.resumeShifted(segment.model, round.public_set, shift)
+      const resumed = engine.resumeShifted(segment.model, round.public_set, batch)
       const nextSegment: Segment = {
         model: resumed.model,
-        shift,
+        shifts: batch,
         rounds: resumed.rounds,
         agreed: resumed.agreed,
       }
       const nextSegments = [...segments, nextSegment]
-      const nextShifts = [...activeShifts, shift]
+      const nextShifts = [...activeShifts, batch]
       saveShifts(example.id, nextShifts)
       setShiftLog({ ex: example.id, shifts: nextShifts })
       navigate('/', toRouteParams(withSegment(state, segments.length, nextSegments, 0)))
