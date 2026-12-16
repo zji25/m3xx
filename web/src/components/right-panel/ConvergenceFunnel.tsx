@@ -1,4 +1,5 @@
 import { ink } from '../../colors'
+import type { FRange } from '../../model'
 import { parseQ, type Q, type Round } from '../../trace'
 import { FONT } from '../../styles'
 import { PosteriorChart } from './PosteriorChart'
@@ -29,8 +30,9 @@ export function ConvergenceFunnel(props: {
   rounds: Round[]
   roundIndex: number
   segmentStarts: number[]
+  range: FRange
 }) {
-  const { rounds, roundIndex, segmentStarts } = props
+  const { rounds, roundIndex, segmentStarts, range } = props
 
   // the band edges each round
   const lowest = (qs: Q[]) => qs.reduce((a, b) => (parseQ(b) < parseQ(a) ? b : a))
@@ -47,6 +49,7 @@ export function ConvergenceFunnel(props: {
       rounds={rounds}
       roundIndex={roundIndex}
       segmentStarts={segmentStarts}
+      range={range}
       caption="disagreement band"
       band={({ xFor, yFor }) => {
         // band polygon: the high edge bottom to top, then the low edge back down

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 
-import type { ModelInput } from '../../model'
+import type { ModelInput, TargetProfile } from '../../model'
 import { nextWorldLabel, type Segment, type Shift } from '../../shift'
 import type { Round } from '../../trace'
 import { FONT, panelBox, placeholderStyle } from '../../styles'
@@ -45,6 +45,7 @@ export function Scene(props: {
   segments: Segment[]
   segmentIndex: number
   model: ModelInput
+  targetProfile: TargetProfile
   round: Round
   currentIndex: number
   focus: number | null
@@ -56,7 +57,7 @@ export function Scene(props: {
   onResetShiftsFrom: (seg: number) => void
   onRevertAll: () => void
 }) {
-  const { frameWidth, segments, segmentIndex, model, round, currentIndex } = props
+  const { frameWidth, segments, segmentIndex, model, targetProfile, round, currentIndex } = props
   const { focus, depth, canShift } = props
   const { onToggleFocus, onSetDepth, onApplyShift } = props
   const { onResetShiftsFrom, onRevertAll } = props
@@ -100,7 +101,8 @@ export function Scene(props: {
         kind: 'addWorld',
         label: draft.add.label.trim(),
         mass: draft.add.mass.trim(),
-        // new worlds stay outside A (f = 0) while every example is binary
+        // a provisional f = 0 for the added world; choosing f per shift is the
+        // ground-shifts surface, not yet wired here
         target: '0',
         join: draft.add.join,
       }
@@ -134,17 +136,12 @@ export function Scene(props: {
         }
       : null
 
-  // a little wider than the stage, so its long lines wrap rather than stretch
-  const convWidth = Math.min(stageWidth(model.partitions.length) + 120, frameWidth)
-  // the shift editor and log carry no prior/ω gutter, so they begin at the
-  // stage's first column
-  const convLeft = leftW - 5
-
   return (
     <div style={{ width: frameWidth }}>
       <WorldView
         model={model}
         round={round}
+        targetProfile={targetProfile}
         focus={focus}
         depth={depth}
         shiftEdit={shiftEdit}
@@ -157,7 +154,11 @@ export function Scene(props: {
         onSetDepth={onSetDepth}
       />
 
-      <div style={{ width: convWidth - convLeft, marginLeft: convLeft }}>
+      {/* the scene's content width: a little wider than the stage so the log's
+          long lines wrap rather than stretch, capped at the frame. the shift
+          editor and conversation fill this full width, from the stage's left
+          edge */}
+      <div style={{ width: Math.min(stageWidth(model.partitions.length) + 120, frameWidth) }}>
         {canShift ? (
           <div style={{ marginTop: '16px' }}>
             <ShiftPanel
@@ -197,6 +198,9 @@ export function Scene(props: {
             segments={segments}
             segmentIndex={segmentIndex}
             currentIndex={currentIndex}
+            // the prior/ω gutter width, so each announcement sits under its
+            // column in the stage above
+            columnInset={leftW - 5}
             onResetShiftsFrom={onResetShiftsFrom}
             onRevertAll={onRevertAll}
           />

@@ -1,6 +1,6 @@
 import { chartGeom } from '../../chart'
 import { inkMuted } from '../../colors'
-import type { ModelInput } from '../../model'
+import { type ModelInput, type TargetProfile } from '../../model'
 import type { Round } from '../../trace'
 import type { RoundAxis } from '../../runState'
 import type { EngineCall } from '../../useEngine'
@@ -22,6 +22,7 @@ export function RightPanel(props: {
   roundIndex: number
   axis: RoundAxis
   model: ModelInput
+  targetProfile: TargetProfile
   segmentRounds: Round[]
   segmentRoundIndex: number
   calls: EngineCall[]
@@ -34,6 +35,7 @@ export function RightPanel(props: {
     roundIndex,
     axis,
     model,
+    targetProfile,
     segmentRounds,
     segmentRoundIndex,
     calls,
@@ -43,6 +45,7 @@ export function RightPanel(props: {
   } = props
 
   const { w: chartW } = chartGeom(rounds)
+  const range = targetProfile.range
 
   return (
     <div
@@ -60,7 +63,7 @@ export function RightPanel(props: {
           axis={axis}
           onSelect={onSelect}
         />
-        <Timeline rounds={rounds} roundIndex={roundIndex} segmentStarts={axis.starts} />
+        <Timeline rounds={rounds} roundIndex={roundIndex} segmentStarts={axis.starts} range={range} />
         {/* one agent has no spread to show */}
         <div style={{ width: chartW }}>
           {rounds[0].posteriors.length > 1 && (
@@ -68,6 +71,7 @@ export function RightPanel(props: {
               rounds={rounds}
               roundIndex={roundIndex}
               segmentStarts={axis.starts}
+              range={range}
             />
           )}
         </div>

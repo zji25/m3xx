@@ -140,6 +140,32 @@ export const EXAMPLE_I: ModelInput = {
   true_world: '1',
 }
 
+// a non-binary target: f ∈ {2, 5, 8}, so the announced number is an
+// expectation, not a probability
+export const EXAMPLE_THREE_VALUES: ModelInput = {
+  worlds: ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
+  prior: ['1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9'],
+  partitions: [
+    [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']],
+    [['1', '2', '3', '4'], ['5', '6', '7', '8'], ['9']],
+  ],
+  target: ['2', '2', '5', '2', '8', '8', '5', '5', '8'],
+  true_world: '1',
+}
+
+// a signed payoff: f ∈ {−1, 0, +1}, so the announced number is an expected
+// gain/loss. the run settles at a negative consensus (−2/3)
+export const EXAMPLE_SIGNED: ModelInput = {
+  worlds: ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
+  prior: ['1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9'],
+  partitions: [
+    [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']],
+    [['1', '2', '3', '4'], ['5', '6', '7', '8'], ['9']],
+  ],
+  target: ['-1', '-1', '0', '0', '-1', '-1', '1', '1', '0'],
+  true_world: '1',
+}
+
 export interface Example {
   id: string
   name: string
@@ -156,6 +182,8 @@ export const EXAMPLES: Example[] = [
   { id: 'g', name: 'example g', model: EXAMPLE_G },
   { id: 'h', name: 'example h', model: EXAMPLE_H },
   { id: 'i', name: 'example i', model: EXAMPLE_I },
+  { id: 'j', name: 'example j', model: EXAMPLE_THREE_VALUES },
+  { id: 'k', name: 'example k', model: EXAMPLE_SIGNED },
 ]
 
 export const MAX_AGENTS = Math.max(...EXAMPLES.map((e) => e.model.partitions.length))

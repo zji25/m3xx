@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-import { asSet, cellOf, membersOfA } from '../../model'
+import { asSet, buildTargetProfile, cellOf, targetSummary } from '../../model'
 import { accent, event, inkMuted, shiftAccent } from '../../colors'
 import { describeShift, type Segment } from '../../shift'
 import type { Q, Round } from '../../trace'
@@ -30,16 +30,21 @@ export function Conversation(props: {
   segments: Segment[]
   segmentIndex: number
   currentIndex: number
+  // the prior/ω gutter width: announcements shift right by it so each speaker's
+  // block sits under its column in the stage, which begins past that gutter
+  columnInset: number
   // undo the shift that opened segment and every shift after it
   onResetShiftsFrom: (seg: number) => void
   // drop every shift and rewind segment 0 to its first round
   onRevertAll: () => void
 }) {
-  const { segments, segmentIndex, currentIndex, onResetShiftsFrom, onRevertAll } = props
+  const { segments, segmentIndex, currentIndex, columnInset } = props
+  const { onResetShiftsFrom, onRevertAll } = props
   const tiny = { fontSize: `${logDetailSize}px` } as const
 
   const renderSegment = (seg: Segment, segIdx: number) => {
     const { model, rounds, agreed, shift } = seg
+    const targetProfile = buildTargetProfile(model)
     const isCurrent = segIdx === segmentIndex
     const shown = isCurrent ? rounds.slice(0, currentIndex + 1) : rounds
     const round0 = rounds[0]
@@ -80,7 +85,7 @@ export function Conversation(props: {
     const columnStyle = (agent: number) =>
       ({
         width: colW,
-        marginLeft: agent * (colW + gap),
+        marginLeft: columnInset + agent * (colW + gap),
         textAlign: 'center',
       } as const)
 
@@ -146,7 +151,8 @@ export function Conversation(props: {
             )}
           </div>
           <div style={tiny}>
-            target <span style={{ color: event }}>f</span> = 1_A, A = {asSet(membersOfA(model))}, shared prior p over{' '}
+            target <span style={{ color: event }}>f</span>{' '}
+            {targetSummary(targetProfile)}, shared prior p over{' '}
             {round0.public_set.length === model.worlds.length ? 'S₀ = Ω =' : 'S₀ ='}{' '}
             {asSet(round0.public_set)}
           </div>

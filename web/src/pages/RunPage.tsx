@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
+import { buildTargetProfile } from '../model'
 import { EXAMPLES, MAX_AGENTS, exampleById } from '../examples'
 import { errorInk, surfaceRaised } from '../colors'
 import type { Segment, Shift } from '../shift'
@@ -115,6 +116,7 @@ export function RunPage(props: {
 
   const { segments, calls } = built
   const segment = segments[state.seg]
+  const targetProfile = buildTargetProfile(segment.model)
   const round = segment.rounds[state.round]
   const isLastSegment = state.seg === segments.length - 1
   const atSegmentEnd = state.round === segment.rounds.length - 1
@@ -227,6 +229,7 @@ export function RunPage(props: {
             segments={segments}
             segmentIndex={state.seg}
             model={segment.model}
+            targetProfile={targetProfile}
             round={round}
             currentIndex={state.round}
             focus={state.agent}
@@ -247,6 +250,7 @@ export function RunPage(props: {
             roundIndex={globalRoundIndex}
             axis={axis}
             model={segment.model}
+            targetProfile={targetProfile}
             segmentRounds={segment.rounds}
             segmentRoundIndex={state.round}
             calls={calls[state.seg]}

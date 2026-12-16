@@ -1,39 +1,60 @@
 import type { ReactNode } from 'react'
 
 import { chartGeom, segmentBoundaryY, segmentRule, type ChartGeom } from '../../chart'
-import { agentColor, ink, line } from '../../colors'
+import { agentColor, ink, inkFaint, line } from '../../colors'
+import type { FRange } from '../../model'
 import { parseQ, type Round } from '../../trace'
 import { FONT } from '../../styles'
 
-// the shared frame of the posterior-by-round charts: axes, the 0 → 1 scale,
-// segment rules, one polyline per agent (its posterior at ω* by round), and
-// the current-round marker. band and overlay carry each chart's extras
+// the shared frame of the posterior-by-round charts: axes, the scale over f's
+// range, segment rules, one polyline per agent (its posterior at ω* by round),
+// and the current-round marker. band and overlay carry each chart's extras
 export function PosteriorChart(props: {
   rounds: Round[]
   roundIndex: number
   segmentStarts: number[]
   caption: string
+  // f's span and its endpoint labels, labelling the posterior axis
+  range: FRange
   // drawn behind the agent lines (the funnel's disagreement band)
   band?: (geom: ChartGeom) => ReactNode
   // drawn over the current-round marker (the funnel's spread bracket)
   overlay?: (geom: ChartGeom) => ReactNode
 }) {
-  const { rounds, roundIndex, segmentStarts, caption, band, overlay } = props
-  const geom = chartGeom(rounds)
-  const { w, h, pad, maxRound, numAgents, xFor, yFor } = geom
+  const { rounds, roundIndex, segmentStarts, caption, range, band, overlay } = props
+  const geom = chartGeom(rounds, range)
+  const { w, h, pad, maxRound, lo, hi, numAgents, xFor, yFor } = geom
+  // a signed f crosses zero; mark it so negative and positive read apart
+  const showZero = lo < 0 && hi > 0
 
   return (
     <div>
       <svg width={w} height={h} style={{ border: `1px solid ${line}` }}>
-        {/* axes: round up the left edge, posterior 0 → 1 along the bottom */}
+        {/* axes: round up the left edge, posterior over f's range along the
+            bottom, ticked at the range ends */}
         <line x1={pad} y1={yFor(0)} x2={w - pad} y2={yFor(0)} stroke={ink} />
         <line x1={pad} y1={yFor(0)} x2={pad} y2={yFor(maxRound)} stroke={ink} />
-        <text x={xFor(0)} y={yFor(0) + 14} fontSize={FONT.tiny} textAnchor="middle" fill={ink}>
-          0
+        <text x={xFor(lo)} y={yFor(0) + 14} fontSize={FONT.tiny} textAnchor="middle" fill={ink}>
+          {range.loLabel}
         </text>
-        <text x={xFor(1)} y={yFor(0) + 14} fontSize={FONT.tiny} textAnchor="middle" fill={ink}>
-          1
+        <text x={xFor(hi)} y={yFor(0) + 14} fontSize={FONT.tiny} textAnchor="middle" fill={ink}>
+          {range.hiLabel}
         </text>
+        {showZero && (
+          <>
+            <line
+              x1={xFor(0)}
+              y1={yFor(0)}
+              x2={xFor(0)}
+              y2={yFor(maxRound)}
+              stroke={inkFaint}
+              strokeDasharray="1 3"
+            />
+            <text x={xFor(0)} y={yFor(0) + 14} fontSize={FONT.tiny} textAnchor="middle" fill={inkFaint}>
+              0
+            </text>
+          </>
+        )}
 
         {segmentStarts.map((s) => {
           const y = segmentBoundaryY(yFor, s)

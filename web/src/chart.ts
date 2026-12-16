@@ -6,16 +6,18 @@ export const segmentRule = { stroke: shiftAccent, strokeDasharray: '2 2' } as co
 
 // shared geometry for the posterior charts: thin and vertical, with the round
 // up the y axis (round 0 at the bottom, so a later round sits higher) and the
-// posterior 0 → 1 across the x axis
-export function chartGeom(rounds: Round[]) {
+// posterior across the x axis, scaled to f's range [lo, hi]
+export function chartGeom(rounds: Round[], range: { lo: number; hi: number } = { lo: 0, hi: 1 }) {
   const w = 130
   const h = 300
   const pad = 26
   const maxRound = rounds.length - 1
-  const xFor = (v: number) => pad + v * (w - 2 * pad)
+  const { lo, hi } = range
+  const span = hi === lo ? 1 : hi - lo
+  const xFor = (v: number) => pad + ((v - lo) / span) * (w - 2 * pad)
   const yFor = (r: number) =>
     maxRound === 0 ? h - pad : h - pad - (r * (h - 2 * pad)) / maxRound
-  return { w, h, pad, maxRound, numAgents: rounds[0].posteriors.length, xFor, yFor }
+  return { w, h, pad, maxRound, lo, hi, numAgents: rounds[0].posteriors.length, xFor, yFor }
 }
 
 // the derived geometry a chart draws off

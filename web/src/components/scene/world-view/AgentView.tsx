@@ -1,25 +1,28 @@
 import { agentColor, event, ink, inkFaint, inkMuted, outS } from '../../../colors'
-import { cellOf, membersOfA, type ModelInput } from '../../../model'
+import { cellOf, type ModelInput, type TargetProfile } from '../../../model'
 import { type Round } from '../../../trace'
 import { FONT } from '../../../styles'
 import { colW, colX, gap, rowGap, struck, sub, type Layout } from './layout'
 import { type FocusRegress } from './regress'
 
 // agent's view: the same cells as the god's view, now with the posterior as a
-// fill (stronger hue = surer of f), worlds out of Sₜ struck, the common-knowledge Mₜ
-// cue on the cell outlines, and the {f = 1} bracket (A when f = 1_A). when an
-// agent is focused the regress chain rides in the gutter beside its column
+// fill (stronger hue = higher E[f]), worlds out of Sₜ struck, the common-knowledge Mₜ
+// cue on the cell outlines, and the target on the right — the {f = 1} bracket A
+// for an indicator, else each world's value f(ω). when an agent is focused the
+// regress chain rides in the gutter beside its column
 export function AgentView(props: {
   model: ModelInput
   round: Round
+  targetProfile: TargetProfile
   focus: number | null
   layout: Layout
   regress: FocusRegress | null
 }) {
-  const { model, round, focus, layout, regress } = props
-  const { numAgents, worldY, top, svgW, svgHeight, columnsSpan } = layout
+  const { model, round, targetProfile, focus, layout, regress } = props
+  const { numAgents, worldY, top, svgW, svgHeight, columnsSpan, fX, binary } = layout
   const inS = new Set(round.public_set)
-  const inE = new Set(membersOfA(model))
+  // the event A exists only for an indicator; a richer f has no single A set
+  const inE = new Set(targetProfile.display.kind === 'indicator' ? targetProfile.display.A : [])
 
   // Mₜ membership, the agent's-view common-knowledge cue. for the focused
   // agent i:
@@ -214,43 +217,56 @@ export function AgentView(props: {
       )}
       {layout.cellLabels((cell) => (cell.some(inM) ? ink : inkMuted))}
       {layout.columnsBorder()}
-      {/* event A: a border-only bracket */}
-      {eventRuns.map((run) => {
-        const b = eventRunBox(run)
-        return (
-          <rect
-            key={`eventA-border-${run.join(',')}`}
-            x={b.x}
-            y={b.y}
-            width={b.w}
-            height={b.h}
-            rx={2}
-            fill="none"
-            stroke={eventColor}
-            strokeWidth={1.5}
-            strokeOpacity={0.85}
-            strokeLinejoin="round"
-          />
+      {/* the target on the right. an indicator reads as the event A, a
+          border-only bracket round {f = 1}; a richer f shows its value f(ω)
+          per world in the gutter, where the A label would sit */}
+      {binary ? (
+        <>
+          {eventRuns.map((run) => {
+            const b = eventRunBox(run)
+            return (
+              <rect
+                key={`eventA-border-${run.join(',')}`}
+                x={b.x}
+                y={b.y}
+                width={b.w}
+                height={b.h}
+                rx={2}
+                fill="none"
+                stroke={eventColor}
+                strokeWidth={1.5}
+                strokeOpacity={0.85}
+                strokeLinejoin="round"
+              />
+            )
+          })}
+          {/* an A at the top bracket's top-right corner (only the top run) */}
+          {eventRuns.length > 0 &&
+            (() => {
+              const b = eventRunBox(eventRuns[0])
+              return (
+                <text
+                  x={b.x + b.w + 3}
+                  y={b.y + 2}
+                  textAnchor="start"
+                  dominantBaseline="hanging"
+                  fontSize={FONT.label}
+                  fontWeight="bold"
+                  fill={eventColor}
+                >
+                  A
+                </text>
+              )
+            })()}
+        </>
+      ) : (
+        layout.worldLabels(
+          () => eventColor,
+          (_w, i) => model.target[i],
+          (w) => struck(inS.has(w)),
+          fX,
         )
-      })}
-      {/* an A at the top bracket's top-right corner (only the top run) */}
-      {eventRuns.length > 0 &&
-        (() => {
-          const b = eventRunBox(eventRuns[0])
-          return (
-            <text
-              x={b.x + b.w + 3}
-              y={b.y + 2}
-              textAnchor="start"
-              dominantBaseline="hanging"
-              fontSize={FONT.label}
-              fontWeight="bold"
-              fill={eventColor}
-            >
-              A
-            </text>
-          )
-        })()}
+      )}
     </svg>
   )
 }

@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode } from 'react'
 
 import { agentColor, ink, line } from '../../../colors'
-import { cellOf, type ModelInput } from '../../../model'
+import { cellOf, type ModelInput, type TargetProfile } from '../../../model'
 import { parseQ, type Round } from '../../../trace'
 import { FONT } from '../../../styles'
 
@@ -23,6 +23,12 @@ export const colX = (agent: number) => leftW + agent * (colW + gap)
 // horizontal centre of a column
 export const colCenter = (agent: number) => colX(agent) + colW / 2
 
+// the ω column's centre and the p(ω) glyph's centre: the x anchors the left
+// region's labels share, so a symbol stays put across the svg grids and the
+// html headers
+export const omegaX = priorW + labelW / 2
+export const priorGlyphX = priorW / 2
+
 export function stageWidth(numAgents: number) {
   return leftW + numAgents * colW + Math.max(0, numAgents - 1) * gap
 }
@@ -39,6 +45,10 @@ export const bleed = 6
 // the right rail's ✕ sits this far past the columns border; its centre rides
 // the stage's right edge, so it tracks agent count
 export const railInset = 14
+// a non-binary f has no single event A to bracket, so each world's value f(ω)
+// rides a gutter to the right of the columns, in the slot the A label used.
+// binary models keep the A bracket and leave this gutter closed
+export const fGutterW = 34
 // cells are inset by cellPad so they float on a black margin
 export const cellPad = 4
 // god's-view outline weight, shared by the hollow blocks and the spine offset
@@ -51,21 +61,19 @@ export const sub = (n: number) => String(n).replace(/\d/g, (d) => '₀₁₂₃�
 export const struck = (present: boolean) =>
   present ? undefined : { textDecoration: 'line-through' as const }
 
-// an html column aligned to the svg grid: colW wide, gap-separated
-export const colStyle = (a: number): CSSProperties => ({
-  width: colW,
-  marginLeft: a === 0 ? 0 : gap,
-})
-
-// a glyph over the left region, bottom-aligned so it sits just above the
-// stage; labels the p(ω) and ω columns in both headers
-export const leftGlyph = (width: number, glyph: ReactNode) => (
+// a header-strip glyph pinned to one of the layout's x anchors, so it sits
+// over the column it names
+export const absGlyph = (x: number, glyph: ReactNode, extra?: CSSProperties) => (
   <div
     style={{
-      width,
+      position: 'absolute',
+      left: x,
+      bottom: 0,
+      transform: 'translateX(-50%)',
       fontSize: `${FONT.small}px`,
       textAlign: 'center',
-      alignSelf: 'flex-end',
+      whiteSpace: 'nowrap',
+      ...extra,
     }}
   >
     {glyph}
@@ -77,19 +85,24 @@ export const leftGlyph = (width: number, glyph: ReactNode) => (
 // column-aligned
 export type Layout = ReturnType<typeof buildLayout>
 
-export function buildLayout(model: ModelInput, round: Round) {
+export function buildLayout(model: ModelInput, round: Round, targetProfile: TargetProfile) {
   const numAgents = model.partitions.length
   const agents = model.partitions.map((_, a) => a)
+  // an indicator keeps the A bracket; a richer f shows its per-world values
+  const binary = targetProfile.display.kind === 'indicator'
+  const fGutter = binary ? 0 : fGutterW
 
   const totalW = stageWidth(numAgents)
   const columnsSpan = { x: leftW - bleed, width: totalW - leftW + 2 * bleed }
+  // the f(ω) gutter and its header x, just past the columns border
+  const fX = totalW + bleed + fGutter / 2
 
   const top = rowGap / 2 + vPad
   const svgHeight = top + (model.worlds.length - 1) * rowGap + rowGap / 2 + vPad
   const railX = totalW + bleed + railInset
-  // extra room on the right so neither the event-A corner label nor the rail ✕
-  // is clipped
-  const svgW = railX + 10
+  // extra room on the right so the f(ω) gutter, event-A corner label, and the
+  // rail ✕ are not clipped
+  const svgW = Math.max(railX, totalW + bleed + fGutter) + 10
 
   const worldY = new Map(model.worlds.map((w, i) => [w, top + i * rowGap]))
   const cellYOf = (cell: string[]) =>
@@ -120,12 +133,18 @@ export function buildLayout(model: ModelInput, round: Round) {
       height: rowGap - topInset - botInset,
     }
   }
-  // posterior tint for the cell of `agent` that holds `w`: 0 when the cell is
-  // empty in Sₜ, else 0.05..0.35 by its posterior for A (stronger = surer)
+  // the cell expectation E[f | ·] rescaled into [0, 1] by f's own span, so a
+  // tint reads as "where in f's range this cell sits". for an indicator the
+  // span is [0, 1] and this is the posterior for A unchanged
+  const { lo: fLo, hi: fHi } = targetProfile.range
+  const fNorm = (v: number) => (fHi === fLo ? 0.5 : (v - fLo) / (fHi - fLo))
+
+  // tint for the cell of `agent` that holds `w`: 0 when the cell is empty in
+  // Sₜ, else 0.05..0.35 by its rescaled expectation (stronger = higher f)
   const cellTint = (agent: number, w: string) => {
     const cellIdx = model.partitions[agent].findIndex((c) => c.includes(w))
     const q = round.cell_posteriors?.[agent]?.[cellIdx] ?? null
-    return q === null ? 0 : 0.05 + 0.3 * parseQ(q)
+    return q === null ? 0 : 0.05 + 0.3 * fNorm(parseQ(q))
   }
 
   // contiguous runs of rows sharing a cell, per agent. a non-contiguous cell
@@ -341,25 +360,28 @@ export function buildLayout(model: ModelInput, round: Round) {
       })
     })
 
-  // the ω label column, same geometry in both views so they line up. god's
+  // a per-world label column: one entry per world on its row, centred on `x`
+  // (the ω column by default). shared by the ω column — same geometry in both
+  // views so they line up — and the f(ω) gutter, so the two never drift. god's
   // view inks every world white and marks ω*; the agent's view greys worlds
   // outside Mₜ and strikes those out of Sₜ
   const worldLabels = (
     fill: (w: string) => string,
-    content: (w: string) => string,
+    content: (w: string, i: number) => string,
     style?: (w: string) => CSSProperties | undefined,
+    x: number = omegaX,
   ) =>
-    model.worlds.map((w) => (
+    model.worlds.map((w, i) => (
       <text
         key={w}
-        x={priorW + labelW / 2}
+        x={x}
         y={worldY.get(w)! + 4}
         textAnchor="middle"
         fontSize={FONT.small}
         fill={fill(w)}
         style={style?.(w)}
       >
-        {content(w)}
+        {content(w, i)}
       </text>
     ))
 
@@ -378,8 +400,10 @@ export function buildLayout(model: ModelInput, round: Round) {
   return {
     numAgents,
     agents,
+    binary,
     totalW,
     columnsSpan,
+    fX,
     top,
     svgHeight,
     svgW,

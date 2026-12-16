@@ -1,4 +1,4 @@
-import { asSet, membersOfA, type ModelInput } from '../model'
+import { buildTargetProfile, targetSummary, type ModelInput } from '../model'
 import { event, line } from '../colors'
 import { FONT } from '../styles'
 
@@ -9,8 +9,8 @@ export function TopBar(props: { model?: ModelInput; page: string }) {
 
   const summary = model ? (
     <>
-      <span style={{ color: event }}>f = 1_A, A = {asSet(membersOfA(model))}</span> &middot; &omega;* ={' '}
-      {model.true_world}
+      <span style={{ color: event }}>f {targetSummary(buildTargetProfile(model))}</span>
+      <span style={{ marginLeft: '2ch' }}>&omega;* = {model.true_world}</span>
     </>
   ) : null
 

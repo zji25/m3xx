@@ -15,8 +15,9 @@ export interface Round {
   public_set: string[]
   // one per agent, at the true world
   posteriors: Q[]
-  // per agent, per cell (partition order): that agent's posterior for A on
-  // the cell restricted to Sₜ, or null when the cell is empty in Sₜ
+  // per agent, per cell (partition order): that agent's conditional
+  // expectation of f on the cell restricted to Sₜ, or null when the cell is
+  // empty in Sₜ. with f = 1_A this is the posterior for A
   cell_posteriors: (Q | null)[][]
   common_knowledge: string[]
   // one per agent: Pi(ω*) ∩ Sₜ, the worlds agent i still considers possible

@@ -1,4 +1,4 @@
-import { type ModelInput } from '../../../model'
+import { type ModelInput, type TargetProfile } from '../../../model'
 import { type Round } from '../../../trace'
 import { useNumberKeys } from '../../../useKeys'
 import { buildLayout } from './layout'
@@ -14,6 +14,7 @@ import { DepthControl } from './DepthControl'
 export function WorldView(props: {
   model: ModelInput
   round: Round
+  targetProfile: TargetProfile
   // the focused agent and the lens depth live above, so a reload or shared
   // link restores the same view
   focus: number | null
@@ -23,14 +24,14 @@ export function WorldView(props: {
   onToggleFocus: (a: number) => void
   onSetDepth: (d: number) => void
 }) {
-  const { model, round, focus, depth, shiftEdit = null, dropRail = null } = props
+  const { model, round, targetProfile, focus, depth, shiftEdit = null, dropRail = null } = props
   const { onToggleFocus, onSetDepth } = props
   const numAgents = model.partitions.length
 
   // number keys 1..n focus an agent, toggling off when it is already focused
   useNumberKeys(numAgents, onToggleFocus)
 
-  const layout = buildLayout(model, round)
+  const layout = buildLayout(model, round, targetProfile)
   const regress = focus === null ? null : focusRegress(model, round, focus, depth)
 
   return (
@@ -39,12 +40,15 @@ export function WorldView(props: {
       <AgentHeader
         model={model}
         round={round}
+        targetProfile={targetProfile}
         focus={focus}
+        layout={layout}
         onToggle={onToggleFocus}
       />
       <AgentView
         model={model}
         round={round}
+        targetProfile={targetProfile}
         focus={focus}
         layout={layout}
         regress={regress}

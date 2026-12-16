@@ -2,7 +2,7 @@ import { accent, ink, inkMuted, surface } from '../../../colors'
 import { type ModelInput } from '../../../model'
 import { parseQ } from '../../../trace'
 import { FONT } from '../../../styles'
-import { godStroke, headerH, labelW, leftGlyph, priorW, rowGap, type Layout } from './layout'
+import { absGlyph, godStroke, headerH, omegaX, priorGlyphX, priorW, rowGap, type Layout } from './layout'
 
 // active ground-shift interaction on god's view
 export type GodViewShiftEdit =
@@ -45,9 +45,9 @@ export function GodView(props: {
   return (
     <>
       {/* god's-view header: the p(ω) and ω glyphs over the left region */}
-      <div style={{ display: 'flex', height: headerH }}>
-        {leftGlyph(priorW, <>p(&omega;)</>)}
-        {leftGlyph(labelW, <>&omega;</>)}
+      <div style={{ position: 'relative', height: headerH }}>
+        {absGlyph(priorGlyphX, <>p(&omega;)</>)}
+        {absGlyph(omegaX, <>&omega;</>)}
       </div>
 
       <svg width={svgW} height={svgHeight}>
