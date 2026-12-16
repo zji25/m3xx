@@ -1,21 +1,24 @@
-import { agentColor, event, ink, inkMuted } from '../../../colors'
-import { type ModelInput, type TargetProfile } from '../../../model'
-import { type Round } from '../../../trace'
+import { Fragment } from 'react'
+
+import { accent, agentColor, event, ink, inkMuted, surface } from '../../../colors'
+import { type ModelInput } from '../../../model'
+import { sub, type Round } from '../../../trace'
 import { FONT, selectedControl } from '../../../styles'
 import { KeyHint } from '../../KeyHint'
-import { absGlyph, colW, gap, leftW, omegaX, rowGap, sub, type Layout } from './layout'
+import { absGlyph, colW, gap, leftW, omegaX, rowGap, type Layout } from './layout'
 
 // the agent's-view header: the qᵢ,ₜ definition, then the ω glyph over the left
 // region and a focus button per agent sitting over its posterior qᵢ
 export function AgentHeader(props: {
   model: ModelInput
   round: Round
-  targetProfile: TargetProfile
+  coord: number
   focus: number | null
   layout: Layout
   onToggle: (a: number) => void
+  onSelectCoord: (c: number) => void
 }) {
-  const { model, round, targetProfile, focus, layout, onToggle } = props
+  const { model, round, coord, focus, layout, onToggle, onSelectCoord } = props
   const numAgents = model.partitions.length
   const agents = model.partitions.map((_, a) => a)
   const f = <span style={{ color: event }}>f</span>
@@ -91,16 +94,46 @@ export function AgentHeader(props: {
               </button>
             </div>
             <div style={{ fontSize: '15px' }}>
-              q{sub(a + 1)} = {round.posteriors[a]}
+              q{sub(a + 1)} = {round.posteriors[a][coord]}
             </div>
           </div>
         ))}
       </div>
-      {/* ω over the left region's label column, f(ω) over its gutter past the
-          columns */}
+      {/* ω over the left label column; f(ω) over its gutter — a scalar centres
+          one f(ω), a vector gives each fⱼ an accent button selecting the
+          coordinate shown in depth */}
       {absGlyph(omegaX, <>&omega;</>)}
-      {targetProfile.display.kind !== 'indicator' &&
-        absGlyph(layout.fX, <span style={{ color: event }}>f(&omega;)</span>)}
+      {layout.arity === 1
+        ? absGlyph(layout.fX, <span style={{ color: event }}>f(&omega;)</span>)
+        : Array.from({ length: layout.arity }, (_, c) => (
+            <Fragment key={c}>
+              {absGlyph(
+                layout.fColCenter(c),
+                <button
+                  type="button"
+                  onClick={() => onSelectCoord(c)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '1px 3px',
+                    lineHeight: 1,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                    fontSize: 'inherit',
+                    fontWeight: c === coord ? 'bold' : 'normal',
+                    border: `1px solid ${accent}`,
+                    borderRadius: 4,
+                    background: c === coord ? accent : 'transparent',
+                    color: c === coord ? surface : accent,
+                    opacity: c === coord ? 1 : 0.7,
+                  }}
+                >
+                  f{sub(c + 1)}
+                </button>,
+              )}
+            </Fragment>
+          ))}
     </div>
     </>
   )

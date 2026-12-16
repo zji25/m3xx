@@ -10,7 +10,7 @@ import { LeftPanel } from '../components/LeftPanel'
 import { Scene } from '../components/scene/Scene'
 import { stageWidth } from '../components/scene/world-view/layout'
 import { RightPanel } from '../components/right-panel/RightPanel'
-import { RightDock, dockWidth } from '../components/right-panel/RightDock'
+import { RightDock, fitDockWidth } from '../components/right-panel/RightDock'
 import {
   parseRunState,
   roundAxis,
@@ -20,10 +20,13 @@ import {
   withRound,
   withToggleAgent,
   withDepth,
+  withCoord,
   loadSavedRunState,
   saveRunState,
   loadSavedShifts,
   saveShifts,
+  loadDockWidth,
+  saveDockWidth,
 } from '../runState'
 
 // one run of the announce-and-revise dynamics, extended by ground shifts into
@@ -53,6 +56,19 @@ export function RunPage(props: {
 
   // whether the right dock is open
   const [panelShown, setPanelShown] = useState(true)
+
+  // the width the user pinned the dock to, or null to fit the funnels
+  const [dockWidthOverride, setDockWidthOverride] = useState<number | null>(() =>
+    loadDockWidth(),
+  )
+  const setDockWidth = (w: number) => {
+    setDockWidthOverride(w)
+    saveDockWidth(w)
+  }
+  const resetDockWidth = () => {
+    setDockWidthOverride(null)
+    saveDockWidth(null)
+  }
 
   // whether the raw dump is expanded
   const [dumpOpen, setDumpOpen] = useState(false)
@@ -127,11 +143,13 @@ export function RunPage(props: {
   const allRounds = segments.flatMap((s) => s.rounds)
   const globalRoundIndex = axis.indexOf(state.seg, state.round)
 
-  // a new example starts at segment 0, round 0 with no shifts
+  // a new example starts at segment 0, round 0 with no shifts, and the dock
+  // snaps back to the width that fits the new example's funnels
   const selectExample = (name: string) => {
     const next = EXAMPLES.find((e) => e.name === name) ?? EXAMPLES[0]
     saveShifts(next.id, [])
     setShiftLog({ ex: next.id, shifts: [] })
+    resetDockWidth()
     navigate('/', toRouteParams(withExample(state, next)))
   }
 
@@ -152,6 +170,11 @@ export function RunPage(props: {
   // step the lens depth of the focused agent's knowledge regress
   const setDepth = (d: number) => {
     navigate('/', toRouteParams(withDepth(state, d, round)), { replace: true })
+  }
+
+  // pick the coordinate of f the scene shows in depth
+  const selectCoord = (c: number) => {
+    navigate('/', toRouteParams(withCoord(state, c, segment.model)), { replace: true })
   }
 
   // validate and append the segment this ground shift produces, then jump to
@@ -199,6 +222,9 @@ export function RunPage(props: {
   // room for the widest preset, so the stage holds still across examples
   const frameWidth = stageWidth(MAX_AGENTS)
 
+  // open wide enough for every coordinate's funnel, unless the user pinned width
+  const dockW = dockWidthOverride ?? fitDockWidth(targetProfile.coords.length)
+
   return (
     // left panel flush under the top bar (so its border joins the bar's); the
     // scene fills the rest, with the right dock pinned full-height over it
@@ -221,7 +247,7 @@ export function RunPage(props: {
             background: surfaceRaised,
             paddingTop: '12px',
             paddingLeft: '32px',
-            paddingRight: panelShown ? `${dockWidth + 32}px` : '32px',
+            paddingRight: panelShown ? `${dockW + 32}px` : '32px',
             transition: 'padding-right 0.2s ease',
           }}
         >
@@ -235,9 +261,11 @@ export function RunPage(props: {
             currentIndex={state.round}
             focus={state.agent}
             depth={state.depth}
+            coord={state.coord}
             canShift={canShift}
             onToggleFocus={toggleFocus}
             onSetDepth={setDepth}
+            onSelectCoord={selectCoord}
             onApplyShift={applyShift}
             onResetShiftsFrom={resetShiftsFrom}
             onRevertAll={revertAll}
@@ -245,13 +273,21 @@ export function RunPage(props: {
           <div style={{ height: '6rem' }} />
         </div>
 
-        <RightDock shown={panelShown} onToggle={() => setPanelShown((v) => !v)}>
+        <RightDock
+          shown={panelShown}
+          width={dockW}
+          onToggle={() => setPanelShown((v) => !v)}
+          onResize={setDockWidth}
+          onResetWidth={resetDockWidth}
+        >
           <RightPanel
             rounds={allRounds}
             roundIndex={globalRoundIndex}
             axis={axis}
             model={segment.model}
             targetProfile={targetProfile}
+            coord={state.coord}
+            onSelectCoord={selectCoord}
             segmentRounds={segment.rounds}
             segmentRoundIndex={state.round}
             calls={calls[state.seg]}

@@ -34,28 +34,25 @@ export function stageWidth(numAgents: number) {
 }
 
 // vertical rhythm: each world rides a row `rowGap` tall; `vPad` adds breathing
-// room above the first and below the last row so the row bands and event
-// bracket are not clipped
+// room above the first and below the last row so the row bands are not clipped
 export const rowGap = 40
 export const vPad = 6
-// horizontal bleed past the columns: full-width bands (the ω* highlight and
-// the event A bracket) extend this far on each side so they tuck behind the
-// box border, and the svg carries it as right-hand padding
+// horizontal bleed past the columns: the full-width ω* highlight band extends
+// this far on each side so it tucks behind the box border, and the svg carries
+// it as right-hand padding
 export const bleed = 6
 // the right rail's ✕ sits this far past the columns border; its centre rides
 // the stage's right edge, so it tracks agent count
 export const railInset = 14
-// a non-binary f has no single event A to bracket, so each world's value f(ω)
-// rides a gutter to the right of the columns, in the slot the A label used.
-// binary models keep the A bracket and leave this gutter closed
+// each world's value f(ω) rides a gutter to the right of the columns; a scalar
+// target takes this whole width
 export const fGutterW = 34
+// one coordinate's sub-column width when a vector target lists several values
+export const fColW = 30
 // cells are inset by cellPad so they float on a black margin
 export const cellPad = 4
 // god's-view outline weight, shared by the hollow blocks and the spine offset
 export const godStroke = 13
-
-// digits to subscripts: 12 -> "₁₂"
-export const sub = (n: number) => String(n).replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[+d])
 
 // strike-through for a world absent from Sₜ
 export const struck = (present: boolean) =>
@@ -85,23 +82,35 @@ export const absGlyph = (x: number, glyph: ReactNode, extra?: CSSProperties) => 
 // column-aligned
 export type Layout = ReturnType<typeof buildLayout>
 
-export function buildLayout(model: ModelInput, round: Round, targetProfile: TargetProfile) {
+export function buildLayout(
+  model: ModelInput,
+  round: Round,
+  targetProfile: TargetProfile,
+  // the coordinate of f: Ω → ℚᵏ the scene draws in depth
+  coord: number,
+) {
   const numAgents = model.partitions.length
   const agents = model.partitions.map((_, a) => a)
-  // an indicator keeps the A bracket; a richer f shows its per-world values
-  const binary = targetProfile.display.kind === 'indicator'
-  const fGutter = binary ? 0 : fGutterW
+  const coordProfile = targetProfile.coords[coord]
+  const arity = targetProfile.coords.length
+  // every world's value f(ω) rides the gutter: a scalar takes the single
+  // column, a vector gives each coordinate its own narrow sub-column
+  const fGutter = arity === 1 ? fGutterW : fColW * arity
 
   const totalW = stageWidth(numAgents)
   const columnsSpan = { x: leftW - bleed, width: totalW - leftW + 2 * bleed }
-  // the f(ω) gutter and its header x, just past the columns border
+  // the f(ω) gutter centre (its header x) and one centre per coordinate
+  // sub-column, just past the columns border
   const fX = totalW + bleed + fGutter / 2
+  const fColCenter = (c: number) => totalW + bleed + fColW * c + fColW / 2
+  // the f(ω) gutter's left edge and width
+  const fGutterLeft = totalW + bleed
+  const fGutterWidth = fGutter
 
   const top = rowGap / 2 + vPad
   const svgHeight = top + (model.worlds.length - 1) * rowGap + rowGap / 2 + vPad
   const railX = totalW + bleed + railInset
-  // extra room on the right so the f(ω) gutter, event-A corner label, and the
-  // rail ✕ are not clipped
+  // extra room on the right so the f(ω) gutter and the rail ✕ are not clipped
   const svgW = Math.max(railX, totalW + bleed + fGutter) + 10
 
   const worldY = new Map(model.worlds.map((w, i) => [w, top + i * rowGap]))
@@ -133,17 +142,19 @@ export function buildLayout(model: ModelInput, round: Round, targetProfile: Targ
       height: rowGap - topInset - botInset,
     }
   }
-  // the cell expectation E[f | ·] rescaled into [0, 1] by f's own span, so a
-  // tint reads as "where in f's range this cell sits". for an indicator the
-  // span is [0, 1] and this is the posterior for A unchanged
-  const { lo: fLo, hi: fHi } = targetProfile.range
+  // the selected coordinate's cell expectation E[fⱼ | ·] rescaled into [0, 1]
+  // by that coordinate's own span, so a tint reads as "where in fⱼ's range this
+  // cell sits". for an indicator coordinate the span is [0, 1] and this is the
+  // posterior for A unchanged
+  const { lo: fLo, hi: fHi } = coordProfile.range
   const fNorm = (v: number) => (fHi === fLo ? 0.5 : (v - fLo) / (fHi - fLo))
 
   // tint for the cell of `agent` that holds `w`: 0 when the cell is empty in
-  // Sₜ, else 0.05..0.35 by its rescaled expectation (stronger = higher f)
+  // Sₜ, else 0.05..0.35 by the selected coordinate's rescaled expectation
+  // (stronger = higher fⱼ)
   const cellTint = (agent: number, w: string) => {
     const cellIdx = model.partitions[agent].findIndex((c) => c.includes(w))
-    const q = round.cell_posteriors?.[agent]?.[cellIdx] ?? null
+    const q = round.cell_posteriors?.[agent]?.[cellIdx]?.[coord] ?? null
     return q === null ? 0 : 0.05 + 0.3 * fNorm(parseQ(q))
   }
 
@@ -400,10 +411,13 @@ export function buildLayout(model: ModelInput, round: Round, targetProfile: Targ
   return {
     numAgents,
     agents,
-    binary,
+    arity,
     totalW,
     columnsSpan,
     fX,
+    fColCenter,
+    fGutterLeft,
+    fGutterWidth,
     top,
     svgHeight,
     svgW,

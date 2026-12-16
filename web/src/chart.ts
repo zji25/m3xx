@@ -4,11 +4,14 @@ import type { Round } from './trace'
 // the dashed rule marking a segment boundary — a ground shift
 export const segmentRule = { stroke: shiftAccent, strokeDasharray: '2 2' } as const
 
+// the fixed width of one posterior chart
+export const chartWidth = 130
+
 // shared geometry for the posterior charts: thin and vertical, with the round
 // up the y axis (round 0 at the bottom, so a later round sits higher) and the
 // posterior across the x axis, scaled to f's range [lo, hi]
 export function chartGeom(rounds: Round[], range: { lo: number; hi: number } = { lo: 0, hi: 1 }) {
-  const w = 130
+  const w = chartWidth
   const h = 300
   const pad = 26
   const maxRound = rounds.length - 1
@@ -21,7 +24,7 @@ export function chartGeom(rounds: Round[], range: { lo: number; hi: number } = {
 }
 
 // the derived geometry a chart draws off
-export type ChartGeom = ReturnType<typeof chartGeom>
+type ChartGeom = ReturnType<typeof chartGeom>
 
 // the y of a segment boundary: the row between a segment's last round s-1 and
 // the next segment's first round s

@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import { asSet, buildTargetProfile, cellOf, targetSummary } from '../../model'
 import { accent, event, inkMuted, shiftAccent } from '../../colors'
 import { describeShifts, type Segment } from '../../shift'
-import type { Q, Round } from '../../trace'
+import { formatVector, sameVector, type Round } from '../../trace'
 import { FONT, logDetailSize, panelBox } from '../../styles'
 import { colW, gap } from './world-view/layout'
 
@@ -56,29 +56,35 @@ export function Conversation(props: {
       model.partitions[agent].findIndex((cell) => cell.includes(label))
 
     // why an announcement rules its worlds out: in each removed world the
-    // speaker's estimate differs from what it announced, grouped by that estimate
+    // speaker's estimate vector differs from what it announced on some
+    // coordinate, grouped by that estimate
     const ruleOutReason = (r: Round, prev: Round | undefined): string => {
       const a = r.announcement!
       if (a.removed.length === 0) return 'nothing new — same estimate across Sₜ'
       if (!prev) return `rules out ${asSet(a.removed)}`
-      const byValue = new Map<Q, string[]>()
+      const byValue = new Map<string, string[]>()
       a.removed.forEach((w) => {
-        const q = prev.cell_posteriors[a.agent][cellIndexOf(a.agent, w)] ?? '?'
-        byValue.set(q, [...(byValue.get(q) ?? []), w])
+        const q = prev.cell_posteriors[a.agent][cellIndexOf(a.agent, w)]
+        const key = q ? formatVector(q) : '?'
+        byValue.set(key, [...(byValue.get(key) ?? []), w])
       })
       const parts = [...byValue].map(([q, ws]) => `${asSet(ws)} (estimate ${q} there)`)
       return `rules out ${parts.join('; ')}`
     }
 
     // the listeners who revise after an announcement: each non-speaker whose
-    // estimate at ω* moves once Sₜ narrows
+    // estimate vector at ω* moves on some coordinate once Sₜ narrows
     const revisions = (r: Round, prev: Round | undefined) => {
       const speaker = r.announcement!.agent
       if (!prev) return []
       return model.partitions
         .map((_, j) => j)
-        .filter((j) => j !== speaker && prev.posteriors[j] !== r.posteriors[j])
-        .map((j) => ({ agent: j, from: prev.posteriors[j], to: r.posteriors[j] }))
+        .filter((j) => j !== speaker && !sameVector(prev.posteriors[j], r.posteriors[j]))
+        .map((j) => ({
+          agent: j,
+          from: formatVector(prev.posteriors[j]),
+          to: formatVector(r.posteriors[j]),
+        }))
     }
 
     // line each speaker's announcements up under its column in the stage above
@@ -95,20 +101,21 @@ export function Conversation(props: {
           <div style={{ fontStyle: 'italic' }}>
             <div>
               {numAgents === 1
-                ? `stable at ${last.posteriors[0]}`
+                ? `stable at ${formatVector(last.posteriors[0])}`
                 : agreed
-                ? `agents agree on ${last.posteriors[0]}`
+                ? `agents agree on ${formatVector(last.posteriors[0])}`
                 : 'stable, but the agents disagree'}
             </div>
             {(numAgents === 1 || agreed) && (
               <div style={tiny}>
-                {last.posteriors[0]} = E[<span style={{ color: event }}>f</span> | Sₜ] on Sₜ ={' '}
-                {asSet(last.public_set)}
+                {formatVector(last.posteriors[0])} = E[<span style={{ color: event }}>f</span> | Sₜ]
+                on Sₜ = {asSet(last.public_set)}
               </div>
             )}
             {numAgents > 1 && agreed && (
               <div style={tiny}>
-                everyone knows {last.posteriors[0]}, and knows the others know it — common knowledge
+                everyone knows {formatVector(last.posteriors[0])}, and knows the others know it —
+                common knowledge
               </div>
             )}
           </div>
@@ -121,7 +128,7 @@ export function Conversation(props: {
           return (
             <div key={r.round} style={{ ...columnStyle(a.agent), marginTop: '6px' }}>
               <div>
-                agent {a.agent + 1} announces {a.value}
+                agent {a.agent + 1} announces {formatVector(a.value)}
               </div>
               <div style={tiny}>{ruleOutReason(r, prev)}</div>
               {a.removed.length > 0 && <div style={tiny}>Sₜ narrows to {asSet(r.public_set)}</div>}
@@ -159,7 +166,7 @@ export function Conversation(props: {
           {model.partitions.map((_, a) => (
             <div key={a} style={tiny}>
               agent {a + 1} sees {asSet(cellOf(model, a, model.true_world))} → estimate{' '}
-              {round0.posteriors[a]}
+              {formatVector(round0.posteriors[a])}
             </div>
           ))}
         </div>

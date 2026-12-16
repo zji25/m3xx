@@ -1,8 +1,10 @@
-import { ink } from '../../colors'
+import { useId } from 'react'
+
+import { chartGeom, segmentBoundaryY, segmentRule } from '../../chart'
+import { agentColor, ink, inkFaint, line } from '../../colors'
 import type { FRange } from '../../model'
 import { parseQ, type Q, type Round } from '../../trace'
 import { FONT } from '../../styles'
-import { PosteriorChart } from './PosteriorChart'
 
 const qToFrac = (q: Q): [number, number] => {
   const [n, d] = q.split('/')
@@ -23,52 +25,125 @@ const spreadQ = (lo: Q, hi: Q): Q => {
   return d === 1 ? String(n) : `${n}/${d}`
 }
 
-// the same posteriors by round, read for agreement: a grey band between the
-// lowest and highest posterior is the disagreement, collapsing to a line once
-// they agree. a bracket on the current-round marker gives the spread Δ
+// the posteriors qᵢ,ₜ(ω*) by round over one coordinate fⱼ, read for agreement:
+// a polyline per agent, a grey band between the lowest and highest posterior
+// that collapses to a line once they agree, and a bracket giving the spread Δ
 export function ConvergenceFunnel(props: {
   rounds: Round[]
   roundIndex: number
   segmentStarts: number[]
+  coord: number
   range: FRange
   tint?: (v: number) => string
 }) {
-  const { rounds, roundIndex, segmentStarts, range, tint } = props
+  const { rounds, roundIndex, segmentStarts, coord, range, tint } = props
+  const tintId = useId()
+  const geom = chartGeom(rounds, range)
+  const { w, h, pad, maxRound, lo: axisLo, hi: axisHi, numAgents, xFor, yFor } = geom
+  // a signed f crosses zero; mark it so negative and positive read apart
+  const showZero = axisLo < 0 && axisHi > 0
+  const hasSpread = numAgents > 1
 
-  // the band edges each round
+  // the band edges each round, over the chosen coordinate fⱼ
   const lowest = (qs: Q[]) => qs.reduce((a, b) => (parseQ(b) < parseQ(a) ? b : a))
   const highest = (qs: Q[]) => qs.reduce((a, b) => (parseQ(b) > parseQ(a) ? b : a))
-  const edges = rounds.map((r) => ({ lo: lowest(r.posteriors), hi: highest(r.posteriors) }))
+  const column = (r: Round) => r.posteriors.map((v) => v[coord])
+  const edges = rounds.map((r) => ({ lo: lowest(column(r)), hi: highest(column(r)) }))
 
-  // the current round's edges drive the bracket, and their difference the
-  // spread Δ = max − min, exact like the posteriors: "0" when they agree
+  // the current round's edges drive the bracket, their difference the spread Δ
   const { lo, hi } = edges[roundIndex]
   const spread = spreadQ(lo, hi)
+  const by = yFor(roundIndex)
+  const xLo = xFor(parseQ(lo))
+  const xHi = xFor(parseQ(hi))
+  const below = by < h / 2
+
+  // band polygon: the high edge bottom to top, then the low edge back down
+  const bandPoints = [
+    ...edges.map((e, i) => `${xFor(parseQ(e.hi))},${yFor(i)}`),
+    ...edges.map((e, i) => `${xFor(parseQ(e.lo))},${yFor(i)}`).reverse(),
+  ].join(' ')
 
   return (
-    <PosteriorChart
-      rounds={rounds}
-      roundIndex={roundIndex}
-      segmentStarts={segmentStarts}
-      range={range}
-      tint={tint}
-      caption="disagreement band"
-      band={({ xFor, yFor }) => {
-        // band polygon: the high edge bottom to top, then the low edge back down
-        const points = [
-          ...edges.map((e, i) => `${xFor(parseQ(e.hi))},${yFor(i)}`),
-          ...edges.map((e, i) => `${xFor(parseQ(e.lo))},${yFor(i)}`).reverse(),
-        ].join(' ')
-        return <polygon points={points} fill={ink} fillOpacity={0.12} stroke="none" />
-      }}
-      overlay={({ xFor, yFor, h }) => {
-        // bracket from min to max at the current round; Δ beside it, on
-        // whichever side has room
-        const by = yFor(roundIndex)
-        const xLo = xFor(parseQ(lo))
-        const xHi = xFor(parseQ(hi))
-        const below = by < h / 2
-        return (
+    <div>
+      <svg width={w} height={h} style={{ border: `1px solid ${line}` }}>
+        {/* the tint: a wash graded by |f|, its hue by sign */}
+        {tint && (
+          <>
+            <defs>
+              <linearGradient id={tintId} x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stopColor={tint(axisLo)} />
+                {showZero && (
+                  <stop offset={-axisLo / (axisHi - axisLo)} stopColor={tint(0)} />
+                )}
+                <stop offset="1" stopColor={tint(axisHi)} />
+              </linearGradient>
+            </defs>
+            <rect
+              x={xFor(axisLo)}
+              y={yFor(maxRound)}
+              width={xFor(axisHi) - xFor(axisLo)}
+              height={yFor(0) - yFor(maxRound)}
+              fill={`url(#${tintId})`}
+            />
+          </>
+        )}
+        {/* axes: round up the left edge, posterior along the bottom */}
+        <line x1={pad} y1={yFor(0)} x2={w - pad} y2={yFor(0)} stroke={ink} />
+        <line x1={pad} y1={yFor(0)} x2={pad} y2={yFor(maxRound)} stroke={ink} />
+        <text x={xFor(axisLo)} y={yFor(0) + 14} fontSize={FONT.tiny} textAnchor="middle" fill={ink}>
+          {range.loLabel}
+        </text>
+        <text x={xFor(axisHi)} y={yFor(0) + 14} fontSize={FONT.tiny} textAnchor="middle" fill={ink}>
+          {range.hiLabel}
+        </text>
+        {showZero && (
+          <>
+            <line
+              x1={xFor(0)}
+              y1={yFor(0)}
+              x2={xFor(0)}
+              y2={yFor(maxRound)}
+              stroke={inkFaint}
+              strokeDasharray="1 3"
+            />
+            <text x={xFor(0)} y={yFor(0) + 14} fontSize={FONT.tiny} textAnchor="middle" fill={inkFaint}>
+              0
+            </text>
+          </>
+        )}
+
+        {segmentStarts.map((s) => {
+          const y = segmentBoundaryY(yFor, s)
+          return <line key={s} x1={pad} y1={y} x2={w - pad} y2={y} {...segmentRule} />
+        })}
+
+        {/* the disagreement band, behind the agent lines */}
+        {hasSpread && <polygon points={bandPoints} fill={ink} fillOpacity={0.12} stroke="none" />}
+
+        {Array.from({ length: numAgents }, (_, agent) => (
+          <polyline
+            key={agent}
+            fill="none"
+            stroke={agentColor(agent, numAgents)}
+            strokeWidth={2.5}
+            points={rounds
+              .map((r, i) => `${xFor(parseQ(r.posteriors[agent][coord]))},${yFor(i)}`)
+              .join(' ')}
+          />
+        ))}
+
+        <line
+          x1={pad}
+          y1={yFor(roundIndex)}
+          x2={w - pad}
+          y2={yFor(roundIndex)}
+          stroke={ink}
+          strokeDasharray="1 2"
+        />
+
+        {/* the spread bracket at the current round, Δ beside it */}
+        {hasSpread && (
           <g stroke={ink}>
             <line x1={xLo} y1={by} x2={xHi} y2={by} />
             <line x1={xLo} y1={by - 3} x2={xLo} y2={by + 3} />
@@ -84,8 +159,9 @@ export function ConvergenceFunnel(props: {
               &Delta; = {spread}
             </text>
           </g>
-        )
-      }}
-    />
+        )}
+      </svg>
+      <div style={{ fontSize: `${FONT.small}px`, width: w }}>posterior qᵢ,ₜ(ω*)</div>
+    </div>
   )
 }

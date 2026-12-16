@@ -1,15 +1,16 @@
-import { agentColor, event, ink, inkFaint, inkMuted, outS } from '../../../colors'
-import { cellOf, type ModelInput, type TargetProfile } from '../../../model'
-import { parseQ, type Round } from '../../../trace'
+import { agentColor, fGutterBg, ink, inkFaint, inkMuted, mix, outS, surfaceRaised } from '../../../colors'
+import { cellOf, tintHue, tintWeight, type ModelInput, type TargetProfile } from '../../../model'
+import { parseQ, sub, type Round } from '../../../trace'
 import { FONT } from '../../../styles'
-import { colW, colX, gap, rowGap, struck, sub, type Layout } from './layout'
+import { colW, colX, gap, rowGap, struck, vPad, type Layout } from './layout'
 import { type FocusRegress } from './regress'
 
-// agent's view: the same cells as the god's view, now with the posterior as a
-// fill (stronger hue = higher E[f]), worlds out of Sₜ struck, the common-knowledge Mₜ
-// cue on the cell outlines, and the target on the right — the {f = 1} bracket A
-// for an indicator, else each world's value f(ω). when an agent is focused the
-// regress chain rides in the gutter beside its column
+// agent's view: the same cells as the god's view, now with the selected
+// coordinate's posterior as a fill (stronger hue = higher E[fⱼ]), worlds out of
+// Sₜ struck, the common-knowledge Mₜ cue on the cell outlines, and each world's
+// value f(ω) — every coordinate, each in its own hue — listed in the gutter on
+// the right. when an agent is focused the regress chain rides in the gutter
+// beside its column
 export function AgentView(props: {
   model: ModelInput
   round: Round
@@ -19,10 +20,9 @@ export function AgentView(props: {
   regress: FocusRegress | null
 }) {
   const { model, round, targetProfile, focus, layout, regress } = props
-  const { numAgents, worldY, top, svgW, svgHeight, columnsSpan, fX, binary } = layout
+  const { numAgents, worldY, top, svgW, svgHeight, fX } = layout
+  const arity = targetProfile.coords.length
   const inS = new Set(round.public_set)
-  // the event A exists only for an indicator; a richer f has no single A set
-  const inE = new Set(targetProfile.display.kind === 'indicator' ? targetProfile.display.A : [])
 
   // Mₜ membership, the agent's-view common-knowledge cue. for the focused
   // agent i:
@@ -48,24 +48,14 @@ export function AgentView(props: {
       ? 'possible'
       : 'ruled'
 
-  const eventColor = event
-  // a safety eval tints each f(ω) by value; a plainer f stays the event hue
-  const fColor = (_w: string, i: number) =>
-    targetProfile.tint?.(parseQ(model.target[i])) ?? eventColor
-  // the {f = 1} set can be non-contiguous, so bracket each maximal run of rows
-  const eventRuns: string[][] = []
-  model.worlds.forEach((w, i) => {
-    if (!inE.has(w)) return
-    if (i > 0 && inE.has(model.worlds[i - 1]))
-      eventRuns[eventRuns.length - 1].push(w)
-    else eventRuns.push([w])
-  })
-  // a run's bracket box: full row height, spanning every column with the bleed
-  // so it tucks behind the box border
-  const eventRunBox = (run: string[]) => {
-    const y = worldY.get(run[0])! - rowGap / 2
-    const yBot = worldY.get(run[run.length - 1])! + rowGap / 2
-    return { x: columnsSpan.x, y, w: columnsSpan.width, h: yBot - y }
+  // each f(ω) graded by |fⱼ|: zero dissolves into the scene background, either
+  // extreme rises to the full hue, the sign picks the hue
+  const fColorOf = (c: number) => {
+    const { range } = targetProfile.coords[c]
+    return (i: number) => {
+      const v = parseQ(model.target[i][c])
+      return mix(surfaceRaised, tintHue(v), tintWeight(range, v))
+    }
   }
 
   // the regress chain lives in the gap next to the focused column: the gap on
@@ -220,56 +210,24 @@ export function AgentView(props: {
       )}
       {layout.cellLabels((cell) => (cell.some(inM) ? ink : inkMuted))}
       {layout.columnsBorder()}
-      {/* the target on the right. an indicator reads as the event A, a
-          border-only bracket round {f = 1}; a richer f shows its value f(ω)
-          per world in the gutter, where the A label would sit */}
-      {binary ? (
-        <>
-          {eventRuns.map((run) => {
-            const b = eventRunBox(run)
-            return (
-              <rect
-                key={`eventA-border-${run.join(',')}`}
-                x={b.x}
-                y={b.y}
-                width={b.w}
-                height={b.h}
-                rx={2}
-                fill="none"
-                stroke={eventColor}
-                strokeWidth={1.5}
-                strokeOpacity={0.85}
-                strokeLinejoin="round"
-              />
-            )
-          })}
-          {/* an A at the top bracket's top-right corner (only the top run) */}
-          {eventRuns.length > 0 &&
-            (() => {
-              const b = eventRunBox(eventRuns[0])
-              return (
-                <text
-                  x={b.x + b.w + 3}
-                  y={b.y + 2}
-                  textAnchor="start"
-                  dominantBaseline="hanging"
-                  fontSize={FONT.label}
-                  fontWeight="bold"
-                  fill={eventColor}
-                >
-                  A
-                </text>
-              )
-            })()}
-        </>
-      ) : (
-        layout.worldLabels(
-          fColor,
-          (_w, i) => model.target[i],
-          (w) => struck(inS.has(w)),
-          fX,
-        )
-      )}
+      <rect
+        x={layout.fGutterLeft}
+        y={vPad + 0.5}
+        width={layout.fGutterWidth}
+        height={svgHeight - 2 * vPad - 1}
+        fill={fGutterBg}
+        stroke="none"
+      />
+      {Array.from({ length: arity }, (_, c) => (
+        <g key={`fcol-${c}`}>
+          {layout.worldLabels(
+            (_w, i) => fColorOf(c)(i),
+            (_w, i) => model.target[i][c],
+            (w) => struck(inS.has(w)),
+            arity === 1 ? fX : layout.fColCenter(c),
+          )}
+        </g>
+      ))}
     </svg>
   )
 }

@@ -3,10 +3,14 @@
 
 import type { ModelInput } from './model'
 
-// a binary target f = 1_A:
+// a binary target coordinate f = 1_A:
 // f(ω) = 1 if ω ∈ A, else 0
 export function indicator(worlds: string[], members: string[]): string[] {
   return worlds.map((w) => (members.includes(w) ? '1' : '0'))
+}
+
+export function vectorTarget(...columns: string[][]): string[][] {
+  return columns[0].map((_, i) => columns.map((column) => column[i]))
 }
 
 // one announcement reveals A: agent 1's cell is exactly A, so the first
@@ -18,7 +22,7 @@ export const EXAMPLE_ONE_ANNOUNCEMENT: ModelInput = {
     [['1', '2'], ['3', '4']],
     [['1', '2', '3'], ['4']],
   ],
-  target: indicator(['1', '2', '3', '4'], ['1', '2']),
+  target: vectorTarget(indicator(['1', '2', '3', '4'], ['1', '2'])),
   true_world: '1',
 }
 
@@ -31,7 +35,7 @@ export const EXAMPLE_CROSSCUTTING: ModelInput = {
     [['1', '2'], ['3', '4']],
     [['1', '3'], ['2', '4']],
   ],
-  target: indicator(['1', '2', '3', '4'], ['1', '4']),
+  target: vectorTarget(indicator(['1', '2', '3', '4'], ['1', '4'])),
   true_world: '1',
 }
 
@@ -48,7 +52,7 @@ export const EXAMPLE_ITERATED: ModelInput = {
     [['1', '2'], ['3', '4']],
     [['1', '2', '3'], ['4']],
   ],
-  target: indicator(['1', '2', '3', '4'], ['1', '3']),
+  target: vectorTarget(indicator(['1', '2', '3', '4'], ['1', '3'])),
   true_world: '1',
 }
 
@@ -60,7 +64,7 @@ export const EXAMPLE_LONG_RUN: ModelInput = {
     [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']],
     [['1', '2', '3', '4'], ['5', '6', '7', '8'], ['9']],
   ],
-  target: indicator(['1', '2', '3', '4', '5', '6', '7', '8', '9'], ['3', '4']),
+  target: vectorTarget(indicator(['1', '2', '3', '4', '5', '6', '7', '8', '9'], ['3', '4'])),
   true_world: '1',
 }
 
@@ -74,7 +78,7 @@ export const EXAMPLE_COMMON_KNOWLEDGE: ModelInput = {
     [['1', '2'], ['3', '4'], ['5', '6']],
     [['1'], ['2', '3'], ['4', '5'], ['6']],
   ],
-  target: indicator(['1', '2', '3', '4', '5', '6'], ['1', '3', '4', '5']),
+  target: vectorTarget(indicator(['1', '2', '3', '4', '5', '6'], ['1', '3', '4', '5'])),
   true_world: '1',
 }
 
@@ -88,7 +92,7 @@ export const EXAMPLE_TRIVIAL_AGENT: ModelInput = {
     [['1', '4'], ['2', '3']],
     [['1', '2', '3', '4']],
   ],
-  target: indicator(['1', '2', '3', '4'], ['1', '3']),
+  target: vectorTarget(indicator(['1', '2', '3', '4'], ['1', '3'])),
   true_world: '1',
 }
 
@@ -112,7 +116,7 @@ export const EXAMPLE_IRREGULAR: ModelInput = {
       ['5', '7'],
     ],
   ],
-  target: indicator(['1', '2', '3', '4', '5', '6', '7', '8', '9'], ['2', '3', '6', '7']),
+  target: vectorTarget(indicator(['1', '2', '3', '4', '5', '6', '7', '8', '9'], ['2', '3', '6', '7'])),
   true_world: '1',
 }
 
@@ -127,7 +131,7 @@ export const EXAMPLE_FOUR_AGENTS: ModelInput = {
     [['1'], ['2'], ['3', '4'], ['5']],
     [['1'], ['2'], ['3'], ['4', '5']],
   ],
-  target: indicator(['1', '2', '3', '4', '5'], ['1', '3', '5']),
+  target: vectorTarget(indicator(['1', '2', '3', '4', '5'], ['1', '3', '5'])),
   true_world: '1',
 }
 
@@ -136,7 +140,7 @@ export const EXAMPLE_SINGLE_AGENT: ModelInput = {
   worlds: ['1', '2', '3', '4'],
   prior: ['1/4', '1/4', '1/4', '1/4'],
   partitions: [[['1', '2'], ['3', '4']]],
-  target: indicator(['1', '2', '3', '4'], ['1', '2']),
+  target: vectorTarget(indicator(['1', '2', '3', '4'], ['1', '2'])),
   true_world: '1',
 }
 
@@ -149,7 +153,7 @@ export const EXAMPLE_THREE_VALUES: ModelInput = {
     [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']],
     [['1', '2', '3', '4'], ['5', '6', '7', '8'], ['9']],
   ],
-  target: ['2', '2', '5', '2', '8', '8', '5', '5', '8'],
+  target: vectorTarget(['2', '2', '5', '2', '8', '8', '5', '5', '8']),
   true_world: '1',
 }
 
@@ -162,7 +166,7 @@ export const EXAMPLE_SIGNED: ModelInput = {
     [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']],
     [['1', '2', '3', '4'], ['5', '6', '7', '8'], ['9']],
   ],
-  target: ['-1', '-1', '0', '0', '-1', '-1', '1', '1', '0'],
+  target: vectorTarget(['-1', '-1', '0', '0', '-1', '-1', '1', '1', '0']),
   true_world: '1',
 }
 
@@ -179,8 +183,50 @@ export const EXAMPLE_SAFETY: ModelInput = {
     [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']],
     [['1', '2', '3', '4'], ['5', '6', '7', '8'], ['9']],
   ],
-  target: ['1', '1/2', '0', '3/4', '1/2', '1/4', '0', '0', '0'],
+  target: vectorTarget(['1', '1/2', '0', '3/4', '1/2', '1/4', '0', '0', '0']),
   true_world: '1',
+}
+
+// a vector target with two graded safety coordinates f = (f₁, f₂), both in
+// [0, 1]: two questions about the same worlds converging together, coupled
+// through one shared Sₜ. overlapping-window partitions over nine worlds with
+// ω* = 5 keep the three agents genuinely spread for two rounds — Sₜ shrinks
+// 9 → {4, 5, 6} → {4, 5} → {5} — before both coordinates reach Aumann's equal
+// posteriors at once, settling at ⟨1/2, 1/2⟩
+export const EXAMPLE_VECTOR: ModelInput = {
+  worlds: ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
+  prior: ['1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9'],
+  partitions: [
+    [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']],
+    [['1', '2'], ['3', '4', '5'], ['6', '7', '8'], ['9']],
+    [['1'], ['2', '3', '4'], ['5', '6', '7'], ['8', '9']],
+  ],
+  target: vectorTarget(
+    ['0', '1/8', '1/4', '3/8', '1/2', '5/8', '3/4', '7/8', '1'],
+    ['1', '3/4', '1/2', '1/4', '1/2', '3/4', '1/4', '0', '1/2'],
+  ),
+  true_world: '5',
+}
+
+// a three-coordinate target f = (f₁, f₂, f₃): two graded safety scores in
+// [0, 1] and an event indicator f₃ = 1_A, the three questions sharing one Sₜ.
+// the same nine worlds, overlapping windows and ω* = 5 as example m, so the
+// agents stay spread as Sₜ shrinks 9 → {4, 5, 6} → {4, 5} → {5}, converging
+// together to ⟨1/2, 1/2, 0⟩
+export const EXAMPLE_VECTOR_THREE: ModelInput = {
+  worlds: ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
+  prior: ['1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9'],
+  partitions: [
+    [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']],
+    [['1', '2'], ['3', '4', '5'], ['6', '7', '8'], ['9']],
+    [['1'], ['2', '3', '4'], ['5', '6', '7'], ['8', '9']],
+  ],
+  target: vectorTarget(
+    ['0', '1/8', '1/4', '3/8', '1/2', '5/8', '3/4', '7/8', '1'],
+    ['1', '3/4', '1/2', '1/4', '1/2', '3/4', '1/4', '0', '1/2'],
+    indicator(['1', '2', '3', '4', '5', '6', '7', '8', '9'], ['1', '4', '6', '7', '9']),
+  ),
+  true_world: '5',
 }
 
 export interface Example {
@@ -203,6 +249,8 @@ const PRESETS: { model: ModelInput; safety?: boolean }[] = [
   { model: EXAMPLE_THREE_VALUES },
   { model: EXAMPLE_SIGNED },
   { model: EXAMPLE_SAFETY, safety: true },
+  { model: EXAMPLE_VECTOR, safety: true },
+  { model: EXAMPLE_VECTOR_THREE, safety: true },
 ]
 
 export const EXAMPLES: Example[] = PRESETS.map(({ model, safety }, i) => {

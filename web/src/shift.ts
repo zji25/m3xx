@@ -11,9 +11,9 @@ export type Shift =
   // replace the shared p: (label, weight) pairs covering every world once
   | { kind: 'reprice'; prior: [string, Q][] }
   // add a world at mass in (0, 1), scaling the rest by (1 − mass). target is
-  // the new world's f value. join[agent] is a member label to share that cell,
-  // or null for a new singleton
-  | { kind: 'addWorld'; label: string; mass: Q; target: Q; join: (string | null)[] }
+  // the new world's f vector, matching the model's arity. join[agent] is a
+  // member label to share that cell, or null for a new singleton
+  | { kind: 'addWorld'; label: string; mass: Q; target: Q[]; join: (string | null)[] }
 
 // one run segment: the model it ran on, the ground shift that produced it (the
 // batch of edits applied in one go, empty for the opening segment), its rounds,

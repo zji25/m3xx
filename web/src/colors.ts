@@ -7,6 +7,10 @@ export const surface = '#1a1a1a' // page background (see cssTheme / index.css)
 export const surfaceRaised = '#202020' // a bit lighter, under the main scene
 export const line = '#333333' // decorative frames
 
+// the f(ω) gutter's well, darker than the scene so a value blended to the
+// scene background still shows
+export const fGutterBg = '#141414'
+
 // grey outline for a cell ruled out of Sₜ
 export const outS = '#655f59'
 
@@ -19,8 +23,11 @@ export const errorInk = '#e06c75'
 // the faded accent marking a ground shift
 export const shiftAccent = `${accent}60`
 
-// the event every posterior estimates
+// the event every posterior estimates, and the hue f tints
 export const event = '#4a90d9'
+
+// the hue a signed f tints in below zero
+export const eventLoss = '#d98b4a'
 
 // clamp a number into [0, 1]
 export const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
@@ -56,6 +63,21 @@ export function applyTheme(root: HTMLElement = document.documentElement) {
   for (const [name, value] of Object.entries(cssTheme)) {
     root.style.setProperty(`--${name}`, value)
   }
+}
+
+// a linear blend between two #rrggbb hues, t in [0, 1]: t = 0 is `from`, t = 1
+// is `to`
+export const mix = (from: string, to: string, t: number) => {
+  const k = clamp01(t)
+  const a = parseInt(from.slice(1), 16)
+  const b = parseInt(to.slice(1), 16)
+  const chan = (shift: number) => {
+    const x = (a >> shift) & 255
+    const y = (b >> shift) & 255
+    return Math.round(x + k * (y - x))
+  }
+  const hex2 = (c: number) => c.toString(16).padStart(2, '0')
+  return `#${hex2(chan(16))}${hex2(chan(8))}${hex2(chan(0))}`
 }
 
 // mix a hue toward its own grey by `keep` in [0, 1]: keep = 1 leaves the

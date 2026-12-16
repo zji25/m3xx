@@ -50,16 +50,18 @@ export function Scene(props: {
   currentIndex: number
   focus: number | null
   depth: number
+  coord: number
   canShift: boolean
   onToggleFocus: (a: number) => void
   onSetDepth: (d: number) => void
+  onSelectCoord: (c: number) => void
   onApplyShift: (shifts: Shift[]) => string | null
   onResetShiftsFrom: (seg: number) => void
   onRevertAll: () => void
 }) {
   const { frameWidth, segments, segmentIndex, model, targetProfile, round, currentIndex } = props
-  const { focus, depth, canShift } = props
-  const { onToggleFocus, onSetDepth, onApplyShift } = props
+  const { focus, depth, coord, canShift } = props
+  const { onToggleFocus, onSetDepth, onSelectCoord, onApplyShift } = props
   const { onResetShiftsFrom, onRevertAll } = props
 
   const addedLabel = useMemo(
@@ -110,9 +112,10 @@ export function Scene(props: {
           kind: 'addWorld',
           label: draft.add.label.trim(),
           mass: draft.add.mass.trim(),
-          // a provisional f = 0 for the added world; choosing f per shift is
-          // the ground-shifts surface, not yet wired here
-          target: '0',
+          // a provisional f = 0 on every coordinate for the added world;
+          // choosing f per shift is the ground-shifts surface, not yet wired
+          // here
+          target: targetProfile.coords.map(() => '0'),
           join: draft.add.join,
         },
       ]
@@ -152,6 +155,7 @@ export function Scene(props: {
         model={model}
         round={round}
         targetProfile={targetProfile}
+        coord={coord}
         focus={focus}
         depth={depth}
         shiftEdit={shiftEdit}
@@ -162,6 +166,7 @@ export function Scene(props: {
         }
         onToggleFocus={onToggleFocus}
         onSetDepth={onSetDepth}
+        onSelectCoord={onSelectCoord}
       />
 
       {/* the scene's content width: a little wider than the stage so the log's

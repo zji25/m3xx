@@ -1,28 +1,26 @@
-import { chartGeom } from '../../chart'
-import { inkMuted } from '../../colors'
+import { event, ink, inkMuted } from '../../colors'
 import { type ModelInput, type TargetProfile } from '../../model'
-import type { Round } from '../../trace'
+import { sub, type Round } from '../../trace'
 import type { RoundAxis } from '../../runState'
 import type { EngineCall } from '../../useEngine'
 import { FONT, placeholderStyle } from '../../styles'
-import { Timeline } from './Timeline'
 import { ConvergenceFunnel } from './ConvergenceFunnel'
+import { JointView } from './JointView'
 import { ChainView } from './ChainView'
 import { RoundControls } from './RoundControls'
 import { RawDump } from './RawDump'
 
-// the right column:
-// - the round rail beside the vertical posterior-by-round chart and the
-//   convergence funnel (n>=2 only), all sharing the round axis
-// - the mode switch
-// - the raw engine dump, collapsed by default behind a disclosure
-// the home for the interactive controls that will grow here later
+// the right column: the round rail beside one posterior-by-round chart per
+// coordinate fⱼ (the vector's joint view below reads all k together), the mode
+// switch, and the raw engine dump. the home for the interactive controls
 export function RightPanel(props: {
   rounds: Round[]
   roundIndex: number
   axis: RoundAxis
   model: ModelInput
   targetProfile: TargetProfile
+  coord: number
+  onSelectCoord: (c: number) => void
   segmentRounds: Round[]
   segmentRoundIndex: number
   calls: EngineCall[]
@@ -36,6 +34,8 @@ export function RightPanel(props: {
     axis,
     model,
     targetProfile,
+    coord,
+    onSelectCoord,
     segmentRounds,
     segmentRoundIndex,
     calls,
@@ -44,10 +44,8 @@ export function RightPanel(props: {
     onToggleDump,
   } = props
 
-  const { w: chartW } = chartGeom(rounds)
-  const range = targetProfile.range
-  // a safety eval carries a tint the charts wash with
-  const tint = targetProfile.tint
+  const { coords } = targetProfile
+  const isVector = coords.length > 1
 
   return (
     <div
@@ -57,7 +55,7 @@ export function RightPanel(props: {
         gap: '12px',
       }}
     >
-      {/* the round rail then the charts, side by side, sharing the round axis */}
+      {/* the round rail then one chart per coordinate, sharing the round axis */}
       <div style={{ display: 'flex', gap: '12px' }}>
         <RoundControls
           rounds={rounds}
@@ -65,26 +63,45 @@ export function RightPanel(props: {
           axis={axis}
           onSelect={onSelect}
         />
-        <Timeline
-          rounds={rounds}
-          roundIndex={roundIndex}
-          segmentStarts={axis.starts}
-          range={range}
-          tint={tint}
-        />
-        {/* one agent has no spread to show */}
-        <div style={{ width: chartW }}>
-          {rounds[0].posteriors.length > 1 && (
-            <ConvergenceFunnel
-              rounds={rounds}
-              roundIndex={roundIndex}
-              segmentStarts={axis.starts}
-              range={range}
-              tint={tint}
-            />
-          )}
-        </div>
+        {coords.map((cp, j) => {
+          const selected = j === coord
+          return (
+            <div key={j} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              {/* names each coordinate and selects it, driving the scene */}
+              {isVector && (
+                <button
+                  type="button"
+                  onClick={() => onSelectCoord(j)}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    padding: 0,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                    fontSize: `${FONT.tiny}px`,
+                    fontWeight: selected ? 'bold' : 'normal',
+                    color: selected ? ink : inkMuted,
+                    textAlign: 'left',
+                  }}
+                >
+                  <span style={{ color: event }}>f{sub(j + 1)}</span>
+                </button>
+              )}
+              <ConvergenceFunnel
+                rounds={rounds}
+                roundIndex={roundIndex}
+                segmentStarts={axis.starts}
+                coord={j}
+                range={cp.range}
+                tint={cp.tint}
+              />
+            </div>
+          )
+        })}
       </div>
+
+      {/* all k coordinates read together, converging to one agreed point */}
+      {isVector && <JointView rounds={rounds} roundIndex={roundIndex} coords={coords} />}
 
       {/* the meet drawn as a connectivity graph */}
       <ChainView model={model} rounds={segmentRounds} roundIndex={segmentRoundIndex} />

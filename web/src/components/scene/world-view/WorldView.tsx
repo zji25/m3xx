@@ -10,11 +10,14 @@ import { DepthControl } from './DepthControl'
 
 // the stage stacks the god's view (GodView) over the agent's view (AgentView),
 // focusing an agent (AgentHeader, between the views) turns on the perspective 
-// lens, which reads the cells by common knowledge Mₜ
+// lens, which reads the cells by common knowledge Mₜ. a vector target names
+// each coordinate fⱼ over its gutter in the header; clicking one picks the
+// coordinate the stage shows in depth
 export function WorldView(props: {
   model: ModelInput
   round: Round
   targetProfile: TargetProfile
+  coord: number
   // the focused agent and the lens depth live above, so a reload or shared
   // link restores the same view
   focus: number | null
@@ -23,15 +26,17 @@ export function WorldView(props: {
   dropRail?: DropRail
   onToggleFocus: (a: number) => void
   onSetDepth: (d: number) => void
+  onSelectCoord: (c: number) => void
 }) {
-  const { model, round, targetProfile, focus, depth, shiftEdit = null, dropRail = null } = props
-  const { onToggleFocus, onSetDepth } = props
+  const { model, round, targetProfile, coord, focus, depth } = props
+  const { shiftEdit = null, dropRail = null } = props
+  const { onToggleFocus, onSetDepth, onSelectCoord } = props
   const numAgents = model.partitions.length
 
   // number keys 1..n focus an agent, toggling off when it is already focused
   useNumberKeys(numAgents, onToggleFocus)
 
-  const layout = buildLayout(model, round, targetProfile)
+  const layout = buildLayout(model, round, targetProfile, coord)
   const regress = focus === null ? null : focusRegress(model, round, focus, depth)
 
   return (
@@ -40,10 +45,11 @@ export function WorldView(props: {
       <AgentHeader
         model={model}
         round={round}
-        targetProfile={targetProfile}
+        coord={coord}
         focus={focus}
         layout={layout}
         onToggle={onToggleFocus}
+        onSelectCoord={onSelectCoord}
       />
       <AgentView
         model={model}

@@ -2,22 +2,27 @@
 // depth
 
 import { clampRound, exampleById, type Example } from './examples'
+import { arity, type ModelInput } from './model'
 import type { Segment, Shift } from './shift'
 import { maxDepthOf, type Round } from './trace'
 
 // the whole run view in one object. `seg` selects a run segment and `round` is
 // within that segment. `agent` is null for god's view; `depth` is Infinity for
-// common knowledge (∞), a finite k for a lens depth below the terminal level
+// common knowledge (∞), a finite k for a lens depth below the terminal level.
+// `coord` is the coordinate of f: Ω → ℚᵏ the scene shows in depth (0 for a
+// scalar target)
 export interface RunState {
   ex: string
   seg: number
   round: number
   agent: number | null
   depth: number
+  coord: number
 }
 
 const STORAGE_KEY = 'm3xx:run'
 const SHIFTS_KEY = 'm3xx:shifts'
+const DOCK_KEY = 'm3xx:dock'
 
 // the run's rounds across every segment on one axis, each at a global index.
 // converts that index to and from a (segment, round) pair and locates the
@@ -75,6 +80,14 @@ export function normalizeDepth(depth: number, maxDepth: number): number {
   return depth === Infinity || depth >= maxDepth ? Infinity : depth
 }
 
+// the selected coordinate, clamped into 0..k-1 (0 when absent or out of range)
+function clampCoord(raw: string | undefined, k: number): number {
+  if (raw === undefined) return 0
+  const coord = Number(raw) - 1
+  if (!Number.isInteger(coord) || coord < 0 || coord >= k) return 0
+  return coord
+}
+
 function parseAgent(raw: string | undefined, numAgents: number): number | null {
   if (raw === undefined) return null
   const oneBased = Number(raw)
@@ -108,7 +121,8 @@ export function parseRunState(
   const round = clampRound(Number(params.round), segment.rounds.length)
   const agent = parseAgent(params.agent, segment.model.partitions.length)
   const depth = parseDepth(params.depth, agent, segment.rounds[round])
-  return { ex, seg, round, agent, depth }
+  const coord = clampCoord(params.coord, arity(segment.model))
+  return { ex, seg, round, agent, depth, coord }
 }
 
 // the minimal param map for the url: `seg` only past segment 0, `agent` only
@@ -123,6 +137,7 @@ export function toRouteParams(state: RunState): Record<string, string> {
     params.agent = String(state.agent + 1)
     if (state.depth !== Infinity) params.depth = String(state.depth)
   }
+  if (state.coord > 0) params.coord = String(state.coord + 1)
   return params
 }
 
@@ -136,7 +151,14 @@ export function withExample(state: RunState, nextExample: Example): RunState {
     round: 0,
     agent: state.agent === null ? null : Math.min(state.agent, numAgents - 1),
     depth: Infinity,
+    coord: 0,
   }
+}
+
+// pick the coordinate the scene shows in depth, clamped to the target's arity
+export function withCoord(state: RunState, coord: number, model: ModelInput): RunState {
+  const k = arity(model)
+  return { ...state, coord: Math.max(0, Math.min(k - 1, coord)) }
 }
 
 // jump to a segment and within-segment round, keeping focus and promoting
@@ -223,12 +245,36 @@ export function loadSavedRunState(): RunState | null {
       round?: unknown
       agent?: unknown
       depth?: unknown
+      coord?: unknown
     }
     if (typeof value.ex !== 'string' || typeof value.round !== 'number') return null
     const seg = typeof value.seg === 'number' ? value.seg : 0
     const agent = typeof value.agent === 'number' ? value.agent : null
     const depth = typeof value.depth === 'number' ? value.depth : Infinity
-    return { ex: value.ex, seg, round: value.round, agent, depth }
+    const coord = typeof value.coord === 'number' ? value.coord : 0
+    return { ex: value.ex, seg, round: value.round, agent, depth, coord }
+  } catch {
+    return null
+  }
+}
+
+// the width the user pinned the right dock to, or null to let it fit the
+// convergence funnels
+export function saveDockWidth(width: number | null): void {
+  try {
+    if (width === null) window.localStorage.removeItem(DOCK_KEY)
+    else window.localStorage.setItem(DOCK_KEY, String(width))
+  } catch {
+    // storage may be blocked
+  }
+}
+
+export function loadDockWidth(): number | null {
+  try {
+    const raw = window.localStorage.getItem(DOCK_KEY)
+    if (raw === null) return null
+    const width = Number(raw)
+    return Number.isFinite(width) ? width : null
   } catch {
     return null
   }
