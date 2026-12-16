@@ -8,13 +8,13 @@ use num_rational::BigRational;
 use proptest::prelude::*;
 
 fn model_strategy() -> impl Strategy<Value = ModelInput> {
-    (1usize..=8)
-        .prop_flat_map(|n| {
+    (1usize..=8, 1usize..=3)
+        .prop_flat_map(|(n, k)| {
             (
                 prop::collection::vec(1u32..=5, n),
                 prop::collection::vec(0usize..n, n),
                 prop::collection::vec(0usize..n, n),
-                prop::collection::vec(0u32..=4, n),
+                prop::collection::vec(prop::collection::vec(0u32..=4, k), n),
                 0usize..n,
                 1usize..=2,
             )
@@ -29,7 +29,12 @@ fn model_strategy() -> impl Strategy<Value = ModelInput> {
                 .collect();
             let target = target_vals
                 .iter()
-                .map(|&v| Q(BigRational::new(BigInt::from(v), BigInt::from(1u32))))
+                .map(|coords| {
+                    coords
+                        .iter()
+                        .map(|&v| Q(BigRational::new(BigInt::from(v), BigInt::from(1u32))))
+                        .collect()
+                })
                 .collect();
             let partition = |cell_ids: &[usize]| -> Vec<Vec<String>> {
                 let mut cells: Vec<Vec<String>> = vec![Vec::new(); n];

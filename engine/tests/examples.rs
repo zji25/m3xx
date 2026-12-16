@@ -10,12 +10,16 @@ fn labels(xs: &[&str]) -> Vec<String> {
     xs.iter().map(|s| s.to_string()).collect()
 }
 
+fn vshow(value: &[m3xx_engine::Q]) -> String {
+    value.iter().map(|q| q.to_string()).collect::<Vec<_>>().join(",")
+}
+
 fn announcements(trace: &Trace) -> Vec<(usize, String, Vec<String>)> {
     trace
         .rounds
         .iter()
         .filter_map(|r| r.announcement.as_ref())
-        .map(|a| (a.agent, a.value.to_string(), a.removed.clone()))
+        .map(|a| (a.agent, vshow(&a.value), a.removed.clone()))
         .collect()
 }
 
@@ -23,7 +27,7 @@ fn posteriors(trace: &Trace) -> Vec<Vec<String>> {
     trace
         .rounds
         .iter()
-        .map(|r| r.posteriors.iter().map(|q| q.to_string()).collect())
+        .map(|r| r.posteriors.iter().map(|q| vshow(q)).collect())
         .collect()
 }
 
@@ -34,7 +38,7 @@ fn cell_posteriors(trace: &Trace) -> Vec<Vec<Vec<Option<String>>>> {
         .map(|r| {
             r.cell_posteriors
                 .iter()
-                .map(|agent| agent.iter().map(|q| q.as_ref().map(|v| v.to_string())).collect())
+                .map(|agent| agent.iter().map(|q| q.as_ref().map(|v| vshow(v))).collect())
                 .collect()
         })
         .collect()
@@ -51,7 +55,7 @@ const EXAMPLE_A: &str = r#"{
         [["1","2","3"],["4","5","6"],["7","8","9"]],
         [["1","2","3","4"],["5","6","7","8"],["9"]]
     ],
-    "target": ["0","0","1","1","0","0","0","0","0"],
+    "target": [["0"],["0"],["1"],["1"],["0"],["0"],["0"],["0"],["0"]],
     "true_world": "1"
 }"#;
 
@@ -62,7 +66,7 @@ const EXAMPLE_B: &str = r#"{
         [["1","2"],["3","4"]],
         [["1","2"],["3","4"]]
     ],
-    "target": ["1","0","1","0"],
+    "target": [["1"],["0"],["1"],["0"]],
     "true_world": "1"
 }"#;
 
@@ -181,7 +185,7 @@ const SINGLE: &str = r#"{
     "partitions": [
         [["1","2"],["3","4"]]
     ],
-    "target": ["1","1","0","0"],
+    "target": [["1"],["1"],["0"],["0"]],
     "true_world": "1"
 }"#;
 
@@ -215,7 +219,7 @@ fn common_knowledge_does_not_chain_through_ruled_out_worlds() {
                 [["4"],["1","3"],["2"]],
                 [["1","4"],["2","3"]]
             ],
-            "target": ["0","1","1","1"],
+            "target": [["0"],["1"],["1"],["1"]],
             "true_world": "2"
         }"#,
     ))
@@ -232,7 +236,7 @@ const SPLIT: &str = r#"{
         [["1","2"],["3","4"],["5","6"]],
         [["1"],["2","3"],["4","5"],["6"]]
     ],
-    "target": ["1","0","1","1","1","0"],
+    "target": [["1"],["0"],["1"],["1"],["1"],["0"]],
     "true_world": "1"
 }"#;
 
@@ -283,7 +287,7 @@ fn split_knowledge_depths_walk_the_chain() {
 fn trace_round_trips_through_json() {
     let trace = run(&model(EXAMPLE_A)).unwrap();
     let json = serde_json::to_string(&trace).unwrap();
-    assert!(json.contains(r#""value":"1/3""#));
+    assert!(json.contains(r#""value":["1/3"]"#));
     let back: Trace = serde_json::from_str(&json).unwrap();
     assert_eq!(back, trace);
 }
@@ -296,7 +300,7 @@ const THREE_VALUES: &str = r#"{
         [["1","2","3"],["4","5","6"],["7","8","9"]],
         [["1","2","3","4"],["5","6","7","8"],["9"]]
     ],
-    "target": ["2","2","5","2","8","8","5","5","8"],
+    "target": [["2"],["2"],["5"],["2"],["8"],["8"],["5"],["5"],["8"]],
     "true_world": "1"
 }"#;
 
@@ -306,7 +310,7 @@ fn expectation(input: &ModelInput, public_set: &[String]) -> BigRational {
     let mut den = BigRational::zero();
     for ((w, p), f) in input.worlds.iter().zip(&input.prior).zip(&input.target) {
         if public_set.contains(w) {
-            num += &p.0 * &f.0;
+            num += &p.0 * &f[0].0;
             den += &p.0;
         }
     }
@@ -321,13 +325,13 @@ fn three_valued_target_converges_to_its_expectation() {
     let last = trace.rounds.last().unwrap();
     let value = expectation(&input, &last.public_set);
     for q in &last.posteriors {
-        assert_eq!(q.0, value, "agent posterior equals E[f | Sₜ]");
+        assert_eq!(q[0].0, value, "agent posterior equals E[f | Sₜ]");
     }
     let distinct: std::collections::BTreeSet<String> = trace
         .rounds
         .iter()
         .flat_map(|r| r.cell_posteriors.iter().flatten().flatten())
-        .map(|q| q.to_string())
+        .map(|v| vshow(v))
         .collect();
     assert!(distinct.len() > 2, "saw {distinct:?}");
 }

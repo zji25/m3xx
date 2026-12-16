@@ -7,7 +7,7 @@ const EXAMPLE_A: &str = r#"{
         [["1","2","3"],["4","5","6"],["7","8","9"]],
         [["1","2","3","4"],["5","6","7","8"],["9"]]
     ],
-    "target": ["0","0","1","1","0","0","0","0","0"],
+    "target": [["0"],["0"],["1"],["1"],["0"],["0"],["0"],["0"],["0"]],
     "true_world": "1"
 }"#;
 
@@ -23,16 +23,20 @@ fn labels(xs: &[&str]) -> Vec<String> {
     xs.iter().map(|s| s.to_string()).collect()
 }
 
+fn vshow(value: &[m3xx_engine::Q]) -> String {
+    value.iter().map(|q| q.to_string()).collect::<Vec<_>>().join(",")
+}
+
 fn said(round: &Round) -> (usize, String, Vec<String>) {
     let a = round.announcement.as_ref().unwrap();
-    (a.agent, a.value.to_string(), a.removed.clone())
+    (a.agent, vshow(&a.value), a.removed.clone())
 }
 
 fn previews(round: &Round) -> Vec<(usize, String, Vec<String>)> {
     round
         .previews
         .iter()
-        .map(|p| (p.agent, p.value.to_string(), p.removed.clone()))
+        .map(|p| (p.agent, vshow(&p.value), p.removed.clone()))
         .collect()
 }
 

@@ -12,8 +12,16 @@ pub enum ModelError {
     NonPositiveWeight(String),
     #[error("prior weights sum to {0}, expected 1")]
     PriorSum(String),
-    #[error("target has {got} values for {expected} worlds")]
+    #[error("target has {got} vectors for {expected} worlds")]
     TargetLength { expected: usize, got: usize },
+    #[error("target vectors must have length at least 1")]
+    TargetEmpty,
+    #[error("target vector of world {world} has length {got}, expected {expected}")]
+    TargetArity {
+        world: String,
+        expected: usize,
+        got: usize,
+    },
     #[error("expected at least {expected} partitions (one per agent), got {got}")]
     AgentCount { expected: usize, got: usize },
     #[error("{place} mentions unknown world {world}")]

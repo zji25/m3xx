@@ -16,6 +16,10 @@ fn prior(xs: &[&str]) -> Vec<Q> {
     xs.iter().map(|x| q(x)).collect()
 }
 
+fn targets(xs: &[&str]) -> Vec<Vec<Q>> {
+    xs.iter().map(|x| vec![q(x)]).collect()
+}
+
 const BASE: &str = r#"{
     "worlds": ["1","2","3","4"],
     "prior": ["1/4","1/4","1/4","1/4"],
@@ -23,7 +27,7 @@ const BASE: &str = r#"{
         [["1","2"],["3","4"]],
         [["1"],["2","3","4"]]
     ],
-    "target": ["1","0","1","0"],
+    "target": [["1"],["0"],["1"],["0"]],
     "true_world": "1"
 }"#;
 
@@ -40,7 +44,7 @@ fn drop_world_renormalizes_and_still_validates() {
         ]
     );
     // f values are not renormalized
-    assert_eq!(out.target, prior(&["1", "0", "1"]));
+    assert_eq!(out.target, targets(&["1", "0", "1"]));
     assert!(Model::from_input(&out).is_ok());
 }
 
@@ -55,7 +59,7 @@ fn drop_world_removes_emptied_cells() {
                     [["1"],["2"],["3"]],
                     [["1","2","3"]]
                 ],
-                "target": ["0","0","1"],
+                "target": [["0"],["0"],["1"]],
                 "true_world": "1"
             }"#,
         ),
@@ -67,7 +71,7 @@ fn drop_world_removes_emptied_cells() {
         out.partitions,
         vec![vec![vec![s("1")], vec![s("2")]], vec![vec![s("1"), s("2")]]]
     );
-    assert_eq!(out.target, prior(&["0", "0"]));
+    assert_eq!(out.target, targets(&["0", "0"]));
     assert!(Model::from_input(&out).is_ok());
 }
 
@@ -161,7 +165,7 @@ const RATIO: &str = r#"{
         [["1","2"],["3","4"]],
         [["1"],["2","3","4"]]
     ],
-    "target": ["1","0","1","0"],
+    "target": [["1"],["0"],["1"],["0"]],
     "true_world": "1"
 }"#;
 
@@ -170,7 +174,7 @@ fn add_world_preserves_old_ratios_and_validates() {
     let shift = Shift::AddWorld {
         label: s("5"),
         mass: q("1/5"),
-        target: q("7"),
+        target: vec![q("7")],
         join: vec![Some(s("1")), None],
     };
     let out = apply(&model(RATIO), &shift).unwrap();
@@ -179,7 +183,7 @@ fn add_world_preserves_old_ratios_and_validates() {
         out.prior,
         prior(&["2/5", "1/5", "1/10", "1/10", "1/5"])
     );
-    assert_eq!(out.target, prior(&["1", "0", "1", "0", "7"]));
+    assert_eq!(out.target, targets(&["1", "0", "1", "0", "7"]));
     assert_eq!(
         out.partitions,
         vec![
@@ -195,7 +199,7 @@ fn add_world_rejects_duplicate_label() {
     let shift = Shift::AddWorld {
         label: s("1"),
         mass: q("1/5"),
-        target: q("1"),
+        target: vec![q("1")],
         join: vec![None, None],
     };
     assert_eq!(
@@ -210,7 +214,7 @@ fn add_world_rejects_mass_outside_the_open_unit_interval() {
         let shift = Shift::AddWorld {
             label: s("5"),
             mass: q(bad),
-            target: q("1"),
+            target: vec![q("1")],
             join: vec![None, None],
         };
         assert_eq!(
@@ -225,7 +229,7 @@ fn add_world_rejects_join_of_the_wrong_length() {
     let shift = Shift::AddWorld {
         label: s("5"),
         mass: q("1/5"),
-        target: q("1"),
+        target: vec![q("1")],
         join: vec![None],
     };
     assert_eq!(
@@ -239,7 +243,7 @@ fn add_world_rejects_unknown_join_member() {
     let shift = Shift::AddWorld {
         label: s("5"),
         mass: q("1/5"),
-        target: q("1"),
+        target: vec![q("1")],
         join: vec![Some(s("9")), None],
     };
     let err = apply(&model(BASE), &shift).unwrap_err();
@@ -280,7 +284,7 @@ fn carry_after_add_injects_the_new_world() {
     let shift = Shift::AddWorld {
         label: s("5"),
         mass: q("1/5"),
-        target: q("1"),
+        target: vec![q("1")],
         join: vec![Some(s("1")), None],
     };
     let next = apply(&model(RATIO), &shift).unwrap();
@@ -305,7 +309,7 @@ fn carry_always_keeps_the_true_world() {
     let add = Shift::AddWorld {
         label: s("5"),
         mass: q("1/5"),
-        target: q("1"),
+        target: vec![q("1")],
         join: vec![None, None],
     };
     for shift in [&drop, &reprice, &add] {
@@ -351,7 +355,7 @@ fn shift_round_trips_through_json() {
     let shift = Shift::AddWorld {
         label: s("5"),
         mass: q("1/5"),
-        target: q("7"),
+        target: vec![q("7")],
         join: vec![Some(s("1")), None],
     };
     let json = serde_json::to_string(&shift).unwrap();

@@ -18,12 +18,13 @@ pub struct Round {
     pub round: usize,
     pub announcement: Option<Announcement>,
     pub public_set: Vec<String>,
-    /// one per agent, at the true world
-    pub posteriors: Vec<Q>,
+    /// one vector per agent, at the true world (one coordinate per fⱼ)
+    pub posteriors: Vec<Vec<Q>>,
     /// per agent, per cell (in partition order): that agent's conditional
-    /// expectation of f on the cell restricted to Sₜ, or null when the cell
-    /// has no world left in Sₜ. with f = 1_A this is the posterior for A
-    pub cell_posteriors: Vec<Vec<Option<Q>>>,
+    /// expectation vector of f on the cell restricted to Sₜ, or null when the
+    /// cell has no world left in Sₜ. a coordinate fⱼ = 1_A is the posterior
+    /// for that A
+    pub cell_posteriors: Vec<Vec<Option<Vec<Q>>>>,
     /// common-knowledge component of the true world
     pub common_knowledge: Vec<String>,
     /// one per agent: Pi(ω*) ∩ Sₜ, the worlds agent i still considers possible.
@@ -46,14 +47,14 @@ pub struct Round {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Announcement {
     pub agent: usize,
-    pub value: Q,
+    pub value: Vec<Q>,
     pub removed: Vec<String>,
 }
 
 fn announcement(model: &Model, raw: &RawAnnouncement) -> Announcement {
     Announcement {
         agent: raw.agent,
-        value: Q(raw.value.clone()),
+        value: raw.value.iter().map(|v| Q(v.clone())).collect(),
         removed: model.labels_of(&raw.removed),
     }
 }
@@ -65,13 +66,18 @@ pub fn build_round(model: &Model, step: &Step) -> Round {
         announcement: step.announcement.as_ref().map(|a| announcement(model, a)),
         public_set: model.labels_of(&state.public_set),
         posteriors: (0..model.num_agents())
-            .map(|agent| Q(engine::posterior(model, state, agent, model.true_world)))
+            .map(|agent| {
+                engine::posterior(model, state, agent, model.true_world)
+                    .into_iter()
+                    .map(Q)
+                    .collect()
+            })
             .collect(),
         cell_posteriors: (0..model.num_agents())
             .map(|agent| {
                 engine::cell_posteriors(model, state, agent)
                     .into_iter()
-                    .map(|q| q.map(Q))
+                    .map(|cell| cell.map(|vector| vector.into_iter().map(Q).collect()))
                     .collect()
             })
             .collect(),

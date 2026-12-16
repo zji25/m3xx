@@ -23,10 +23,14 @@ pub struct ModelInput {
     /// one partition per agent; each partition is a list of cells; each cell
     /// is a list of world labels
     pub partitions: Vec<Vec<Vec<String>>>,
-    /// the target f: one value per world, in `worlds` order. agents announce
-    /// the conditional expectation of f; the event A is the case f = 1_A.
-    /// unlike `prior`, f has no positivity or sum constraint
-    pub target: Vec<Q>,
+    /// the target f: Ω → ℚᵏ, one vector per world in `worlds` order, every
+    /// vector the same length k ≥ 1 (k = 1 is the scalar f: Ω → ℚ). agents
+    /// announce the conditional expectation of f coordinate by coordinate;
+    /// for a coordinate fⱼ = 1_A the event A is the case fⱼ = 1. announcing
+    /// the whole vector at once and ruling a world out on a mismatch in any
+    /// coordinate is invented for this project. unlike `prior`, f has no
+    /// positivity or sum constraint
+    pub target: Vec<Vec<Q>>,
     pub true_world: String,
 }
 
@@ -39,8 +43,9 @@ pub struct Model {
     pub cells: Vec<Vec<Vec<usize>>>,
     /// `cell_of[agent][world]` = index into `cells[agent]`
     pub cell_of: Vec<Vec<usize>>,
-    /// f(ω) per world, indexed like `prior`
-    pub target: Vec<BigRational>,
+    /// f(ω) per world, `target[world][coord]`; every vector has length
+    /// `arity()`
+    pub target: Vec<Vec<BigRational>>,
     pub true_world: usize,
 }
 
@@ -48,7 +53,8 @@ impl Model {
     /// checks the input and builds the index-based model. must reject, with
     /// the matching `ModelError` and checked in this order: no worlds;
     /// duplicate labels; prior length mismatch; non-positive weights; weights
-    /// not summing to exactly 1; target length mismatch; fewer than
+    /// not summing to exactly 1; target length mismatch; a target vector of
+    /// length 0; target vectors of unequal length; fewer than
     /// `MIN_AGENTS` partitions; unknown labels in partitions or true world;
     /// empty cells; a world listed more than once in one agent's partition
     /// (same or different cells); a world in no cell of some agent
@@ -90,12 +96,27 @@ impl Model {
             return Err(ModelError::PriorSum(sum.to_string()));
         }
 
-        // length only: f takes any rational, so no positivity or sum check
+        // f takes any rational, so no positivity or sum check. shape only:
+        // one vector per world, all of the same length k ≥ 1
         if input.target.len() != n {
             return Err(ModelError::TargetLength {
                 expected: n,
                 got: input.target.len(),
             });
+        }
+        // n ≥ 1 here, so `target` has a first vector; its length fixes k
+        let arity = input.target[0].len();
+        if arity == 0 {
+            return Err(ModelError::TargetEmpty);
+        }
+        for (label, vector) in input.worlds.iter().zip(&input.target) {
+            if vector.len() != arity {
+                return Err(ModelError::TargetArity {
+                    world: label.clone(),
+                    expected: arity,
+                    got: vector.len(),
+                });
+            }
         }
 
         if input.partitions.len() < MIN_AGENTS {
@@ -166,7 +187,11 @@ impl Model {
             prior: input.prior.iter().map(|q| q.0.clone()).collect(),
             cells,
             cell_of,
-            target: input.target.iter().map(|q| q.0.clone()).collect(),
+            target: input
+                .target
+                .iter()
+                .map(|vector| vector.iter().map(|q| q.0.clone()).collect())
+                .collect(),
             true_world,
         })
     }
@@ -177,6 +202,11 @@ impl Model {
 
     pub fn num_agents(&self) -> usize {
         self.cells.len()
+    }
+
+    /// k ≥ 1, the number of coordinates of f: Ω → ℚᵏ
+    pub fn arity(&self) -> usize {
+        self.target[0].len()
     }
 
     /// the full cell of `agent` containing `world`, ignoring announcements
@@ -198,7 +228,11 @@ impl Model {
                 .iter()
                 .map(|partition| partition.iter().map(|cell| self.labels_of(cell)).collect())
                 .collect(),
-            target: self.target.iter().map(|v| Q(v.clone())).collect(),
+            target: self
+                .target
+                .iter()
+                .map(|vector| vector.iter().map(|v| Q(v.clone())).collect())
+                .collect(),
             true_world: self.labels[self.true_world].clone(),
         }
     }

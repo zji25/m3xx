@@ -14,7 +14,7 @@ const EXAMPLE_A: &str = r#"{
         [["1","2","3"],["4","5","6"],["7","8","9"]],
         [["1","2","3","4"],["5","6","7","8"],["9"]]
     ],
-    "target": ["0","0","1","1","0","0","0","0","0"],
+    "target": [["0"],["0"],["1"],["1"],["0"],["0"],["0"],["0"],["0"]],
     "true_world": "1"
 }"#;
 
@@ -27,7 +27,7 @@ fn q(n: i64, d: i64) -> BigRational {
     BigRational::new(BigInt::from(n), BigInt::from(d))
 }
 
-fn level_labels(model: &Model, agent: usize, value: &BigRational) -> Vec<String> {
+fn level_labels(model: &Model, agent: usize, value: &[BigRational]) -> Vec<String> {
     let set: BTreeSet<usize> = level_set(model, &initial_state(model), agent, value);
     model.labels_of(&set)
 }
@@ -46,16 +46,16 @@ fn belief_labels(model: &Model, i: usize, j: usize) -> Vec<Vec<String>> {
 #[test]
 fn level_sets_of_agent_one() {
     let m = model();
-    assert_eq!(level_labels(&m, 0, &q(1, 3)), labels(&["1", "2", "3", "4", "5", "6"]));
-    assert_eq!(level_labels(&m, 0, &q(0, 1)), labels(&["7", "8", "9"]));
-    assert_eq!(level_labels(&m, 0, &q(1, 2)), labels(&[]));
+    assert_eq!(level_labels(&m, 0, &[q(1, 3)]), labels(&["1", "2", "3", "4", "5", "6"]));
+    assert_eq!(level_labels(&m, 0, &[q(0, 1)]), labels(&["7", "8", "9"]));
+    assert_eq!(level_labels(&m, 0, &[q(1, 2)]), labels(&[]));
 }
 
 #[test]
 fn level_sets_of_agent_two() {
     let m = model();
-    assert_eq!(level_labels(&m, 1, &q(1, 2)), labels(&["1", "2", "3", "4"]));
-    assert_eq!(level_labels(&m, 1, &q(0, 1)), labels(&["5", "6", "7", "8", "9"]));
+    assert_eq!(level_labels(&m, 1, &[q(1, 2)]), labels(&["1", "2", "3", "4"]));
+    assert_eq!(level_labels(&m, 1, &[q(0, 1)]), labels(&["5", "6", "7", "8", "9"]));
 }
 
 #[test]

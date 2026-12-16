@@ -9,7 +9,7 @@ fn valid() -> ModelInput {
                 [["1","2"],["3","4"]],
                 [["1"],["2","3","4"]]
             ],
-            "target": ["1","0","1","0"],
+            "target": [["1"],["0"],["1"],["0"]],
             "true_world": "1"
         }"#,
     )
@@ -28,7 +28,10 @@ fn valid_model_is_accepted() {
 #[test]
 fn non_binary_target_is_accepted() {
     let mut m = valid();
-    m.target = ["3", "-1/2", "0", "7/4"].iter().map(|x| x.parse().unwrap()).collect();
+    m.target = ["3", "-1/2", "0", "7/4"]
+        .iter()
+        .map(|x| vec![x.parse().unwrap()])
+        .collect();
     assert!(run(&m).is_ok());
 }
 
@@ -63,6 +66,36 @@ fn rejects_target_length_mismatch() {
     let mut m = valid();
     m.target.pop();
     assert_eq!(run(&m).unwrap_err(), ModelError::TargetLength { expected: 4, got: 3 });
+}
+
+#[test]
+fn accepts_a_vector_target() {
+    let mut m = valid();
+    m.target = [["1", "0"], ["0", "1/2"], ["1", "2"], ["0", "0"]]
+        .iter()
+        .map(|pair| pair.iter().map(|x| x.parse().unwrap()).collect())
+        .collect();
+    assert!(run(&m).is_ok());
+}
+
+#[test]
+fn rejects_empty_target_vector() {
+    let mut m = valid();
+    m.target = vec![vec![], vec![], vec![], vec![]];
+    assert_eq!(run(&m).unwrap_err(), ModelError::TargetEmpty);
+}
+
+#[test]
+fn rejects_target_vectors_of_unequal_length() {
+    let mut m = valid();
+    m.target = [vec!["1"], vec!["0", "1"], vec!["1"], vec!["0"]]
+        .iter()
+        .map(|v| v.iter().map(|x| x.parse().unwrap()).collect())
+        .collect();
+    assert_eq!(
+        run(&m).unwrap_err(),
+        ModelError::TargetArity { world: s("2"), expected: 1, got: 2 }
+    );
 }
 
 #[test]

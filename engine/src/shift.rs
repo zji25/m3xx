@@ -22,13 +22,15 @@ pub enum Shift {
     /// replace the shared p: (label, weight) pairs covering every world once
     Reprice { prior: Vec<(String, Q)> },
     /// add a world at mass `mass` in (0, 1), scaling the rest by (1 − mass)
-    /// (ratios preserved). `target` is the new world's f value. `join[agent]`
-    /// is Some(member) to share that member's cell, or None for a new
-    /// singleton; one entry per agent
+    /// (ratios preserved)
     AddWorld {
         label: String,
         mass: Q,
-        target: Q,
+        /// `target` is the new world's f vector, which must match the model's
+        /// arity
+        target: Vec<Q>,
+        /// `join[agent]` is Some(member) to share that member's cell, or None
+        /// for a new singleton; one entry per agent
         join: Vec<Option<String>>,
     },
 }
@@ -169,7 +171,7 @@ fn add_world(
     input: &ModelInput,
     label: &str,
     mass: &Q,
-    target: &Q,
+    target: &[Q],
     join: &[Option<String>],
 ) -> Result<ModelInput, ModelError> {
     if input.worlds.iter().any(|w| w == label) {
@@ -194,7 +196,7 @@ fn add_world(
         .collect();
     prior.push(mass.clone());
     let mut targets = input.target.clone();
-    targets.push(target.clone());
+    targets.push(target.to_vec());
     let partitions = input
         .partitions
         .iter()

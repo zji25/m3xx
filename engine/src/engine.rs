@@ -20,7 +20,8 @@ pub struct State {
 #[derive(Clone, Debug, PartialEq)]
 pub struct RawAnnouncement {
     pub agent: usize,
-    pub value: BigRational,
+    /// the whole vector ⟨E[f₁ | K], …, E[f_k | K]⟩ announced at once
+    pub value: Vec<BigRational>,
     pub removed: BTreeSet<usize>,
 }
 
@@ -44,29 +45,32 @@ pub fn round_robin(previous_speaker: usize, num_agents: usize) -> usize {
     (previous_speaker + 1) % num_agents
 }
 
-/// qi(ω) = E[f | Pi(ω) ∩ Sₜ]. 
-/// for f = 1_A this is the probability p(A | Pi(ω) ∩ Sₜ).
-/// `world` must be in Sₜ, so the denominator is never zero.
+/// qi(ω) = E[f | Pi(ω) ∩ Sₜ], the whole vector (one coordinate per fⱼ).
+/// for a coordinate fⱼ = 1_A that coordinate is the probability
+/// p(A | Pi(ω) ∩ Sₜ). `world` must be in Sₜ, so the denominator is never zero.
 /// note: aumann's static posterior conditions on Pi(ω) alone, with no Sₜ.
 /// intersecting with Sₜ is intentional and is what makes this the dynamic
 /// (announce-and-revise) version: Sₜ is public, so each agent conditions on
 /// its own cell AND on everything the announcements have ruled out
-pub fn posterior(model: &Model, state: &State, agent: usize, world: usize) -> BigRational {
+pub fn posterior(model: &Model, state: &State, agent: usize, world: usize) -> Vec<BigRational> {
     debug_assert!(state.public_set.contains(&world));
     cell_posterior(model, state, model.cell(agent, world))
         .expect("a world in Sₜ keeps its cell non-empty")
 }
 
-/// E[f | cell ∩ Sₜ] = (Σ p·f) / (Σ p) over cell ∩ Sₜ,
-/// `None` when the cell misses Sₜ
-fn cell_posterior(model: &Model, state: &State, cell: &[usize]) -> Option<BigRational> {
-    let mut weighted = BigRational::zero();
+/// E[f | cell ∩ Sₜ] per coordinate = (Σ p·fⱼ) / (Σ p) over cell ∩ Sₜ, in one
+/// pass: the k numerators share the one denominator p(cell ∩ Sₜ). `None` when
+/// the cell misses Sₜ
+fn cell_posterior(model: &Model, state: &State, cell: &[usize]) -> Option<Vec<BigRational>> {
+    let mut weighted = vec![BigRational::zero(); model.arity()];
     let mut total = BigRational::zero();
     for &w in cell.iter().filter(|w| state.public_set.contains(w)) {
         total += &model.prior[w];
-        weighted += &model.prior[w] * &model.target[w];
+        for (sum, f) in weighted.iter_mut().zip(&model.target[w]) {
+            *sum += &model.prior[w] * f;
+        }
     }
-    (!total.is_zero()).then(|| weighted / total)
+    (!total.is_zero()).then(|| weighted.into_iter().map(|sum| sum / &total).collect())
 }
 
 /// posterior of `agent` on each of its cells, indexed like
@@ -77,35 +81,37 @@ pub fn cell_posteriors(
     model: &Model,
     state: &State,
     agent: usize,
-) -> Vec<Option<BigRational>> {
+) -> Vec<Option<Vec<BigRational>>> {
     model.cells[agent]
         .iter()
         .map(|cell| cell_posterior(model, state, cell))
         .collect()
 }
 
-/// `posteriors` must come from `cell_posteriors` for the same state and agent
+/// `posteriors` must come from `cell_posteriors` for the same state and agent.
+/// keeps ω with q_agent(ω) = value as whole vectors, so a mismatch in any
+/// coordinate fⱼ rules ω out
 fn level_set_of(
     model: &Model,
     state: &State,
     agent: usize,
-    posteriors: &[Option<BigRational>],
-    value: &BigRational,
+    posteriors: &[Option<Vec<BigRational>>],
+    value: &[BigRational],
 ) -> BTreeSet<usize> {
     state
         .public_set
         .iter()
         .copied()
-        .filter(|&w| posteriors[model.cell_of[agent][w]].as_ref() == Some(value))
+        .filter(|&w| posteriors[model.cell_of[agent][w]].as_deref() == Some(value))
         .collect()
 }
 
-/// L = { ω in Sₜ : q_agent(ω) = value }
+/// L = { ω in Sₜ : q_agent(ω) = value }, the vector equal on every coordinate
 pub fn level_set(
     model: &Model,
     state: &State,
     agent: usize,
-    value: &BigRational,
+    value: &[BigRational],
 ) -> BTreeSet<usize> {
     let posteriors = cell_posteriors(model, state, agent);
     level_set_of(model, state, agent, &posteriors, value)
