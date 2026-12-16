@@ -366,7 +366,7 @@ export function buildLayout(model: ModelInput, round: Round, targetProfile: Targ
   // view inks every world white and marks ω*; the agent's view greys worlds
   // outside Mₜ and strikes those out of Sₜ
   const worldLabels = (
-    fill: (w: string) => string,
+    fill: (w: string, i: number) => string,
     content: (w: string, i: number) => string,
     style?: (w: string) => CSSProperties | undefined,
     x: number = omegaX,
@@ -378,7 +378,7 @@ export function buildLayout(model: ModelInput, round: Round, targetProfile: Targ
         y={worldY.get(w)! + 4}
         textAnchor="middle"
         fontSize={FONT.small}
-        fill={fill(w)}
+        fill={fill(w, i)}
         style={style?.(w)}
       >
         {content(w, i)}

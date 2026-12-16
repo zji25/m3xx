@@ -46,6 +46,8 @@ export function RightPanel(props: {
 
   const { w: chartW } = chartGeom(rounds)
   const range = targetProfile.range
+  // a safety eval carries a tint the charts wash with
+  const tint = targetProfile.tint
 
   return (
     <div
@@ -63,7 +65,13 @@ export function RightPanel(props: {
           axis={axis}
           onSelect={onSelect}
         />
-        <Timeline rounds={rounds} roundIndex={roundIndex} segmentStarts={axis.starts} range={range} />
+        <Timeline
+          rounds={rounds}
+          roundIndex={roundIndex}
+          segmentStarts={axis.starts}
+          range={range}
+          tint={tint}
+        />
         {/* one agent has no spread to show */}
         <div style={{ width: chartW }}>
           {rounds[0].posteriors.length > 1 && (
@@ -72,6 +80,7 @@ export function RightPanel(props: {
               roundIndex={roundIndex}
               segmentStarts={axis.starts}
               range={range}
+              tint={tint}
             />
           )}
         </div>

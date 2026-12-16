@@ -116,7 +116,7 @@ export function RunPage(props: {
 
   const { segments, calls } = built
   const segment = segments[state.seg]
-  const targetProfile = buildTargetProfile(segment.model)
+  const targetProfile = buildTargetProfile(segment.model, { safety: example.safety })
   const round = segment.rounds[state.round]
   const isLastSegment = state.seg === segments.length - 1
   const atSegmentEnd = state.round === segment.rounds.length - 1

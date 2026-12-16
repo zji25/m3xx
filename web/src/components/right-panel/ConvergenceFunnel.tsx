@@ -31,8 +31,9 @@ export function ConvergenceFunnel(props: {
   roundIndex: number
   segmentStarts: number[]
   range: FRange
+  tint?: (v: number) => string
 }) {
-  const { rounds, roundIndex, segmentStarts, range } = props
+  const { rounds, roundIndex, segmentStarts, range, tint } = props
 
   // the band edges each round
   const lowest = (qs: Q[]) => qs.reduce((a, b) => (parseQ(b) < parseQ(a) ? b : a))
@@ -50,6 +51,7 @@ export function ConvergenceFunnel(props: {
       roundIndex={roundIndex}
       segmentStarts={segmentStarts}
       range={range}
+      tint={tint}
       caption="disagreement band"
       band={({ xFor, yFor }) => {
         // band polygon: the high edge bottom to top, then the low edge back down

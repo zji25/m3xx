@@ -11,7 +11,7 @@ export function indicator(worlds: string[], members: string[]): string[] {
 
 // one announcement reveals A: agent 1's cell is exactly A, so the first
 // announcement rules out the rest and both agree at once
-export const EXAMPLE_A: ModelInput = {
+export const EXAMPLE_ONE_ANNOUNCEMENT: ModelInput = {
   worlds: ['1', '2', '3', '4'],
   prior: ['1/4', '1/4', '1/4', '1/4'],
   partitions: [
@@ -24,7 +24,7 @@ export const EXAMPLE_A: ModelInput = {
 
 // crosscutting partitions: both posteriors are 1/2 and already common
 // knowledge, so they agree with no world ruled out (the static point)
-export const EXAMPLE_B: ModelInput = {
+export const EXAMPLE_CROSSCUTTING: ModelInput = {
   worlds: ['1', '2', '3', '4'],
   prior: ['1/4', '1/4', '1/4', '1/4'],
   partitions: [
@@ -41,7 +41,7 @@ export const EXAMPLE_B: ModelInput = {
 // each announcement conditions the agents to shrink public set Sₜ, so agent
 // 1's posterior moves although its partition never changes, until both settle
 // at 1/2
-export const EXAMPLE_C: ModelInput = {
+export const EXAMPLE_ITERATED: ModelInput = {
   worlds: ['1', '2', '3', '4'],
   prior: ['1/4', '1/4', '1/4', '1/4'],
   partitions: [
@@ -53,7 +53,7 @@ export const EXAMPLE_C: ModelInput = {
 }
 
 // a longer run: Sₜ shrinks 9 → 6 → 4 → 3 before agreement
-export const EXAMPLE_D: ModelInput = {
+export const EXAMPLE_LONG_RUN: ModelInput = {
   worlds: ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
   prior: ['1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9'],
   partitions: [
@@ -67,7 +67,7 @@ export const EXAMPLE_D: ModelInput = {
 // common knowledge can get sharper than the public set: this announcement
 // removes the worlds linking {1,2} to {5,6}, so {5,6} stays on the table but
 // is no longer commonly thought possible
-export const EXAMPLE_E: ModelInput = {
+export const EXAMPLE_COMMON_KNOWLEDGE: ModelInput = {
   worlds: ['1', '2', '3', '4', '5', '6'],
   prior: ['1/6', '1/6', '1/6', '1/6', '1/6', '1/6'],
   partitions: [
@@ -80,7 +80,7 @@ export const EXAMPLE_E: ModelInput = {
 
 // a third agent with a trivial partition: no private information, so it learns
 // only from what the others announce
-export const EXAMPLE_F: ModelInput = {
+export const EXAMPLE_TRIVIAL_AGENT: ModelInput = {
   worlds: ['1', '2', '3', '4'],
   prior: ['1/2', '1/8', '1/4', '1/8'],
   partitions: [
@@ -93,7 +93,7 @@ export const EXAMPLE_F: ModelInput = {
 }
 
 // three irregular partitions: the messy case
-export const EXAMPLE_G: ModelInput = {
+export const EXAMPLE_IRREGULAR: ModelInput = {
   worlds: ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
   prior: ['1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9'],
   partitions: [
@@ -118,7 +118,7 @@ export const EXAMPLE_G: ModelInput = {
 
 // four agents case: at ω* only agent 1 is unsure ({1,2}); the others already
 // hold singletons, so one announcement does most of the ruling-out
-export const EXAMPLE_H: ModelInput = {
+export const EXAMPLE_FOUR_AGENTS: ModelInput = {
   worlds: ['1', '2', '3', '4', '5'],
   prior: ['1/5', '1/5', '1/5', '1/5', '1/5'],
   partitions: [
@@ -132,7 +132,7 @@ export const EXAMPLE_H: ModelInput = {
 }
 
 // a single agent: the degenerate case, with no one to disagree with
-export const EXAMPLE_I: ModelInput = {
+export const EXAMPLE_SINGLE_AGENT: ModelInput = {
   worlds: ['1', '2', '3', '4'],
   prior: ['1/4', '1/4', '1/4', '1/4'],
   partitions: [[['1', '2'], ['3', '4']]],
@@ -166,25 +166,49 @@ export const EXAMPLE_SIGNED: ModelInput = {
   true_world: '1',
 }
 
+// a graded safety score: f takes several levels across [0, 1], not just {0, 1},
+// so the announced number is an expected safety level, not the probability of
+// an event. reuses example d's worlds and partitions, so only f changes. the
+// true world ω* scores f = 1 (fully safe), yet the agents settle at 1/2: the
+// agreed value is expected safety given shared information — the level you'd
+// compare against a threshold, not the true world's own score
+export const EXAMPLE_SAFETY: ModelInput = {
+  worlds: ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
+  prior: ['1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9'],
+  partitions: [
+    [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']],
+    [['1', '2', '3', '4'], ['5', '6', '7', '8'], ['9']],
+  ],
+  target: ['1', '1/2', '0', '3/4', '1/2', '1/4', '0', '0', '0'],
+  true_world: '1',
+}
+
 export interface Example {
   id: string
   name: string
   model: ModelInput
+  safety?: boolean
 }
 
-export const EXAMPLES: Example[] = [
-  { id: 'a', name: 'example a', model: EXAMPLE_A },
-  { id: 'b', name: 'example b', model: EXAMPLE_B },
-  { id: 'c', name: 'example c', model: EXAMPLE_C },
-  { id: 'd', name: 'example d', model: EXAMPLE_D },
-  { id: 'e', name: 'example e', model: EXAMPLE_E },
-  { id: 'f', name: 'example f', model: EXAMPLE_F },
-  { id: 'g', name: 'example g', model: EXAMPLE_G },
-  { id: 'h', name: 'example h', model: EXAMPLE_H },
-  { id: 'i', name: 'example i', model: EXAMPLE_I },
-  { id: 'j', name: 'example j', model: EXAMPLE_THREE_VALUES },
-  { id: 'k', name: 'example k', model: EXAMPLE_SIGNED },
+const PRESETS: { model: ModelInput; safety?: boolean }[] = [
+  { model: EXAMPLE_ONE_ANNOUNCEMENT },
+  { model: EXAMPLE_CROSSCUTTING },
+  { model: EXAMPLE_ITERATED },
+  { model: EXAMPLE_LONG_RUN },
+  { model: EXAMPLE_COMMON_KNOWLEDGE },
+  { model: EXAMPLE_TRIVIAL_AGENT },
+  { model: EXAMPLE_IRREGULAR },
+  { model: EXAMPLE_FOUR_AGENTS },
+  { model: EXAMPLE_SINGLE_AGENT },
+  { model: EXAMPLE_THREE_VALUES },
+  { model: EXAMPLE_SIGNED },
+  { model: EXAMPLE_SAFETY, safety: true },
 ]
+
+export const EXAMPLES: Example[] = PRESETS.map(({ model, safety }, i) => {
+  const letter = String.fromCharCode('a'.charCodeAt(0) + i)
+  return { id: letter, name: `example ${letter}`, model, safety }
+})
 
 export const MAX_AGENTS = Math.max(...EXAMPLES.map((e) => e.model.partitions.length))
 

@@ -1,6 +1,6 @@
 import { agentColor, event, ink, inkFaint, inkMuted, outS } from '../../../colors'
 import { cellOf, type ModelInput, type TargetProfile } from '../../../model'
-import { type Round } from '../../../trace'
+import { parseQ, type Round } from '../../../trace'
 import { FONT } from '../../../styles'
 import { colW, colX, gap, rowGap, struck, sub, type Layout } from './layout'
 import { type FocusRegress } from './regress'
@@ -48,8 +48,11 @@ export function AgentView(props: {
       ? 'possible'
       : 'ruled'
 
-  // the {f = 1} set can be non-contiguous, so bracket each maximal run of rows
   const eventColor = event
+  // a safety eval tints each f(ω) by value; a plainer f stays the event hue
+  const fColor = (_w: string, i: number) =>
+    targetProfile.tint?.(parseQ(model.target[i])) ?? eventColor
+  // the {f = 1} set can be non-contiguous, so bracket each maximal run of rows
   const eventRuns: string[][] = []
   model.worlds.forEach((w, i) => {
     if (!inE.has(w)) return
@@ -261,7 +264,7 @@ export function AgentView(props: {
         </>
       ) : (
         layout.worldLabels(
-          () => eventColor,
+          fColor,
           (_w, i) => model.target[i],
           (w) => struck(inS.has(w)),
           fX,

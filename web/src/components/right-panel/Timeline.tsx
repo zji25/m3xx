@@ -9,6 +9,7 @@ export function Timeline(props: {
   roundIndex: number
   segmentStarts: number[]
   range: FRange
+  tint?: (v: number) => string
 }) {
   return <PosteriorChart {...props} caption="posterior qᵢ,ₜ(ω*)" />
 }

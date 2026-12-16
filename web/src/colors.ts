@@ -22,6 +22,16 @@ export const shiftAccent = `${accent}60`
 // the event every posterior estimates
 export const event = '#4a90d9'
 
+// clamp a number into [0, 1]
+export const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
+
+// a #rrggbb hue with an alpha byte appended, a in [0, 1]: a = 1 is opaque, a =
+// 0 fully transparent
+export const withAlpha = (hex: string, a: number) => {
+  const byte = Math.round(clamp01(a) * 255)
+  return `${hex}${byte.toString(16).padStart(2, '0')}`
+}
+
 // per-agent palette, shared by the stage and timelines so each agent keeps
 // one colour. cycles when agents outnumber hues
 const agentHues = ['#3D737A', '#7A3D5D', '#A59837', '#C86A5F', '#5EC8AD', '#9871A8']
