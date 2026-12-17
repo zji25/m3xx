@@ -257,6 +257,7 @@ export function RunPage(props: {
             segmentIndex={state.seg}
             model={segment.model}
             targetProfile={targetProfile}
+            safety={example.safety}
             round={round}
             currentIndex={state.round}
             focus={state.agent}

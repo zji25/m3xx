@@ -229,6 +229,26 @@ export const EXAMPLE_VECTOR_THREE: ModelInput = {
   true_world: '5',
 }
 
+// a four-coordinate target f = (f₁, f₂, f₃, f₄): an indicator f₁ = 1_A and
+// three graded scores. five worlds, two agents with overlapping windows and
+// ω* = 3 converge over Sₜ 5 → {3, 4} → {3}; too many coordinates for a cube, so
+// the joint view reads them as parallel coordinates
+export const EXAMPLE_VECTOR_FOUR: ModelInput = {
+  worlds: ['1', '2', '3', '4', '5'],
+  prior: ['1/5', '1/5', '1/5', '1/5', '1/5'],
+  partitions: [
+    [['1', '2'], ['3', '4'], ['5']],
+    [['1'], ['2', '3'], ['4', '5']],
+  ],
+  target: vectorTarget(
+    indicator(['1', '2', '3', '4', '5'], ['1', '3', '5']),
+    ['0', '1/4', '1/2', '3/4', '1'],
+    ['1', '1/2', '0', '1/2', '1'],
+    ['1/4', '1/2', '3/4', '1', '0'],
+  ),
+  true_world: '3',
+}
+
 export interface Example {
   id: string
   name: string
@@ -251,6 +271,7 @@ const PRESETS: { model: ModelInput; safety?: boolean }[] = [
   { model: EXAMPLE_SAFETY, safety: true },
   { model: EXAMPLE_VECTOR, safety: true },
   { model: EXAMPLE_VECTOR_THREE, safety: true },
+  { model: EXAMPLE_VECTOR_FOUR, safety: true },
 ]
 
 export const EXAMPLES: Example[] = PRESETS.map(({ model, safety }, i) => {

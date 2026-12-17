@@ -158,33 +158,63 @@ export function buildTargetProfile(
   return { coords }
 }
 
-// one coordinate's clause after the `f` symbol — today's whole-f summary
-function coordSummary(c: CoordProfile): string {
+// one coordinate's codomain: [0, 1] for a safety score, {0, 1} for an
+// indicator, ℚ otherwise
+function coordCodomain(c: CoordProfile): string {
+  switch (c.display.kind) {
+    case 'indicator':
+      return '{0, 1}'
+    case 'safety':
+      return '[0, 1]'
+    case 'signed':
+    case 'valued':
+      return 'ℚ'
+  }
+}
+
+// a vector coordinate's clause: its event A, its interval, or its value set. a
+// safety score is continuous, so it shows the interval with no value list
+function coordClause(c: CoordProfile): string {
   switch (c.display.kind) {
     case 'indicator':
       return `= 1_A, A = ${asSet(c.display.A)}`
     case 'safety':
-      return `: Ω → [0, 1], f(ω) ∈ ${asSet(c.values)}`
+      return '∈ [0, 1]'
     case 'signed':
     case 'valued':
-      return `: Ω → ℚ, f(ω) ∈ ${asSet(c.values)}`
+      return `∈ ${asSet(c.values)}`
   }
 }
 
-// the value-set clause of one coordinate, for the vector summary
-function coordClause(c: CoordProfile): string {
-  return c.display.kind === 'safety'
-    ? `∈ [0, 1] ${asSet(c.values)}`
-    : `∈ ${asSet(c.values)}`
+// a scalar target's clause: f whole, not a subscripted fⱼ. a safety score is
+// wholly its codomain, so its clause is empty
+function scalarClause(c: CoordProfile): string {
+  switch (c.display.kind) {
+    case 'indicator':
+      return `f = 1_A, A = ${asSet(c.display.A)}`
+    case 'safety':
+      return ''
+    case 'signed':
+    case 'valued':
+      return `f(ω) ∈ ${asSet(c.values)}`
+  }
 }
 
-// the clause after the `f` symbol, shared so the top bar and conversation
-// header never drift. k = 1 reads exactly as the scalar target; a vector lists
-// its coordinates by value set
-export function targetSummary(targetProfile: TargetProfile): string {
+// the target on two lines: a signature giving f's codomain, and a coordinate
+// line naming each fⱼ's event or value set. `coords` is empty when the
+// signature says it all
+export interface TargetSummary {
+  signature: string
+  coords: string
+}
+
+export function targetSummary(targetProfile: TargetProfile): TargetSummary {
   const { coords } = targetProfile
-  if (coords.length === 1) return coordSummary(coords[0])
+  if (coords.length === 1) {
+    const c = coords[0]
+    return { signature: `: Ω → ${coordCodomain(c)}`, coords: scalarClause(c) }
+  }
   const k = coords.length
   const parts = coords.map((c, i) => `f${sub(i + 1)} ${coordClause(c)}`)
-  return `: Ω → ℚ${sup(k)}, ${parts.join('; ')}`
+  return { signature: `: Ω → ℚ${sup(k)}`, coords: parts.join('; ') }
 }

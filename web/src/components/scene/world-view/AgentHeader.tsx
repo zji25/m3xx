@@ -44,7 +44,7 @@ export function AgentHeader(props: {
       >
         <span style={{ textAlign: 'right' }}>qᵢ,ₜ(ω)</span>
         <span>=</span>
-        <span style={{ textAlign: 'left' }}>E[{f} | Pᵢ(ω) ∩ Sₜ]</span>
+        <span style={{ textAlign: 'left' }}>E[{f}(ω) | Pᵢ(ω) ∩ Sₜ]</span>
         <span />
         <span>=</span>
         <span

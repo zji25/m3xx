@@ -30,6 +30,8 @@ export function Conversation(props: {
   segments: Segment[]
   segmentIndex: number
   currentIndex: number
+  // read a [0, 1]-valued f as a degree of safety
+  safety?: boolean
   // the prior/ω gutter width: announcements shift right by it so each speaker's
   // block sits under its column in the stage, which begins past that gutter
   columnInset: number
@@ -38,13 +40,14 @@ export function Conversation(props: {
   // drop every shift and rewind segment 0 to its first round
   onRevertAll: () => void
 }) {
-  const { segments, segmentIndex, currentIndex, columnInset } = props
+  const { segments, segmentIndex, currentIndex, columnInset, safety } = props
   const { onResetShiftsFrom, onRevertAll } = props
   const tiny = { fontSize: `${logDetailSize}px` } as const
 
   const renderSegment = (seg: Segment, segIdx: number) => {
     const { model, rounds, agreed, shifts } = seg
-    const targetProfile = buildTargetProfile(model)
+    const targetProfile = buildTargetProfile(model, { safety })
+    const target = targetSummary(targetProfile)
     const isCurrent = segIdx === segmentIndex
     const shown = isCurrent ? rounds.slice(0, currentIndex + 1) : rounds
     const round0 = rounds[0]
@@ -158,8 +161,11 @@ export function Conversation(props: {
             )}
           </div>
           <div style={tiny}>
-            target <span style={{ color: event }}>f</span>{' '}
-            {targetSummary(targetProfile)}, shared prior p over{' '}
+            target <span style={{ color: event }}>f</span> {target.signature}
+          </div>
+          {target.coords && <div style={tiny}>{target.coords}</div>}
+          <div style={tiny}>
+            shared prior p over{' '}
             {round0.public_set.length === model.worlds.length ? 'S₀ = Ω =' : 'S₀ ='}{' '}
             {asSet(round0.public_set)}
           </div>

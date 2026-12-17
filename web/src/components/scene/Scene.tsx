@@ -46,6 +46,8 @@ export function Scene(props: {
   segmentIndex: number
   model: ModelInput
   targetProfile: TargetProfile
+  // read a [0, 1]-valued f as a degree of safety
+  safety?: boolean
   round: Round
   currentIndex: number
   focus: number | null
@@ -59,7 +61,8 @@ export function Scene(props: {
   onResetShiftsFrom: (seg: number) => void
   onRevertAll: () => void
 }) {
-  const { frameWidth, segments, segmentIndex, model, targetProfile, round, currentIndex } = props
+  const { frameWidth, segments, segmentIndex, model, targetProfile, safety, round, currentIndex } =
+    props
   const { focus, depth, coord, canShift } = props
   const { onToggleFocus, onSetDepth, onSelectCoord, onApplyShift } = props
   const { onResetShiftsFrom, onRevertAll } = props
@@ -213,6 +216,7 @@ export function Scene(props: {
             segments={segments}
             segmentIndex={segmentIndex}
             currentIndex={currentIndex}
+            safety={safety}
             // the prior/ω gutter width, so each announcement sits under its
             // column in the stage above
             columnInset={leftW - 5}

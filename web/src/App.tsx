@@ -10,7 +10,7 @@ function App() {
 
   const page = route.path === '/about' ? 'about' : 'run'
   // the bar's summary is the picked preset, not a recomputed trace
-  const model = page === 'run' ? exampleById(route.params.ex).model : undefined
+  const example = page === 'run' ? exampleById(route.params.ex) : undefined
 
   return (
     <main
@@ -22,7 +22,7 @@ function App() {
         overflow: 'hidden',
       }}
     >
-      <TopBar model={model} page={page} />
+      <TopBar model={example?.model} safety={example?.safety} page={page} />
 
       {page === 'about' ? (
         <AboutPage />

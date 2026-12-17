@@ -4,15 +4,22 @@ import { FONT } from '../styles'
 
 // top bar: the app name (also the nav) and the model summary. the summary is
 // optional so pages with no model still render
-export function TopBar(props: { model?: ModelInput; page: string }) {
-  const { model, page } = props
+export function TopBar(props: { model?: ModelInput; safety?: boolean; page: string }) {
+  const { model, safety, page } = props
 
-  const summary = model ? (
-    <>
-      <span style={{ color: event }}>f {targetSummary(buildTargetProfile(model))}</span>
-      <span style={{ marginLeft: '2ch' }}>&omega;* = {model.true_world}</span>
-    </>
-  ) : null
+  const target = model ? targetSummary(buildTargetProfile(model, { safety })) : null
+
+  // the model summary: f's signature with ω* beside it, its coordinate line below
+  const summary =
+    model && target ? (
+      <div style={{ marginLeft: 'auto', textAlign: 'right', lineHeight: 1.3 }}>
+        <div>
+          <span style={{ marginLeft: '2ch' }}>&omega;* = {model.true_world}</span>
+          <span style={{ color: event }}> f {target.signature}</span>
+        </div>
+        {target.coords && <div style={{ color: event }}>{target.coords}</div>}
+      </div>
+    ) : null
 
   const href = page === 'about' ? '#/' : '#/about'
 
@@ -32,7 +39,7 @@ export function TopBar(props: { model?: ModelInput; page: string }) {
         <b>m3xx</b>
       </a>
 
-      {summary && <span style={{ marginLeft: 'auto' }}>{summary}</span>}
+      {summary}
     </div>
   )
 }
