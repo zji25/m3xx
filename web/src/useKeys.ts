@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react'
+import { tinykeys } from 'tinykeys'
 
 // use cmd / ctrl
 const onMac = /mac/i.test(navigator.userAgent)
 
-// glyphs for the keys these handlers bind. command is cmd on mac, ctrl
-// elsewhere, matching hasCommandModifier below
+// glyphs for the keys these handlers bind; command is cmd on mac, ctrl else
 export const KEY = {
   up: '\u25b4',
   down: '\u25be',
@@ -13,7 +13,7 @@ export const KEY = {
   command: onMac ? '\u2318' : '\u2303',
 } as const
 
-// a keystroke aimed at a form field, which should keep its native behaviour
+// a keystroke in a form field, which keeps its native behaviour
 function inFormField(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null
   return !!(
@@ -25,14 +25,8 @@ function inFormField(e: KeyboardEvent): boolean {
   )
 }
 
-// the platform's command modifier: cmd on mac, ctrl elsewhere. qualifies a
-// chord so it never collides with a plain-key binding
-function hasCommandModifier(e: KeyboardEvent): boolean {
-  return onMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey
-}
-
-// run a handler on each window keydown, skipping modifier combos and focused
-// form fields. preventDefault when the handler returns true (consumed the key)
+// handle each plain keydown outside form fields; preventDefault when the
+// handler returns true (consumed the key)
 export function useKeyDown(handler: (e: KeyboardEvent) => boolean) {
   const ref = useRef(handler)
   ref.current = handler
@@ -47,60 +41,48 @@ export function useKeyDown(handler: (e: KeyboardEvent) => boolean) {
   }, [])
 }
 
-// bind arrow keys to per-direction handlers. each call site names the physical
-// key, so what a key does is read off directly with no prev/next convention to
-// invert. a direction with no handler is left alone (not consumed)
-export function useArrowKeys(opts: {
+// per-direction handlers; a direction with no handler is left alone
+interface DirectionKeys {
   onLeft?: () => void
   onRight?: () => void
   onUp?: () => void
   onDown?: () => void
-}) {
-  useKeyDown((e) => {
-    const handler = {
-      ArrowLeft: opts.onLeft,
-      ArrowRight: opts.onRight,
-      ArrowUp: opts.onUp,
-      ArrowDown: opts.onDown,
-    }[e.key]
-    if (!handler) return false
-    handler()
-    return true
-  })
 }
 
-// bind command + arrow keys (cmd on mac, ctrl elsewhere) to per-direction
-// handlers, a chord distinct from a plain-arrow binding. a direction with no
-// handler is left alone
-export function useCommandArrowKeys(opts: {
-  onLeft?: () => void
-  onRight?: () => void
-  onUp?: () => void
-  onDown?: () => void
-}) {
+// bind the arrow keys under an optional modifier, skipping form fields.
+// "$mod" is cmd on mac, ctrl elsewhere, exact-matched so a chord stays
+// distinct from a plain arrow. each call site names the physical key
+function useDirectionKeys(prefix: '' | '$mod+', opts: DirectionKeys) {
   const ref = useRef(opts)
   ref.current = opts
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!hasCommandModifier(e) || e.altKey || e.shiftKey) return
+    const bind = (pick: (o: DirectionKeys) => (() => void) | undefined) => (e: KeyboardEvent) => {
       if (inFormField(e)) return
-      const handler = {
-        ArrowLeft: ref.current.onLeft,
-        ArrowRight: ref.current.onRight,
-        ArrowUp: ref.current.onUp,
-        ArrowDown: ref.current.onDown,
-      }[e.key]
+      const handler = pick(ref.current)
       if (!handler) return
       e.preventDefault()
       handler()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
+    return tinykeys(window, {
+      [`${prefix}ArrowLeft`]: bind((o) => o.onLeft),
+      [`${prefix}ArrowRight`]: bind((o) => o.onRight),
+      [`${prefix}ArrowUp`]: bind((o) => o.onUp),
+      [`${prefix}ArrowDown`]: bind((o) => o.onDown),
+    })
+  }, [prefix])
 }
 
-// trigger a selection with the number keys: each key picks the item at its
-// position, up to count. keys past count are ignored
+// plain arrow keys
+export function useArrowKeys(opts: DirectionKeys) {
+  useDirectionKeys('', opts)
+}
+
+// command + arrow keys (cmd on mac, ctrl elsewhere)
+export function useCommandArrowKeys(opts: DirectionKeys) {
+  useDirectionKeys('$mod+', opts)
+}
+
+// pick the item at a number key's position, up to count; keys past it ignored
 export function useNumberKeys(count: number, onSelect: (index: number) => void) {
   useKeyDown((e) => {
     if (e.key.length !== 1 || e.key < '1' || e.key > '9') return false

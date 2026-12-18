@@ -226,7 +226,7 @@ export function withDepth(
   }
 }
 
-// the last run view, restored for a bare `#/` with no params
+// the last run view, restored for a bare visit with no params
 export function saveRunState(state: RunState): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))

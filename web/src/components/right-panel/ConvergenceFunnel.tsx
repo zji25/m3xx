@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { Area, LinePath } from '@visx/shape'
 
 import { chartGeom, segmentBoundaryY, segmentRule } from '../../chart'
 import { agentColor, ink, inkFaint, line } from '../../colors'
@@ -26,7 +27,7 @@ const spreadQ = (lo: Q, hi: Q): Q => {
 }
 
 // the posteriors qᵢ,ₜ(ω*) by round over one coordinate fⱼ, read for agreement:
-// a polyline per agent, a grey band between the lowest and highest posterior
+// a line per agent, a grey band between the lowest and highest posterior
 // that collapses to a line once they agree, and a bracket giving the spread Δ
 export function ConvergenceFunnel(props: {
   rounds: Round[]
@@ -57,12 +58,6 @@ export function ConvergenceFunnel(props: {
   const xLo = xFor(parseQ(lo))
   const xHi = xFor(parseQ(hi))
   const below = by < h / 2
-
-  // band polygon: the high edge bottom to top, then the low edge back down
-  const bandPoints = [
-    ...edges.map((e, i) => `${xFor(parseQ(e.hi))},${yFor(i)}`),
-    ...edges.map((e, i) => `${xFor(parseQ(e.lo))},${yFor(i)}`).reverse(),
-  ].join(' ')
 
   return (
     <div>
@@ -119,17 +114,28 @@ export function ConvergenceFunnel(props: {
         })}
 
         {/* the disagreement band, behind the agent lines */}
-        {hasSpread && <polygon points={bandPoints} fill={ink} fillOpacity={0.12} stroke="none" />}
+        {hasSpread && (
+          <Area
+            data={edges}
+            y={(_, i) => yFor(i)}
+            x0={(e) => xFor(parseQ(e.lo))}
+            x1={(e) => xFor(parseQ(e.hi))}
+            fill={ink}
+            fillOpacity={0.12}
+            stroke="none"
+          />
+        )}
 
         {Array.from({ length: numAgents }, (_, agent) => (
-          <polyline
+          <LinePath
             key={agent}
+            data={rounds}
+            x={(r) => xFor(parseQ(r.posteriors[agent][coord]))}
+            y={(_, i) => yFor(i)}
             fill="none"
             stroke={agentColor(agent, numAgents)}
             strokeWidth={2.5}
-            points={rounds
-              .map((r, i) => `${xFor(parseQ(r.posteriors[agent][coord]))},${yFor(i)}`)
-              .join(' ')}
+            strokeLinecap="butt"
           />
         ))}
 

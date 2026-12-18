@@ -1,3 +1,5 @@
+import { formatHex, formatHex8, interpolate, rgb } from 'culori'
+
 // neutral dark-theme tones: an ink ramp plus the surface
 export const ink = '#cccccc' // primary text
 export const inkDim = '#9a9a9a' // secondary emphasis
@@ -32,12 +34,9 @@ export const eventLoss = '#d98b4a'
 // clamp a number into [0, 1]
 export const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
 
-// a #rrggbb hue with an alpha byte appended, a in [0, 1]: a = 1 is opaque, a =
-// 0 fully transparent
-export const withAlpha = (hex: string, a: number) => {
-  const byte = Math.round(clamp01(a) * 255)
-  return `${hex}${byte.toString(16).padStart(2, '0')}`
-}
+// a hue with alpha a in [0, 1]: 1 opaque, 0 transparent
+export const withAlpha = (hex: string, a: number) =>
+  formatHex8({ ...rgb(hex)!, alpha: clamp01(a) })
 
 // per-agent palette, shared by the stage and timelines so each agent keeps
 // one colour. cycles when agents outnumber hues
@@ -65,30 +64,15 @@ export function applyTheme(root: HTMLElement = document.documentElement) {
   }
 }
 
-// a linear blend between two #rrggbb hues, t in [0, 1]: t = 0 is `from`, t = 1
-// is `to`
-export const mix = (from: string, to: string, t: number) => {
-  const k = clamp01(t)
-  const a = parseInt(from.slice(1), 16)
-  const b = parseInt(to.slice(1), 16)
-  const chan = (shift: number) => {
-    const x = (a >> shift) & 255
-    const y = (b >> shift) & 255
-    return Math.round(x + k * (y - x))
-  }
-  const hex2 = (c: number) => c.toString(16).padStart(2, '0')
-  return `#${hex2(chan(16))}${hex2(chan(8))}${hex2(chan(0))}`
-}
+// a linear sRGB blend of two hues, t in [0, 1]: 0 is `from`, 1 is `to`
+export const mix = (from: string, to: string, t: number) =>
+  formatHex(interpolate([from, to], 'rgb')(clamp01(t)))
 
-// mix a hue toward its own grey by `keep` in [0, 1]: keep = 1 leaves the
-// colour untouched, keep = 0 collapses it to its luminance grey
+// fade a hue toward its own rec. 601 luma grey; keep in [0, 1]: 1 untouched,
+// 0 full grey
 export const desaturate = (hex: string, keep: number) => {
-  const n = parseInt(hex.slice(1), 16)
-  const r = (n >> 16) & 255
-  const g = (n >> 8) & 255
-  const b = n & 255
-  const grey = 0.299 * r + 0.587 * g + 0.114 * b
-  const mix = (c: number) => Math.round(grey + keep * (c - grey))
-  const hex2 = (c: number) => c.toString(16).padStart(2, '0')
-  return `#${hex2(mix(r))}${hex2(mix(g))}${hex2(mix(b))}`
+  const c = rgb(hex)!
+  const grey = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
+  const toward = (x: number) => grey + keep * (x - grey)
+  return formatHex({ mode: 'rgb', r: toward(c.r), g: toward(c.g), b: toward(c.b) })
 }

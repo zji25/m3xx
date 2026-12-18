@@ -1,6 +1,5 @@
-// todo: revisit custom hook vs wouter if routes grow or nest
-
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback } from 'react'
+import { useLocation, useSearch } from 'wouter'
 
 // a page path and its query params
 export interface Route {
@@ -18,41 +17,29 @@ export type Navigate = (
   options?: NavigateOptions,
 ) => void
 
-// "#/", "#/about", "#/?ex=a&round=2" -> { path, params }
-function parseHash(hash: string): Route {
-  const raw = hash.replace(/^#/, '')
-  const [rawPath, query = ''] = raw.split('?')
+// the query string as a plain param map
+function paramsOf(search: string): Record<string, string> {
   const params: Record<string, string> = {}
-  new URLSearchParams(query).forEach((value, key) => {
+  new URLSearchParams(search).forEach((value, key) => {
     params[key] = value
   })
-  return { path: rawPath || '/', params }
+  return params
 }
 
-// "/about", "/" + { ex: a, round: 2 } -> "#/about", "#/?ex=a&round=2"
-function buildHash(path: string, params?: Record<string, string>): string {
+// a path and params as one location, e.g. "/" + { round: 2 } -> "/?round=2"
+function toLocation(path: string, params?: Record<string, string>): string {
   const query = params ? new URLSearchParams(params).toString() : ''
-  return `#${path}${query ? `?${query}` : ''}`
+  return query ? `${path}?${query}` : path
 }
 
+// the current page path and query params, with a navigate that writes both
 export function useRoute(): { route: Route; navigate: Navigate } {
-  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash))
-
-  useEffect(() => {
-    const onHashChange = () => setRoute(parseHash(window.location.hash))
-    window.addEventListener('hashchange', onHashChange)
-    return () => window.removeEventListener('hashchange', onHashChange)
-  }, [])
-
-  const navigate = useCallback<Navigate>((path, params, options) => {
-    const hash = buildHash(path, params)
-    if (options?.replace) {
-      window.history.replaceState(null, '', hash)
-      setRoute(parseHash(hash))
-    } else {
-      window.location.hash = hash
-    }
-  }, [])
-
+  const [path, setLocation] = useLocation()
+  const search = useSearch()
+  const route: Route = { path: path || '/', params: paramsOf(search) }
+  const navigate = useCallback<Navigate>(
+    (to, params, options) => setLocation(toLocation(to, params), { replace: options?.replace }),
+    [setLocation],
+  )
   return { route, navigate }
 }

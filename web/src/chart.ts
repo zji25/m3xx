@@ -1,3 +1,5 @@
+import { scaleLinear } from '@visx/scale'
+
 import { shiftAccent } from './colors'
 import type { Round } from './trace'
 
@@ -16,10 +18,14 @@ export function chartGeom(rounds: Round[], range: { lo: number; hi: number } = {
   const pad = 26
   const maxRound = rounds.length - 1
   const { lo, hi } = range
-  const span = hi === lo ? 1 : hi - lo
-  const xFor = (v: number) => pad + ((v - lo) / span) * (w - 2 * pad)
-  const yFor = (r: number) =>
-    maxRound === 0 ? h - pad : h - pad - (r * (h - 2 * pad)) / maxRound
+  const xFor = scaleLinear({
+    domain: [lo, hi === lo ? lo + 1 : hi],
+    range: [pad, w - pad],
+  })
+  const yFor =
+    maxRound === 0
+      ? () => h - pad
+      : scaleLinear({ domain: [0, maxRound], range: [h - pad, pad] })
   return { w, h, pad, maxRound, lo, hi, numAgents: rounds[0].posteriors.length, xFor, yFor }
 }
 

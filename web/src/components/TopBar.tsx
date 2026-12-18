@@ -1,3 +1,5 @@
+import { Link } from 'wouter'
+
 import { buildTargetProfile, targetSummary, type ModelInput } from '../model'
 import { event, line } from '../colors'
 import { FONT } from '../styles'
@@ -21,7 +23,7 @@ export function TopBar(props: { model?: ModelInput; safety?: boolean; page: stri
       </div>
     ) : null
 
-  const href = page === 'about' ? '#/' : '#/about'
+  const href = page === 'about' ? '/' : '/about'
 
   return (
     <div
@@ -35,9 +37,9 @@ export function TopBar(props: { model?: ModelInput; safety?: boolean; page: stri
         flexShrink: 0,
       }}
     >
-      <a href={href} style={{ color: 'inherit', textDecoration: 'none' }}>
+      <Link href={href} style={{ color: 'inherit', textDecoration: 'none' }}>
         <b>m3xx</b>
-      </a>
+      </Link>
 
       {summary}
     </div>
