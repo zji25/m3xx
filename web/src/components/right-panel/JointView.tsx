@@ -1,7 +1,7 @@
 import { Suspense, lazy } from 'react'
 
-import type { CoordProfile } from '../../model'
-import type { Round } from '../../trace'
+import type { CoordProfile } from '../../model/model'
+import type { Round } from '../../model/trace'
 
 // the joint view of a vector target f: Ω → ℚᵏ: the agents' posteriors read
 // together, agreement the one point they all land on — invented for this

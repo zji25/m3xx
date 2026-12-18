@@ -1,4 +1,4 @@
-import { surfaceRaised } from '../colors'
+import { surfaceRaised } from '../lib/colors'
 import { FONT } from '../styles'
 
 export function AboutPage() {

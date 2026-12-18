@@ -1,5 +1,5 @@
-import { cellOf, type ModelInput } from '../../../model'
-import { maxDepthOf, sub, type Round } from '../../../trace'
+import { cellOf, type ModelInput } from '../../../model/model'
+import { maxDepthOf, sub, type Round } from '../../../model/trace'
 
 // one world in the focused agent's knowledge regress out from ω*
 export type RegressStep = {

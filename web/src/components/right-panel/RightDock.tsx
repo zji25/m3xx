@@ -1,6 +1,6 @@
 import type { PointerEvent, ReactNode } from 'react'
 
-import { accent, inkMuted, line, surface, withAlpha } from '../../colors'
+import { accent, inkMuted, line, surface, withAlpha } from '../../lib/colors'
 import { chartWidth } from '../../chart'
 import { FONT } from '../../styles'
 

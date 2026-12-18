@@ -1,7 +1,7 @@
 import { scaleLinear } from '@visx/scale'
 
-import { shiftAccent } from './colors'
-import type { Round } from './trace'
+import { shiftAccent } from './lib/colors'
+import type { Round } from './model/trace'
 
 // the dashed rule marking a segment boundary — a ground shift
 export const segmentRule = { stroke: shiftAccent, strokeDasharray: '2 2' } as const

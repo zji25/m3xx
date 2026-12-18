@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import init, { Engine, applyShift as applyShiftWasm, run_json } from './wasm/engine'
+import init, { Engine, applyShift as applyShiftWasm, run_json } from '../wasm/engine'
 import type { ModelInput } from './model'
 import type { Shift } from './shift'
 import type { Round, StateInput, Trace } from './trace'

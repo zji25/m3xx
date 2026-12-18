@@ -1,5 +1,5 @@
-import { exampleById } from './examples'
-import { useRoute } from './useRoute'
+import { exampleById } from './model/examples'
+import { useRoute } from './lib/useRoute'
 import { TopBar } from './components/TopBar'
 import { RunPage } from './pages/RunPage'
 import { AboutPage } from './pages/AboutPage'

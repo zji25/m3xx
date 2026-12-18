@@ -2,9 +2,9 @@ import type { ReactNode } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { Html, Line, OrbitControls } from '@react-three/drei'
 
-import { agentColor, event, ink, inkFaint, inkMuted, withAlpha } from '../../colors'
-import type { CoordProfile } from '../../model'
-import { parseQ, sub, type Round } from '../../trace'
+import { agentColor, event, ink, inkFaint, inkMuted, withAlpha } from '../../lib/colors'
+import type { CoordProfile } from '../../model/model'
+import { parseQ, sub, type Round } from '../../model/trace'
 import { FONT } from '../../styles'
 
 // the lit, orbit-rotatable joint view for k = 2 and k = 3, split into its own

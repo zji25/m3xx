@@ -1,9 +1,10 @@
-import { event, ink, inkMuted } from '../../colors'
-import { type ModelInput, type TargetProfile } from '../../model'
-import { sub, type Round } from '../../trace'
+import { event, ink, inkMuted } from '../../lib/colors'
+import { type ModelInput, type TargetProfile } from '../../model/model'
+import { sub, type Round } from '../../model/trace'
 import type { RoundAxis } from '../../runState'
-import type { EngineCall } from '../../useEngine'
+import type { EngineCall } from '../../model/useEngine'
 import { FONT, placeholderStyle } from '../../styles'
+import { valueTint } from '../../tint'
 import { ConvergenceFunnel } from './ConvergenceFunnel'
 import { JointView } from './JointView'
 import { ChainView } from './ChainView'
@@ -93,7 +94,7 @@ export function RightPanel(props: {
                 segmentStarts={axis.starts}
                 coord={j}
                 range={cp.range}
-                tint={cp.tint}
+                tint={valueTint(cp.range)}
               />
             </div>
           )

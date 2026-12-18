@@ -1,7 +1,7 @@
 import { Link } from 'wouter'
 
-import { buildTargetProfile, targetSummary, type ModelInput } from '../model'
-import { event, line } from '../colors'
+import { buildTargetProfile, targetSummary, type ModelInput } from '../model/model'
+import { event, line } from '../lib/colors'
 import { FONT } from '../styles'
 
 // top bar: the app name (also the nav) and the model summary. the summary is

@@ -1,6 +1,6 @@
-import { ink, inkFaint, inkMuted, surface } from '../../colors'
-import type { ModelInput } from '../../model'
-import type { Round } from '../../trace'
+import { ink, inkFaint, inkMuted, surface } from '../../lib/colors'
+import type { ModelInput } from '../../model/model'
+import type { Round } from '../../model/trace'
 import { FONT } from '../../styles'
 
 // worlds as dots; a link between two dots whenever some agent can't tell them

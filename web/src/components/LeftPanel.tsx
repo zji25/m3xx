@@ -1,5 +1,5 @@
-import { accent, line } from '../colors'
-import { KEY, useCommandArrowKeys } from '../useKeys'
+import { accent, line } from '../lib/colors'
+import { KEY, useCommandArrowKeys } from '../lib/useKeys'
 import { FONT, selectedControl } from '../styles'
 import { KeyHint, PairHint } from './KeyHint'
 

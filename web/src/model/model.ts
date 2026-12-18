@@ -1,6 +1,5 @@
 // the model input format (see engine/src/model.rs) and helpers over it
 
-import { event, eventLoss, withAlpha } from './colors'
 import { parseQ, sub, sup } from './trace'
 
 export interface ModelInput {
@@ -100,31 +99,13 @@ function classifyDisplay(
   return { kind: 'valued' }
 }
 
-// how strongly |v| tints, in [0, 1]: |v| against the range's largest, zero
-// transparent and either extreme full
-export function tintWeight(range: FRange, v: number): number {
-  const scale = Math.max(Math.abs(range.lo), Math.abs(range.hi))
-  return scale === 0 ? 0 : Math.abs(v) / scale
-}
-
-export const tintHue = (v: number): string => (v < 0 ? eventLoss : event)
-
-// a value → colour tint shared by the f(ω) column and the charts: the sign
-// picks the hue, |v| the alpha
-export function valueTint(range: FRange): (v: number) => string {
-  return (v) => withAlpha(tintHue(v), tintWeight(range, v))
-}
-
 // one coordinate's descriptor: how fⱼ reads on screen, built once and read,
-// never recomputed, by every surface that shows that coordinate
+// never recomputed, by every surface that shows that coordinate. the colour
+// wash a surface paints from its range is a view concern (see tint)
 export interface CoordProfile {
   range: FRange
   values: string[]
   display: TargetDisplay
-  // fⱼ's base hue; a signed f tints its negative side in the loss hue
-  hue: string
-  // the posterior wash: |v| sets the alpha, the sign the hue
-  tint: (v: number) => string
 }
 
 // the descriptor of the whole target f: Ω → ℚᵏ, one CoordProfile per
@@ -142,10 +123,7 @@ function buildCoordProfile(
   const values = distinctFValues(column)
   const range = fRange(column)
   const display = classifyDisplay(model, coord, values, range, opts)
-  // one base hue for every reading, for now
-  const hue = event
-  const tint = valueTint(range)
-  return { range, values, display, hue, tint }
+  return { range, values, display }
 }
 
 export function buildTargetProfile(

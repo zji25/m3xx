@@ -1,5 +1,5 @@
-import { inkMuted } from '../../colors'
-import type { EngineCall } from '../../useEngine'
+import { inkMuted } from '../../lib/colors'
+import type { EngineCall } from '../../model/useEngine'
 import { FONT } from '../../styles'
 
 // json with two-space indents, except that an array of primitives sits on

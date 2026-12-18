@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react'
 
-import { accent, errorInk, ink, inkMuted, line, surface } from '../../colors'
-import { asSet, type ModelInput } from '../../model'
-import type { Shift } from '../../shift'
+import { accent, errorInk, ink, inkMuted, line, surface } from '../../lib/colors'
+import { asSet, type ModelInput } from '../../model/model'
+import type { Shift } from '../../model/shift'
 import { FONT, panelBox, selectedControl, shiftHintSize } from '../../styles'
 
 export type ShiftKind = Shift['kind']

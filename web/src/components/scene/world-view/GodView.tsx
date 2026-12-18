@@ -1,6 +1,6 @@
-import { accent, ink, inkMuted, surface } from '../../../colors'
-import { type ModelInput } from '../../../model'
-import { parseQ } from '../../../trace'
+import { accent, ink, inkMuted, surface } from '../../../lib/colors'
+import { type ModelInput } from '../../../model/model'
+import { parseQ } from '../../../model/trace'
 import { FONT } from '../../../styles'
 import { absGlyph, godStroke, headerH, omegaX, priorGlyphX, priorW, rowGap, type Layout } from './layout'
 

@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react'
 
-import { asSet, buildTargetProfile, cellOf, targetSummary } from '../../model'
-import { accent, event, inkMuted, shiftAccent } from '../../colors'
-import { describeShifts, type Segment } from '../../shift'
-import { formatVector, sameVector, type Round } from '../../trace'
+import { asSet, buildTargetProfile, cellOf, targetSummary } from '../../model/model'
+import { accent, event, inkMuted, shiftAccent } from '../../lib/colors'
+import { describeShifts, type Segment } from '../../model/shift'
+import { formatVector, sameVector, type Round } from '../../model/trace'
 import { FONT, logDetailSize, panelBox } from '../../styles'
 import { colW, gap } from './world-view/layout'
 

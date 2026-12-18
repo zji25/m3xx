@@ -1,8 +1,8 @@
 import { Fragment } from 'react'
 
-import { accent, agentColor, event, ink, inkMuted, surface } from '../../../colors'
-import { type ModelInput } from '../../../model'
-import { sub, type Round } from '../../../trace'
+import { accent, agentColor, event, ink, inkMuted, surface } from '../../../lib/colors'
+import { type ModelInput } from '../../../model/model'
+import { sub, type Round } from '../../../model/trace'
 import { FONT, selectedControl } from '../../../styles'
 import { KeyHint } from '../../KeyHint'
 import { absGlyph, colW, gap, leftW, omegaX, rowGap, type Layout } from './layout'

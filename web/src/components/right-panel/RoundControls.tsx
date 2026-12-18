@@ -1,8 +1,8 @@
 import { chartGeom, segmentBoundaryY, segmentRule } from '../../chart'
-import { accent, ink } from '../../colors'
-import type { Round } from '../../trace'
+import { accent, ink } from '../../lib/colors'
+import type { Round } from '../../model/trace'
 import type { RoundAxis } from '../../runState'
-import { KEY, useArrowKeys } from '../../useKeys'
+import { KEY, useArrowKeys } from '../../lib/useKeys'
 import { FONT } from '../../styles'
 import { PairHint } from '../KeyHint'
 

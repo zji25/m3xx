@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react'
 
-import type { ModelInput, TargetProfile } from '../../model'
-import { nextWorldLabel, type Segment, type Shift } from '../../shift'
-import type { Round } from '../../trace'
+import type { ModelInput, TargetProfile } from '../../model/model'
+import { nextWorldLabel, type Segment, type Shift } from '../../model/shift'
+import type { Round } from '../../model/trace'
 import { FONT, panelBox, placeholderStyle } from '../../styles'
 import { WorldView } from './world-view/WorldView'
 import type { GodViewShiftEdit } from './world-view/GodView'
 import { leftW, stageWidth } from './world-view/layout'
 import { Conversation } from './Conversation'
 import { ShiftPanel, type AddWorldDraft, type ShiftKind } from './ShiftPanel'
-import { useKeyDown } from '../../useKeys'
+import { useKeyDown } from '../../lib/useKeys'
 
 interface ShiftDraft {
   model: ModelInput

@@ -1,8 +1,8 @@
 import { type CSSProperties, type ReactNode } from 'react'
 
-import { agentColor, ink, line } from '../../../colors'
-import { cellOf, type ModelInput, type TargetProfile } from '../../../model'
-import { parseQ, type Round } from '../../../trace'
+import { agentColor, ink, line } from '../../../lib/colors'
+import { cellOf, type ModelInput, type TargetProfile } from '../../../model/model'
+import { parseQ, type Round } from '../../../model/trace'
 import { FONT } from '../../../styles'
 
 // stage geometry: the left region (prior gutter + ω labels) then one

@@ -1,10 +1,11 @@
 // the run view's state: which example, segment, round, focused agent and lens
 // depth
 
-import { clampRound, exampleById, type Example } from './examples'
-import { arity, type ModelInput } from './model'
-import type { Segment, Shift } from './shift'
-import { maxDepthOf, type Round } from './trace'
+import { clampRound, exampleById, type Example } from './model/examples'
+import { arity, type ModelInput } from './model/model'
+import type { Segment, Shift } from './model/shift'
+import { maxDepthOf, type Round } from './model/trace'
+import { readJson, readLocal, removeLocal, writeJson, writeLocal } from './lib/storage'
 
 // the whole run view in one object. `seg` selects a run segment and `round` is
 // within that segment. `agent` is null for god's view; `depth` is Infinity for
@@ -228,77 +229,51 @@ export function withDepth(
 
 // the last run view, restored for a bare visit with no params
 export function saveRunState(state: RunState): void {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-  } catch {
-    // storage may be blocked; the url still carries the state
-  }
+  writeJson(STORAGE_KEY, state)
 }
 
 export function loadSavedRunState(): RunState | null {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (raw === null) return null
-    const value = JSON.parse(raw) as {
-      ex?: unknown
-      seg?: unknown
-      round?: unknown
-      agent?: unknown
-      depth?: unknown
-      coord?: unknown
-    }
-    if (typeof value.ex !== 'string' || typeof value.round !== 'number') return null
-    const seg = typeof value.seg === 'number' ? value.seg : 0
-    const agent = typeof value.agent === 'number' ? value.agent : null
-    const depth = typeof value.depth === 'number' ? value.depth : Infinity
-    const coord = typeof value.coord === 'number' ? value.coord : 0
-    return { ex: value.ex, seg, round: value.round, agent, depth, coord }
-  } catch {
-    return null
-  }
+  const value = readJson<{
+    ex?: unknown
+    seg?: unknown
+    round?: unknown
+    agent?: unknown
+    depth?: unknown
+    coord?: unknown
+  }>(STORAGE_KEY)
+  if (value === null) return null
+  if (typeof value.ex !== 'string' || typeof value.round !== 'number') return null
+  const seg = typeof value.seg === 'number' ? value.seg : 0
+  const agent = typeof value.agent === 'number' ? value.agent : null
+  const depth = typeof value.depth === 'number' ? value.depth : Infinity
+  const coord = typeof value.coord === 'number' ? value.coord : 0
+  return { ex: value.ex, seg, round: value.round, agent, depth, coord }
 }
 
 // the width the user pinned the right dock to, or null to let it fit the
 // convergence funnels
 export function saveDockWidth(width: number | null): void {
-  try {
-    if (width === null) window.localStorage.removeItem(DOCK_KEY)
-    else window.localStorage.setItem(DOCK_KEY, String(width))
-  } catch {
-    // storage may be blocked
-  }
+  if (width === null) removeLocal(DOCK_KEY)
+  else writeLocal(DOCK_KEY, String(width))
 }
 
 export function loadDockWidth(): number | null {
-  try {
-    const raw = window.localStorage.getItem(DOCK_KEY)
-    if (raw === null) return null
-    const width = Number(raw)
-    return Number.isFinite(width) ? width : null
-  } catch {
-    return null
-  }
+  const raw = readLocal(DOCK_KEY)
+  if (raw === null) return null
+  const width = Number(raw)
+  return Number.isFinite(width) ? width : null
 }
 
 // the authored ground shifts for the current example, so a reload restores the
 // later segments alongside `seg` and `round`
 export function saveShifts(ex: string, shifts: Shift[][]): void {
-  try {
-    if (shifts.length === 0) window.localStorage.removeItem(SHIFTS_KEY)
-    else window.localStorage.setItem(SHIFTS_KEY, JSON.stringify({ ex, shifts }))
-  } catch {
-    // storage may be blocked
-  }
+  if (shifts.length === 0) removeLocal(SHIFTS_KEY)
+  else writeJson(SHIFTS_KEY, { ex, shifts })
 }
 
 export function loadSavedShifts(ex: string): Shift[][] {
-  try {
-    const raw = window.localStorage.getItem(SHIFTS_KEY)
-    if (raw === null) return []
-    const value = JSON.parse(raw) as { ex?: unknown; shifts?: unknown }
-    if (value.ex !== ex || !Array.isArray(value.shifts)) return []
-    return value.shifts as Shift[][]
-  } catch {
-    return []
-  }
+  const value = readJson<{ ex?: unknown; shifts?: unknown }>(SHIFTS_KEY)
+  if (value === null) return []
+  if (value.ex !== ex || !Array.isArray(value.shifts)) return []
+  return value.shifts as Shift[][]
 }

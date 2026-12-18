@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { accent, line } from './colors'
+import { accent, line } from './lib/colors'
 
 // dimmed style marking out-of-scope "(tbd)" placeholders
 export const placeholderStyle: CSSProperties = { opacity: 0.5 }
