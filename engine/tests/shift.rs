@@ -1,4 +1,4 @@
-use m3xx_engine::{apply, carry, Model, ModelError, ModelInput, Q, Shift, StateInput};
+use m3xx_engine::{apply, carry, Carry, Model, ModelError, ModelInput, Q, Shift, StateInput};
 
 fn model(json: &str) -> ModelInput {
     serde_json::from_str(json).expect("valid model json")
@@ -33,7 +33,7 @@ const BASE: &str = r#"{
 
 #[test]
 fn drop_world_renormalizes_and_still_validates() {
-    let out = apply(&model(BASE), &Shift::DropWorld { label: s("4") }).unwrap();
+    let out = apply(&model(BASE), &Shift::DropWorld { label: s("4"), carry: Carry::Vanish }).unwrap();
     assert_eq!(out.worlds, vec![s("1"), s("2"), s("3")]);
     assert_eq!(out.prior, prior(&["1/3", "1/3", "1/3"]));
     assert_eq!(
@@ -63,7 +63,7 @@ fn drop_world_removes_emptied_cells() {
                 "true_world": "1"
             }"#,
         ),
-        &Shift::DropWorld { label: s("3") },
+        &Shift::DropWorld { label: s("3"), carry: Carry::Vanish },
     )
     .unwrap();
     assert_eq!(out.worlds, vec![s("1"), s("2")]);
@@ -77,14 +77,101 @@ fn drop_world_removes_emptied_cells() {
 
 #[test]
 fn drop_world_rejects_the_true_world() {
-    let err = apply(&model(BASE), &Shift::DropWorld { label: s("1") }).unwrap_err();
+    let err = apply(&model(BASE), &Shift::DropWorld { label: s("1"), carry: Carry::Vanish }).unwrap_err();
     assert_eq!(err, ModelError::CannotDropTrueWorld(s("1")));
 }
 
 #[test]
 fn drop_world_rejects_unknown_label() {
-    let err = apply(&model(BASE), &Shift::DropWorld { label: s("9") }).unwrap_err();
+    let err = apply(&model(BASE), &Shift::DropWorld { label: s("9"), carry: Carry::Vanish }).unwrap_err();
     assert!(matches!(err, ModelError::UnknownWorld { world, .. } if world == "9"));
+}
+
+#[test]
+fn absorb_drop_moves_mass_to_the_nearest_survivor() {
+    let out = apply(
+        &model(BASE),
+        &Shift::DropWorld { label: s("4"), carry: Carry::Absorb },
+    )
+    .unwrap();
+    assert_eq!(out.worlds, vec![s("1"), s("2"), s("3")]);
+    assert_eq!(out.prior, prior(&["1/4", "1/2", "1/4"]));
+    assert_eq!(out.target, targets(&["1", "0", "1"]));
+    assert!(Model::from_input(&out).is_ok());
+}
+
+#[test]
+fn absorb_drop_splits_mass_across_ties() {
+    let out = apply(
+        &model(
+            r#"{
+                "worlds": ["1","2","3"],
+                "prior": ["1/2","1/4","1/4"],
+                "partitions": [
+                    [["1","2","3"]],
+                    [["1","2","3"]]
+                ],
+                "target": [["0"],["2"],["1"]],
+                "true_world": "1"
+            }"#,
+        ),
+        &Shift::DropWorld { label: s("3"), carry: Carry::Absorb },
+    )
+    .unwrap();
+    assert_eq!(out.worlds, vec![s("1"), s("2")]);
+    assert_eq!(out.prior, prior(&["5/8", "3/8"]));
+    assert!(Model::from_input(&out).is_ok());
+}
+
+#[test]
+fn absorb_drop_keeps_a_valid_prior() {
+    let out = apply(
+        &model(BASE),
+        &Shift::DropWorld { label: s("4"), carry: Carry::Absorb },
+    )
+    .unwrap();
+    let sum = out.prior.iter().fold(q("0"), |acc, p| Q(acc.0 + &p.0));
+    assert_eq!(sum, q("1"));
+    assert!(out.prior.iter().all(|p| *p > q("0")));
+}
+
+#[test]
+fn absorb_drop_terminates_in_agreement_keeping_the_true_world() {
+    let engine = m3xx_engine::Engine::new(&model(BASE)).unwrap();
+    let (_, rounds) = engine
+        .resume_shifted(
+            &set(&["1", "2", "3", "4"]),
+            &Shift::DropWorld { label: s("4"), carry: Carry::Absorb },
+        )
+        .unwrap();
+    let last = rounds.last().expect("at least one round");
+    assert!(last.stable);
+    assert!(last.posteriors.windows(2).all(|p| p[0] == p[1]));
+    assert!(last.public_set.contains(&s("1")));
+    assert!(!last.public_set.contains(&s("4")));
+}
+
+#[test]
+fn absorb_drop_drifts_from_the_vanish_baseline() {
+    let coarse = r#"{
+        "worlds": ["1","2","3","4"],
+        "prior": ["1/4","1/4","1/4","1/4"],
+        "partitions": [
+            [["1","2","3","4"]],
+            [["1","2","3","4"]]
+        ],
+        "target": [["0"],["3"],["9"],["10"]],
+        "true_world": "1"
+    }"#;
+    let engine = m3xx_engine::Engine::new(&model(coarse)).unwrap();
+    let agreed = |carry| {
+        let (_, rounds) = engine
+            .resume_shifted(&set(&["1", "2", "3", "4"]), &Shift::DropWorld { label: s("4"), carry })
+            .unwrap();
+        rounds.last().unwrap().posteriors[0].clone()
+    };
+    assert_eq!(agreed(Carry::Vanish), vec![q("4")]);
+    assert_eq!(agreed(Carry::Absorb), vec![q("21/4")]);
 }
 
 #[test]
@@ -256,7 +343,7 @@ fn set(xs: &[&str]) -> Vec<String> {
 
 #[test]
 fn carry_after_drop_removes_the_dropped_label() {
-    let shift = Shift::DropWorld { label: s("3") };
+    let shift = Shift::DropWorld { label: s("3"), carry: Carry::Vanish };
     let next = apply(&model(BASE), &shift).unwrap();
     let start = carry(&shift, &set(&["1", "3"]), &next);
     assert_eq!(start.round, 0);
@@ -297,7 +384,7 @@ fn carry_after_add_injects_the_new_world() {
 fn carry_always_keeps_the_true_world() {
     // ω* is in a terminal Sₜ; every shift keeps it
     let prev = set(&["1", "3"]);
-    let drop = Shift::DropWorld { label: s("3") };
+    let drop = Shift::DropWorld { label: s("3"), carry: Carry::Vanish };
     let reprice = Shift::Reprice {
         prior: vec![
             (s("1"), q("1/2")),
@@ -321,7 +408,7 @@ fn carry_always_keeps_the_true_world() {
 
 #[test]
 fn carried_set_lets_run_from_resume_without_error() {
-    let shift = Shift::DropWorld { label: s("4") };
+    let shift = Shift::DropWorld { label: s("4"), carry: Carry::Vanish };
     let next = apply(&model(BASE), &shift).unwrap();
     let engine = m3xx_engine::Engine::new(&next).unwrap();
     let start = carry(&shift, &set(&["1", "2", "3", "4"]), &next);
@@ -333,7 +420,7 @@ fn carried_set_lets_run_from_resume_without_error() {
 #[test]
 fn resume_shifted_returns_the_new_model_and_an_agreeing_segment() {
     let engine = m3xx_engine::Engine::new(&model(BASE)).unwrap();
-    let shift = Shift::DropWorld { label: s("4") };
+    let shift = Shift::DropWorld { label: s("4"), carry: Carry::Vanish };
     let (next, rounds) = engine
         .resume_shifted(&set(&["1", "2", "3", "4"]), &shift)
         .unwrap();
@@ -348,6 +435,20 @@ fn resume_shifted_returns_the_new_model_and_an_agreeing_segment() {
     assert!(last.stable);
     assert!(last.posteriors.windows(2).all(|p| p[0] == p[1]));
     assert!(!last.public_set.contains(&s("4")));
+}
+
+#[test]
+fn drop_world_without_carry_defaults_to_vanish() {
+    let back: Shift = serde_json::from_str(r#"{"kind":"dropWorld","label":"4"}"#).unwrap();
+    assert_eq!(back, Shift::DropWorld { label: s("4"), carry: Carry::Vanish });
+}
+
+#[test]
+fn drop_world_carry_round_trips_through_json() {
+    let shift = Shift::DropWorld { label: s("4"), carry: Carry::Absorb };
+    let json = serde_json::to_string(&shift).unwrap();
+    assert!(json.contains(r#""carry":"absorb""#));
+    assert_eq!(serde_json::from_str::<Shift>(&json).unwrap(), shift);
 }
 
 #[test]

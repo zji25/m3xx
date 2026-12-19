@@ -4,21 +4,39 @@
 
 use std::collections::HashMap;
 
+use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Zero};
 use serde::{Deserialize, Serialize};
 
 use crate::error::ModelError;
+use crate::metric::nearest;
 use crate::model::ModelInput;
 use crate::ratio::Q;
 use crate::session::StateInput;
+
+/// how a drop redistributes the dropped world's mass: vanish evaporates it and
+/// renormalizes survivors uniformly; absorb moves it to the dropped world's
+/// nearest survivor(s) by d over f. a km update choice, part of god's
+/// declaration of what kind of change happened
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Carry {
+    #[default]
+    Vanish,
+    Absorb,
+}
 
 /// one ground shift: plain data `web` can author and send as json
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Shift {
-    /// drop a world (not ω*); p renormalizes over the rest
-    DropWorld { label: String },
+    /// drop a world (not ω*); mass redistributes per `carry`
+    DropWorld {
+        label: String,
+        #[serde(default)]
+        carry: Carry,
+    },
     /// replace the shared p: (label, weight) pairs covering every world once
     Reprice { prior: Vec<(String, Q)> },
     /// add a world at mass `mass` in (0, 1), scaling the rest by (1 − mass)
@@ -40,7 +58,7 @@ pub enum Shift {
 /// are raised here
 pub fn apply(input: &ModelInput, shift: &Shift) -> Result<ModelInput, ModelError> {
     match shift {
-        Shift::DropWorld { label } => drop_world(input, label),
+        Shift::DropWorld { label, carry } => drop_world(input, label, *carry),
         Shift::Reprice { prior } => reprice(input, prior),
         Shift::AddWorld {
             label,
@@ -58,7 +76,7 @@ pub fn apply(input: &ModelInput, shift: &Shift) -> Result<ModelInput, ModelError
 pub fn carry(shift: &Shift, prev_public_set: &[String], next: &ModelInput) -> StateInput {
     let public_set = match shift {
         // only shrinks Sₜ, like an "ω is impossible" announcement
-        Shift::DropWorld { label } => prev_public_set
+        Shift::DropWorld { label, .. } => prev_public_set
             .iter()
             .filter(|w| w.as_str() != label)
             .cloned()
@@ -78,31 +96,53 @@ pub fn carry(shift: &Shift, prev_public_set: &[String], next: &ModelInput) -> St
     }
 }
 
-/// remove `label`, renormalize p over the rest, drop any emptied cell
-fn drop_world(input: &ModelInput, label: &str) -> Result<ModelInput, ModelError> {
-    if !input.worlds.iter().any(|w| w == label) {
-        return Err(ModelError::UnknownWorld {
-            place: "dropped world".to_string(),
-            world: label.to_string(),
-        });
-    }
+/// remove `label` and apply `carry` to the surviving prior; drop any cell it
+/// emptied, and leave survivors' f untouched (not renormalized)
+fn drop_world(input: &ModelInput, label: &str, carry: Carry) -> Result<ModelInput, ModelError> {
+    let dropped = match input.worlds.iter().position(|w| w == label) {
+        Some(i) => i,
+        None => {
+            return Err(ModelError::UnknownWorld {
+                place: "dropped world".to_string(),
+                world: label.to_string(),
+            });
+        }
+    };
     if input.true_world == label {
         return Err(ModelError::CannotDropTrueWorld(label.to_string()));
     }
-    // kept mass is positive: every weight is positive and ω* stays
-    let kept_sum: BigRational = input
-        .worlds
-        .iter()
-        .zip(&input.prior)
-        .filter(|(w, _)| w.as_str() != label)
-        .fold(BigRational::zero(), |acc, (_, weight)| acc + &weight.0);
-    let (worlds, prior) = input
-        .worlds
-        .iter()
-        .zip(&input.prior)
-        .filter(|(w, _)| w.as_str() != label)
-        .map(|(w, weight)| (w.clone(), Q(weight.0.clone() / kept_sum.clone())))
-        .unzip();
+    // survivors in order, with raw weights
+    let mut worlds: Vec<String> = Vec::new();
+    let mut weights: Vec<BigRational> = Vec::new();
+    let mut target: Vec<Vec<Q>> = Vec::new();
+    for ((w, weight), t) in input.worlds.iter().zip(&input.prior).zip(&input.target) {
+        if w == label {
+            continue;
+        }
+        worlds.push(w.clone());
+        weights.push(weight.0.clone());
+        target.push(t.clone());
+    }
+    let dropped_weight = &input.prior[dropped].0;
+    let prior = match carry {
+        // kept sum is positive — every weight is, and ω* survives — so the
+        // division is defined
+        Carry::Vanish => {
+            let kept_sum: BigRational =
+                weights.iter().fold(BigRational::zero(), |acc, w| acc + w);
+            weights.iter().map(|w| Q(w / &kept_sum)).collect()
+        }
+        // split the dropped mass equally across tied winners; kept sum +
+        // dropped mass = 1 already, so no renormalize
+        Carry::Absorb => {
+            let winners = nearest(&input.target[dropped], &target);
+            let share = dropped_weight / BigRational::from_integer(BigInt::from(winners.len()));
+            for &i in &winners {
+                weights[i] += &share;
+            }
+            weights.into_iter().map(Q).collect()
+        }
+    };
     let partitions = input
         .partitions
         .iter()
@@ -116,14 +156,6 @@ fn drop_world(input: &ModelInput, label: &str) -> Result<ModelInput, ModelError>
                 })
                 .collect()
         })
-        .collect();
-    // drop the entry; f is not renormalized
-    let target = input
-        .worlds
-        .iter()
-        .zip(&input.target)
-        .filter(|(w, _)| w.as_str() != label)
-        .map(|(_, t)| t.clone())
         .collect();
     Ok(ModelInput {
         worlds,
