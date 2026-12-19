@@ -3,29 +3,32 @@ import { cellOf, type ModelInput, type TargetProfile } from '../../../model/mode
 import { parseQ, sub, type Round } from '../../../model/trace'
 import { tintHue, tintWeight } from '../../../tint'
 import { FONT } from '../../../styles'
-import { colW, colX, gap, rowGap, struck, vPad, type Layout } from './layout'
+import { colW, colX, gap, rowGap, struck, vPad, type Layout, type PriorEdit } from './layout'
 import { type FocusRegress } from './regress'
 
-// agent's view: the same cells as the god's view, now with the selected
-// coordinate's posterior as a fill (stronger hue = higher E[fⱼ]), worlds out of
-// Sₜ struck, the common-knowledge Mₜ cue on the cell outlines, and each world's
-// value f(ω) — every coordinate, each in its own hue — listed in the gutter on
-// the right. when an agent is focused the regress chain rides in the gutter
-// beside its column
-export function AgentView(props: {
+// the world stage: the prior gutter p(ω), the ω labels, and each partition as
+// cells filled by the selected coordinate's posterior (stronger hue = higher
+// E[fⱼ]), worlds out of Sₜ struck, the common-knowledge Mₜ cue on the cell
+// outlines, and each world's value f(ω) — every coordinate, each in its own
+// hue — in the gutter on the right. with no agent focused this is the
+// omniscient view: ω* is marked and banded. focusing an agent drops the mark
+// and rides its knowledge regress in the gutter beside its column
+export function WorldStage(props: {
   model: ModelInput
   round: Round
   targetProfile: TargetProfile
   focus: number | null
   layout: Layout
   regress: FocusRegress | null
+  shiftEdit?: PriorEdit
 }) {
   const { model, round, targetProfile, focus, layout, regress } = props
+  const { shiftEdit = null } = props
   const { numAgents, worldY, top, svgW, svgHeight, fX } = layout
   const arity = targetProfile.coords.length
   const inS = new Set(round.public_set)
 
-  // Mₜ membership, the agent's-view common-knowledge cue. for the focused
+  // Mₜ membership, the common-knowledge cue under focus. for the focused
   // agent i:
   //   ω ∈ Mₜ  ⟺  depthOf(ω) ≠ null
   // i.e. ω is in the common-knowledge component iff i's knowledge regress at
@@ -193,21 +196,36 @@ export function AgentView(props: {
           })}
         </>
       )}
+      {/* the common prior p(ω), or its reprice inputs mid-edit */}
+      {layout.priorGutter(shiftEdit)}
       {layout.worldLabels(
         (w) => (inM(w) ? ink : inkMuted),
-        (w) => w,
+        (w) => w + (focus === null && w === model.true_world ? '*' : ''),
         (w) => struck(inS.has(w)),
       )}
       {/* cells: the fill is pure posterior — full agent hue, alpha = the
           cell's posterior for A (none when the cell is empty in Sₜ) */}
       {layout.cellBackgrounds((agent) => agentColor(agent, numAgents))}
-      {/* the same crisp outline as the god's view, its colour and dash now
-          carrying the cell's common-knowledge state (see ckState) */}
+      {/* a crisp outline per cell, its colour and dash carrying the cell's
+          common-knowledge state (see ckState) */}
       {layout.cellCrisp(
         (agent, i0) =>
           ckState(agent, i0) === 'ruled' ? outS : agentColor(agent, numAgents),
         (agent, i0) => (ckState(agent, i0) === 'ruled' ? 0.45 : 0.8),
         (agent, i0) => ckState(agent, i0) !== 'in',
+      )}
+      {/* ω* highlight: a band behind the true row, bleeding past the box. only
+          in the omniscient view — a focused agent does not know ω* */}
+      {focus === null && (
+        <rect
+          x={layout.columnsSpan.x}
+          y={worldY.get(model.true_world)! - rowGap / 4}
+          width={layout.columnsSpan.width}
+          height={rowGap / 2}
+          fill={ink}
+          fillOpacity={0.32}
+          stroke="none"
+        />
       )}
       {layout.cellLabels((cell) => (cell.some(inM) ? ink : inkMuted))}
       {layout.columnsBorder()}

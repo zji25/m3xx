@@ -88,7 +88,7 @@ function clampCoord(raw: string | undefined, k: number): number {
   return coord
 }
 
-function parseAgent(raw: string | undefined, numAgents: number): number | null {
+export function parseAgent(raw: string | undefined, numAgents: number): number | null {
   if (raw === undefined) return null
   const oneBased = Number(raw)
   if (!Number.isInteger(oneBased)) return null

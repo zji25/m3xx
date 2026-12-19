@@ -14,6 +14,9 @@ export function JointView(props: {
   rounds: Round[]
   roundIndex: number
   coords: CoordProfile[]
+  // which agents to draw; the focused agent alone drops the spread loop and the
+  // others' paths
+  agents?: number[]
 }) {
   if (props.coords.length >= 4) return null
   return (

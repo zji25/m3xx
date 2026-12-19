@@ -95,7 +95,7 @@ export function DepthControl(props: {
             }
             return order.map((a) => agentColor(a, numAgents))
           }
-          // chain glyphs echoing AgentView's gutter nodes: a seed square (focus
+          // chain glyphs echoing the stage's gutter nodes: a seed square (focus
           // hue) for the depth-1 Kᵢ, a dot per agent newly linking at a deeper
           // level (its hue), an open ring where the regress closes into Mₜ.
           // per-depth-new, unlike the cumulative stripe above

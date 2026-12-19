@@ -1,21 +1,29 @@
 import { type CSSProperties, type ReactNode } from 'react'
 
-import { agentColor, ink, line } from '../../../lib/colors'
+import { accent, agentColor, ink, inkMuted, line, surface } from '../../../lib/colors'
 import { cellOf, type ModelInput, type TargetProfile } from '../../../model/model'
 import { parseQ, type Round } from '../../../model/trace'
 import { FONT } from '../../../styles'
 
+// the prior reprice edit: per-world p(ω) inputs in place of the gutter values,
+// a ground shift authored in god's omniscient view
+export type PriorEdit =
+  | {
+      kind: 'reprice'
+      values: string[]
+      onChange: (index: number, value: string) => void
+      onApply: () => void
+    }
+  | null
+
 // stage geometry: the left region (prior gutter + ω labels) then one
-// fixed-width column per agent, separated by a `gap` gutter shared by both
-// stages so the two views stay column-aligned. leftW is where the columns begin
+// fixed-width column per agent, separated by a `gap` gutter. leftW is where the
+// columns begin
 export const priorW = 58
 export const labelW = 38
 export const colW = 156
 export const gap = 28
 export const leftW = priorW + labelW
-// the p(ω)/ω glyph row above the god's view grid. the right panel offsets its
-// chart block by this so the charts start level with the grid, not its header
-export const headerH = 15
 
 // left edge of a column
 export const colX = (agent: number) => leftW + agent * (colW + gap)
@@ -48,8 +56,8 @@ export const fGutterW = 34
 export const fColW = 30
 // cells are inset by cellPad so they float on a black margin
 export const cellPad = 4
-// god's-view outline weight, shared by the hollow blocks and the spine offset
-export const godStroke = 13
+// how far a split cell's spine lane sits off its column's left edge
+const laneInset = 13
 
 // strike-through for a world absent from Sₜ
 export const struck = (present: boolean) =>
@@ -74,9 +82,8 @@ export const absGlyph = (x: number, glyph: ReactNode, extra?: CSSProperties) => 
   </div>
 )
 
-// the shared stage layout: the geometry derived from the model and round, plus
-// the cell/label/border builders, that both views draw off so they stay
-// column-aligned
+// the stage layout: the geometry derived from the model and round, plus the
+// cell/label/border builders the stage draws off
 export type Layout = ReturnType<typeof buildLayout>
 
 export function buildLayout(
@@ -175,7 +182,7 @@ export function buildLayout(
     const partition = model.partitions[agent]
     // the partition cell owning each row; its index is the row's depth
     const ownerOf = model.worlds.map((w) => partition.findIndex((c) => c.includes(w)))
-    const baseX = colX(agent) + cellPad + godStroke + 8
+    const baseX = colX(agent) + cellPad + laneInset + 8
     const laneGap = 13
 
     return partition
@@ -236,59 +243,11 @@ export function buildLayout(
       )),
     )
 
-  // god's view only: each cell as a hollow block in the agent's hue. the stroke
-  // is inset by half its width so it sits inside the footprint, with no bleed
-  // into the inter-cell gaps
-  const cellOutlines = (strokeW: number) =>
-    agents.map((agent) =>
-      cellRuns(agent).map(({ i0, i1 }) => {
-        const r0 = cellRect(agent, i0)
-        const r1 = cellRect(agent, i1)
-        const h = r1.y + r1.height - r0.y
-        return (
-          <rect
-            key={`cell-outline-${agent}-${i0}`}
-            x={r0.x + strokeW / 2}
-            y={r0.y + strokeW / 2}
-            width={r0.width - strokeW}
-            height={h - strokeW}
-            fill="none"
-            stroke={agentColor(agent, numAgents)}
-            strokeWidth={strokeW}
-            strokeOpacity={0.2}
-          />
-        )
-      }),
-    )
-
-  // god's view only: the connector spines of a column's split cells, each a
-  // vertical line in the agent's hue drawn on its visible (non-occluded)
-  // segments, so the pieces read as one cell stacked behind the nearer ones
-  const cellSpines = () =>
-    agents.map((agent) => {
-      const hue = agentColor(agent, numAgents)
-      return splitCellsOf(agent).flatMap(({ segments, x }, i) =>
-        segments.map((seg, j) => (
-          <line
-            key={`spine-${agent}-${i}-${j}`}
-            x1={x}
-            y1={seg.top}
-            x2={x}
-            y2={seg.bot}
-            stroke={hue}
-            strokeWidth={10}
-            strokeOpacity={0.35}
-          />
-        )),
-      )
-    })
-
   // a thin outline in the agent's hue over the cell fill: one crisp border per
   // piece plus the carved thin connector segments, so a cell (especially a
-  // split one) reads as one high-contrast shape. shared by both views; the
-  // agent's view passes `tint`, `opacity` and `dash` so the outline carries Mₜ
-  // (see ckState). Mₜ is a union of whole cells, so one test per cell suffices.
-  // the wide spines stay god's-view only
+  // split one) reads as one high-contrast shape. the stage passes `tint`,
+  // `opacity` and `dash` so the outline carries Mₜ (see ckState). Mₜ is a union
+  // of whole cells, so one test per cell suffices
   const cellCrisp = (
     tint: (agent: number, i0: number) => string = (a) => agentColor(a, numAgents),
     opacity: (agent: number, i0: number) => number = () => 0.8,
@@ -368,10 +327,9 @@ export function buildLayout(
     })
 
   // a per-world label column: one entry per world on its row, centred on `x`
-  // (the ω column by default). shared by the ω column — same geometry in both
-  // views so they line up — and the f(ω) gutter, so the two never drift. god's
-  // view inks every world white and marks ω*; the agent's view greys worlds
-  // outside Mₜ and strikes those out of Sₜ
+  // (the ω column by default). shared by the ω column and the f(ω) gutter, so
+  // the two never drift. the caller inks and strikes per world: ω* marked in
+  // the omniscient view, worlds outside Mₜ greyed and those out of Sₜ struck
   const worldLabels = (
     fill: (w: string, i: number) => string,
     content: (w: string, i: number) => string,
@@ -392,6 +350,71 @@ export function buildLayout(
         {content(w, i)}
       </text>
     ))
+
+  // prior gutter: the exact p(ω) beside a grayscale weight block, brighter =
+  // more probable (normalised to the heaviest world). p is the common prior,
+  // within every agent's reach. while repricing it becomes per-world inputs
+  const priorGutter = (edit: PriorEdit = null) => {
+    if (edit?.kind === 'reprice') {
+      return model.worlds.map((w, i) => (
+        <foreignObject
+          key={`reprice-${w}`}
+          x={2}
+          y={worldY.get(w)! - 10}
+          width={priorW - 6}
+          height={20}
+        >
+          <input
+            type="text"
+            aria-label={`prior for world ${w}`}
+            value={edit.values[i] ?? ''}
+            onChange={(e) => edit.onChange(i, e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') edit.onApply()
+            }}
+            style={{
+              width: '100%',
+              height: '18px',
+              boxSizing: 'border-box',
+              background: surface,
+              color: ink,
+              border: `1px solid ${accent}`,
+              fontSize: `${FONT.tiny}px`,
+              textAlign: 'right',
+              padding: '0 3px',
+              fontFamily: 'inherit',
+            }}
+          />
+        </foreignObject>
+      ))
+    }
+    const weights = model.prior.map(parseQ)
+    const maxWeight = Math.max(...weights)
+    const shade = (i: number) => (maxWeight > 0 ? 0.12 + 0.76 * (weights[i] / maxWeight) : 0)
+    return model.worlds.map((w, i) => (
+      <g key={`prior-${w}`}>
+        <text
+          x={priorW - 16 - 4}
+          y={worldY.get(w)! + 3}
+          textAnchor="end"
+          fontSize={FONT.tiny}
+          fill={inkMuted}
+        >
+          {model.prior[i]}
+        </text>
+        <rect
+          x={priorW - 16}
+          y={worldY.get(w)! - 9}
+          width={12}
+          height={18}
+          fill={ink}
+          fillOpacity={shade(i)}
+          stroke={ink}
+          strokeOpacity={0.25}
+        />
+      </g>
+    ))
+  }
 
   // border around just the agent columns, past the left region
   const columnsBorder = () => (
@@ -426,11 +449,10 @@ export function buildLayout(
     cellRuns,
     splitCellsOf,
     cellBackgrounds,
-    cellOutlines,
-    cellSpines,
     cellCrisp,
     cellLabels,
     worldLabels,
+    priorGutter,
     columnsBorder,
   }
 }

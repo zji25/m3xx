@@ -5,10 +5,14 @@ import { type ModelInput } from '../../../model/model'
 import { sub, type Round } from '../../../model/trace'
 import { FONT, selectedControl } from '../../../styles'
 import { KeyHint } from '../../KeyHint'
-import { absGlyph, colW, gap, leftW, omegaX, rowGap, type Layout } from './layout'
+import { ownedBy, povOf } from '../../../pov'
+import { Reserve } from '../../Reserve'
+import { absGlyph, colW, gap, leftW, omegaX, priorGlyphX, rowGap, type Layout } from './layout'
 
-// the agent's-view header: the qᵢ,ₜ definition, then the ω glyph over the left
-// region and a focus button per agent sitting over its posterior qᵢ
+// the stage header: the qᵢ,ₜ definition, the p(ω)/ω/f(ω) glyphs over the left
+// region and gutters, and a focus button per agent sitting over its posterior
+// qᵢ. focusing an agent hides the other agents' posteriors qⱼ — unannounced,
+// so out of its reach — while each keeps its slot so nothing reflows
 export function AgentHeader(props: {
   model: ModelInput
   round: Round
@@ -21,6 +25,7 @@ export function AgentHeader(props: {
   const { model, round, coord, focus, layout, onToggle, onSelectCoord } = props
   const numAgents = model.partitions.length
   const agents = model.partitions.map((_, a) => a)
+  const pov = povOf(focus)
   const f = <span style={{ color: event }}>f</span>
   const sigma = (
     <>
@@ -93,12 +98,17 @@ export function AgentHeader(props: {
                 agent {a + 1}
               </button>
             </div>
-            <div style={{ fontSize: '15px' }}>
-              q{sub(a + 1)} = {round.posteriors[a][coord]}
-            </div>
+            <Reserve pov={pov} seenBy={ownedBy(a)}>
+              <div style={{ fontSize: '15px' }}>
+                {/* one focused agent needs no index to tell its q apart */}
+                q{focus === null && sub(a + 1)} = {round.posteriors[a][coord]}
+              </div>
+            </Reserve>
           </div>
         ))}
       </div>
+      {/* p(ω) over the prior gutter */}
+      {absGlyph(priorGlyphX, <>p(&omega;)</>)}
       {/* ω over the left label column; f(ω) over its gutter — a scalar centres
           one f(ω), a vector gives each fⱼ an accent button selecting the
           coordinate shown in depth */}

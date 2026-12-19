@@ -25,6 +25,10 @@ export const FONT = {
   label: 12, // svg glyph labels: cells and event A
 } as const
 
+// empty space below each scrolling column's content, so neither the scene nor
+// the controls ends flush at the bottom edge
+export const bottomSpace = '6rem'
+
 // the conversation log's secondary detail lines
 export const logDetailSize = FONT.tiny
 // the ground-shift editor's hints

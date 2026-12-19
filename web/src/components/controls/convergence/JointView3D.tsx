@@ -44,6 +44,7 @@ export default function JointView3D(props: {
   rounds: Round[]
   roundIndex: number
   coords: CoordProfile[]
+  agents?: number[]
 }) {
   return props.coords.length === 2 ? <Funnel {...props} /> : <Cube {...props} />
 }
@@ -110,9 +111,11 @@ function Funnel(props: {
   rounds: Round[]
   roundIndex: number
   coords: CoordProfile[]
+  agents?: number[]
 }) {
   const { rounds, roundIndex, coords } = props
   const numAgents = rounds[0].posteriors.length
+  const drawn = props.agents ?? Array.from({ length: numAgents }, (_, a) => a)
   const [cx, cz] = coords
   const last = rounds.length - 1
 
@@ -130,7 +133,7 @@ function Funnel(props: {
   const xEnd: Vec3 = [0.5, floor, -0.5]
   const zEnd: Vec3 = [-0.5, floor, 0.5]
   const yEnd: Vec3 = [-0.5, 0.5, -0.5]
-  const curLoop = Array.from({ length: numAgents }, (_, a) => at(roundIndex, a))
+  const curLoop = drawn.map((a) => at(roundIndex, a))
 
   return (
     <Stage
@@ -158,11 +161,11 @@ function Funnel(props: {
 
       <Agreed at={agreed} />
 
-      {/* the current round's spread, a loop over the agents */}
-      {numAgents > 1 && <Line points={[...curLoop, curLoop[0]]} color={withAlpha(ink, 0.6)} lineWidth={1} />}
+      {/* the current round's spread, a loop over the drawn agents */}
+      {curLoop.length > 1 && <Line points={[...curLoop, curLoop[0]]} color={withAlpha(ink, 0.6)} lineWidth={1} />}
 
-      {/* each agent's descent and its current-round position */}
-      {Array.from({ length: numAgents }, (_, agent) => {
+      {/* each drawn agent's descent and its current-round position */}
+      {drawn.map((agent) => {
         const hue = agentColor(agent, numAgents)
         const path = rounds.map((_, i) => at(i, agent))
         return (
@@ -182,9 +185,11 @@ function Cube(props: {
   rounds: Round[]
   roundIndex: number
   coords: CoordProfile[]
+  agents?: number[]
 }) {
   const { rounds, roundIndex, coords } = props
   const numAgents = rounds[0].posteriors.length
+  const drawn = props.agents ?? Array.from({ length: numAgents }, (_, a) => a)
   const last = rounds.length - 1
   const at = (i: number, agent: number): Vec3 => [
     mid(norm(coords[0], q(rounds[i], agent, 0))),
@@ -195,7 +200,7 @@ function Cube(props: {
   const origin: Vec3 = [-0.5, -0.5, -0.5]
   const axisEnds: Vec3[] = [[0.5, -0.5, -0.5], [-0.5, 0.5, -0.5], [-0.5, -0.5, 0.5]]
   const agreed = at(last, 0)
-  const curLoop = Array.from({ length: numAgents }, (_, a) => at(roundIndex, a))
+  const curLoop = drawn.map((a) => at(roundIndex, a))
 
   return (
     <Stage
@@ -220,11 +225,11 @@ function Cube(props: {
 
       <Agreed at={agreed} />
 
-      {/* the current round's spread, a loop over the agents */}
-      {numAgents > 1 && <Line points={[...curLoop, curLoop[0]]} color={withAlpha(ink, 0.6)} lineWidth={1} />}
+      {/* the current round's spread, a loop over the drawn agents */}
+      {curLoop.length > 1 && <Line points={[...curLoop, curLoop[0]]} color={withAlpha(ink, 0.6)} lineWidth={1} />}
 
-      {/* each agent's path across the rounds and its current position */}
-      {Array.from({ length: numAgents }, (_, agent) => {
+      {/* each drawn agent's path across the rounds and its current position */}
+      {drawn.map((agent) => {
         const hue = agentColor(agent, numAgents)
         const path = rounds.map((_, i) => at(i, agent))
         return (

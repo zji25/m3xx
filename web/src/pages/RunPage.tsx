@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 
 import { buildTargetProfile } from '../model/model'
 import { EXAMPLES, exampleById } from '../model/examples'
@@ -8,10 +8,10 @@ import { nextWorldLabel, type Carry, type Segment, type Shift } from '../model/s
 import type { Navigate } from '../lib/useRoute'
 import { useEngine, useTrace, type EngineCall } from '../model/useEngine'
 import { ExamplePicker } from '../components/ExamplePicker'
+import { bottomSpace } from '../styles'
 import { Scene } from '../components/scene/Scene'
-import type { GodViewShiftEdit } from '../components/scene/world-view/GodView'
 import type { ShiftKind } from '../components/controls/ShiftPanel'
-import { leftW, stageWidth } from '../components/scene/world-view/layout'
+import { leftW, stageWidth, type PriorEdit } from '../components/scene/world-view/layout'
 import { Controls, controlsPad } from '../components/controls/Controls'
 import {
   parseRunState,
@@ -29,12 +29,22 @@ import {
   saveShifts,
 } from '../runState'
 
-const scaledColumn: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  minHeight: 0,
-  overflow: 'auto',
-  boxSizing: 'border-box',
+function ScrollColumn(props: { style?: CSSProperties; children: ReactNode }) {
+  return (
+    <div
+      style={{
+        flex: 1,
+        minWidth: 0,
+        minHeight: 0,
+        overflow: 'auto',
+        boxSizing: 'border-box',
+        ...props.style,
+      }}
+    >
+      {props.children}
+      <div style={{ height: bottomSpace }} />
+    </div>
+  )
 }
 
 interface ShiftDraft {
@@ -328,8 +338,8 @@ export function RunPage(props: {
     setRawDraft(err ? { ...draft, error: err } : null)
   }
 
-  // the reprice edit drives the p(ω) inputs in god's view
-  const shiftEdit: GodViewShiftEdit =
+  // the reprice edit drives the p(ω) inputs in the prior gutter
+  const shiftEdit: PriorEdit =
     canShift && draft.kind === 'reprice'
       ? {
           kind: 'reprice',
@@ -359,13 +369,7 @@ export function RunPage(props: {
         />
       </div>
 
-      <div
-        style={{
-          ...scaledColumn,
-          background: surfaceRaised,
-          padding: '12px 32px 0',
-        }}
-      >
+      <ScrollColumn style={{ background: surfaceRaised, padding: '12px 32px 0' }}>
         <Scene
           frameWidth={frameWidth}
           segments={segments}
@@ -385,16 +389,10 @@ export function RunPage(props: {
           onResetShiftsFrom={resetShiftsFrom}
           onRevertAll={revertAll}
         />
-        <div style={{ height: '6rem' }} />
-      </div>
+      </ScrollColumn>
 
-      <div
-        style={{
-          ...scaledColumn,
-          padding: `${controlsPad}px`,
-          background: surface,
-          borderLeft: `1px solid ${line}`,
-        }}
+      <ScrollColumn
+        style={{ padding: `${controlsPad}px`, background: surface, borderLeft: `1px solid ${line}` }}
       >
         <Controls
           rounds={allRounds}
@@ -408,6 +406,7 @@ export function RunPage(props: {
           segmentRoundIndex={state.round}
           calls={calls[state.seg]}
           onSelect={selectGlobalRound}
+          focus={state.agent}
           dumpOpen={dumpOpen}
           onToggleDump={setDumpOpen}
           canShift={canShift}
@@ -423,7 +422,7 @@ export function RunPage(props: {
             error: draft.error,
           }}
         />
-      </div>
+      </ScrollColumn>
     </div>
   )
 }

@@ -28,7 +28,9 @@ const spreadQ = (lo: Q, hi: Q): Q => {
 
 // the posteriors qᵢ,ₜ(ω*) by round over one coordinate fⱼ, read for agreement:
 // a line per agent, a grey band between the lowest and highest posterior
-// that collapses to a line once they agree, and a bracket giving the spread Δ
+// that collapses to a line once they agree, and a bracket giving the spread Δ.
+// `agents` picks which to draw; the focused agent alone drops the band and
+// bracket, keeping only its line, while axes and size hold
 export function ConvergenceFunnel(props: {
   rounds: Round[]
   roundIndex: number
@@ -36,19 +38,21 @@ export function ConvergenceFunnel(props: {
   coord: number
   range: FRange
   tint?: (v: number) => string
+  agents?: number[]
 }) {
   const { rounds, roundIndex, segmentStarts, coord, range, tint } = props
   const tintId = useId()
   const geom = chartGeom(rounds, range)
   const { w, h, pad, maxRound, lo: axisLo, hi: axisHi, numAgents, xFor, yFor } = geom
+  const drawn = props.agents ?? Array.from({ length: numAgents }, (_, a) => a)
   // a signed f crosses zero; mark it so negative and positive read apart
   const showZero = axisLo < 0 && axisHi > 0
-  const hasSpread = numAgents > 1
+  const hasSpread = drawn.length > 1
 
-  // the band edges each round, over the chosen coordinate fⱼ
+  // the band edges each round, over fⱼ of the drawn agents
   const lowest = (qs: Q[]) => qs.reduce((a, b) => (parseQ(b) < parseQ(a) ? b : a))
   const highest = (qs: Q[]) => qs.reduce((a, b) => (parseQ(b) > parseQ(a) ? b : a))
-  const column = (r: Round) => r.posteriors.map((v) => v[coord])
+  const column = (r: Round) => drawn.map((a) => r.posteriors[a][coord])
   const edges = rounds.map((r) => ({ lo: lowest(column(r)), hi: highest(column(r)) }))
 
   // the current round's edges drive the bracket, their difference the spread Δ
@@ -126,7 +130,7 @@ export function ConvergenceFunnel(props: {
           />
         )}
 
-        {Array.from({ length: numAgents }, (_, agent) => (
+        {drawn.map((agent) => (
           <LinePath
             key={agent}
             data={rounds}
@@ -167,7 +171,11 @@ export function ConvergenceFunnel(props: {
           </g>
         )}
       </svg>
-      <div style={{ fontSize: `${FONT.small}px`, width: w }}>posteriors qᵢ,ₜ(ω*)</div>
+      <div style={{ fontSize: `${FONT.small}px`, width: w }}>
+        {hasSpread ? 'posteriors' : 'posterior'}
+        <br />
+        {hasSpread ? 'qᵢ,ₜ(ω*)' : 'qₜ(ω*)'}
+      </div>
     </div>
   )
 }

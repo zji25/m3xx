@@ -5,6 +5,8 @@ import { accent, event, inkMuted, shiftAccent } from '../../lib/colors'
 import { describeShifts, type Segment } from '../../model/shift'
 import { formatVector, sameVector, type Round } from '../../model/trace'
 import { FONT, logDetailSize, panelBox } from '../../styles'
+import { ownedBy, povOf } from '../../pov'
+import { Reserve } from '../Reserve'
 import { colW, gap } from './world-view/layout'
 
 // the ⏮ control that unwinds shifts: a bare green glyph button
@@ -39,9 +41,12 @@ export function Conversation(props: {
   onResetShiftsFrom: (seg: number) => void
   // drop every shift and rewind segment 0 to its first round
   onRevertAll: () => void
+  // the focused agent, or null for god's omniscient view
+  focus: number | null
 }) {
-  const { segments, segmentIndex, currentIndex, columnInset, safety } = props
+  const { segments, segmentIndex, currentIndex, columnInset, safety, focus } = props
   const { onResetShiftsFrom, onRevertAll } = props
+  const pov = povOf(focus)
   const tiny = { fontSize: `${logDetailSize}px` } as const
 
   const renderSegment = (seg: Segment, segIdx: number) => {
@@ -76,7 +81,9 @@ export function Conversation(props: {
     }
 
     // the listeners who revise after an announcement: each non-speaker whose
-    // estimate vector at ω* moves on some coordinate once Sₜ narrows
+    // estimate vector at ω* moves on some coordinate once Sₜ narrows. a
+    // listener's move is private to it, so under focus only its own stays
+    // visible; the rest keep their slot (see Reserve) so the log holds
     const revisions = (r: Round, prev: Round | undefined) => {
       const speaker = r.announcement!.agent
       if (!prev) return []
@@ -136,9 +143,11 @@ export function Conversation(props: {
               <div style={tiny}>{ruleOutReason(r, prev)}</div>
               {a.removed.length > 0 && <div style={tiny}>Sₜ narrows to {asSet(r.public_set)}</div>}
               {revisions(r, prev).map((rv) => (
-                <div key={rv.agent} style={tiny}>
-                  agent {rv.agent + 1} revises {rv.from} → {rv.to}
-                </div>
+                <Reserve key={rv.agent} pov={pov} seenBy={ownedBy(rv.agent)}>
+                  <div style={tiny}>
+                    agent {rv.agent + 1} revises {rv.from} → {rv.to}
+                  </div>
+                </Reserve>
               ))}
             </div>
           )
@@ -170,10 +179,12 @@ export function Conversation(props: {
             {asSet(round0.public_set)}
           </div>
           {model.partitions.map((_, a) => (
-            <div key={a} style={tiny}>
-              agent {a + 1} sees {asSet(cellOf(model, a, model.true_world))} → estimate{' '}
-              {formatVector(round0.posteriors[a])}
-            </div>
+            <Reserve key={a} pov={pov} seenBy={ownedBy(a)}>
+              <div style={tiny}>
+                agent {a + 1} sees {asSet(cellOf(model, a, model.true_world))} → estimate{' '}
+                {formatVector(round0.posteriors[a])}
+              </div>
+            </Reserve>
           ))}
         </div>
 

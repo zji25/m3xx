@@ -2,8 +2,7 @@ import type { ModelInput, TargetProfile } from '../../model/model'
 import type { Segment } from '../../model/shift'
 import type { Round } from '../../model/trace'
 import { WorldView } from './world-view/WorldView'
-import type { GodViewShiftEdit } from './world-view/GodView'
-import { leftW } from './world-view/layout'
+import { leftW, type PriorEdit } from './world-view/layout'
 import { Conversation } from './Conversation'
 
 // the scene, top to bottom: the stage, then the conversation log
@@ -20,7 +19,7 @@ export function Scene(props: {
   focus: number | null
   depth: number
   coord: number
-  shiftEdit: GodViewShiftEdit
+  shiftEdit: PriorEdit
   onToggleFocus: (a: number) => void
   onSetDepth: (d: number) => void
   onSelectCoord: (c: number) => void
@@ -56,6 +55,7 @@ export function Scene(props: {
           // the prior/ω gutter width, so each announcement sits under its
           // column in the stage above
           columnInset={leftW - 5}
+          focus={focus}
           onResetShiftsFrom={onResetShiftsFrom}
           onRevertAll={onRevertAll}
         />

@@ -6,6 +6,8 @@ import type { RoundAxis } from '../../runState'
 import type { EngineCall } from '../../model/useEngine'
 import { FONT, placeholderStyle } from '../../styles'
 import { valueTint } from '../../tint'
+import { agentsSeenBy, godOnly, povOf } from '../../pov'
+import { Reserve } from '../Reserve'
 import { ConvergenceFunnel } from './convergence/ConvergenceFunnel'
 import { JointView } from './convergence/JointView'
 import { ChainView } from './ChainView'
@@ -42,7 +44,8 @@ export interface ShiftConsole {
 // the right column: the round rail beside one posterior-by-round chart per
 // coordinate fⱼ (the vector's joint view below reads all k together), the
 // ground-shift console at a terminal state, the mode switch, and the raw
-// engine dump
+// engine dump. focusing an agent narrows the charts to its own line and hides
+// the god-only blocks, each keeping its space so nothing reflows
 export function Controls(props: {
   rounds: Round[]
   roundIndex: number
@@ -64,6 +67,8 @@ export function Controls(props: {
   addLabel: string
   onAddWorld: (mass: string, target: string[], join: (string | null)[]) => string | null
   shiftConsole: ShiftConsole
+  // the focused agent, or null for god's omniscient view
+  focus: number | null
 }) {
   const {
     rounds,
@@ -85,10 +90,14 @@ export function Controls(props: {
     addLabel,
     onAddWorld,
     shiftConsole,
+    focus,
   } = props
 
   const { coords } = targetProfile
   const isVector = coords.length > 1
+
+  const pov = povOf(focus)
+  const drawnAgents = agentsSeenBy(pov, model.partitions.length)
 
   // Enter applies the active reprice / add edit; their input fields have their
   // own Enter handler, so this is the fallback when focus sits outside one
@@ -156,6 +165,7 @@ export function Controls(props: {
                 coord={j}
                 range={cp.range}
                 tint={valueTint(cp.range)}
+                agents={drawnAgents}
               />
             </div>
           )
@@ -163,36 +173,47 @@ export function Controls(props: {
         {isVector && (
           <div style={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
             <div style={{ height: coordLabelHeight }} />
-            <JointView rounds={rounds} roundIndex={roundIndex} coords={coords} />
+            <JointView
+              rounds={rounds}
+              roundIndex={roundIndex}
+              coords={coords}
+              agents={drawnAgents}
+            />
           </div>
         )}
       </div>
 
       {/* the ground-shift console: authored only at a segment's terminal stable
           round, but rendered always — dimmed and inert otherwise — so stepping
-          rounds never reflows the column */}
-      <div
-        aria-disabled={!canShift}
-        style={{
-          pointerEvents: canShift ? 'auto' : 'none',
-          opacity: canShift ? 1 : 0.4,
-        }}
-      >
-        <ShiftPanel
-          model={model}
-          width={shiftConsoleWidth}
-          neighbors={neighbors ?? model.worlds.map(() => [])}
-          onDrop={onDropWorld}
-          targetProfile={targetProfile}
-          addLabel={addLabel}
-          onAdd={onAddWorld}
-          available={canShift}
-          {...shiftConsole}
-        />
-      </div>
+          rounds never reflows the column. god-only: moving the shared ground is
+          not a focused agent's to do */}
+      <Reserve pov={pov} seenBy={godOnly}>
+        <div
+          aria-disabled={!canShift}
+          style={{
+            pointerEvents: canShift ? 'auto' : 'none',
+            opacity: canShift ? 1 : 0.4,
+          }}
+        >
+          <ShiftPanel
+            model={model}
+            width={shiftConsoleWidth}
+            neighbors={neighbors ?? model.worlds.map(() => [])}
+            onDrop={onDropWorld}
+            targetProfile={targetProfile}
+            addLabel={addLabel}
+            onAdd={onAddWorld}
+            available={canShift}
+            {...shiftConsole}
+          />
+        </div>
+      </Reserve>
 
-      {/* the meet drawn as a connectivity graph */}
-      <ChainView model={model} rounds={segmentRounds} roundIndex={segmentRoundIndex} />
+      {/* the meet as a connectivity graph, god-only: it highlights ω*'s
+          component, which a focused agent does not know */}
+      <Reserve pov={pov} seenBy={godOnly}>
+        <ChainView model={model} rounds={segmentRounds} roundIndex={segmentRoundIndex} />
+      </Reserve>
 
       {/* mode switch: read-only. auto is fixed, manual is out of scope in v1 */}
       <span style={{ fontSize: `${FONT.small}px` }}>
@@ -207,15 +228,18 @@ export function Controls(props: {
         </label>
       </span>
 
-      {/* raw engine json, collapsed by default; expand to inspect the trace */}
-      <details open={dumpOpen} onToggle={(e) => onToggleDump(e.currentTarget.open)}>
-        <summary
-          style={{ fontSize: `${FONT.tiny}px`, color: inkMuted, cursor: 'pointer' }}
-        >
-          raw dump
-        </summary>
-        <RawDump calls={calls} roundIndex={segmentRoundIndex} />
-      </details>
+      {/* raw engine json, collapsed by default; expand to inspect the trace.
+          god-only: the full trace, beyond a focused agent's reach */}
+      <Reserve pov={pov} seenBy={godOnly}>
+        <details open={dumpOpen} onToggle={(e) => onToggleDump(e.currentTarget.open)}>
+          <summary
+            style={{ fontSize: `${FONT.tiny}px`, color: inkMuted, cursor: 'pointer' }}
+          >
+            raw dump
+          </summary>
+          <RawDump calls={calls} roundIndex={segmentRoundIndex} />
+        </details>
+      </Reserve>
     </div>
   )
 }
