@@ -1,5 +1,6 @@
-import { accent, ink, inkMuted, surface } from '../../../lib/colors'
+import { accent, event, ink, inkMuted, surface } from '../../../lib/colors'
 import { type ModelInput } from '../../../model/model'
+import type { Carry } from '../../../model/shift'
 import { parseQ } from '../../../model/trace'
 import { FONT } from '../../../styles'
 import { absGlyph, godStroke, headerH, omegaX, priorGlyphX, priorW, rowGap, type Layout } from './layout'
@@ -14,10 +15,13 @@ export type GodViewShiftEdit =
     }
   | null
 
-// the right-hand drop rail at a terminal state: a per-world ✕ that toggles that
-// world into the set staged to drop together on apply. ω* carries none — it
-// cannot be dropped (engine: TrueWorldMissing)
-export type DropRail = { targets: string[]; onDrop: (world: string) => void } | null
+// the right-hand drop rail at a terminal state: per-world ✕ (vanish) and ⤳
+// (absorb) glyphs staging that world's drop and carry, applied together. ω* has
+// neither — it cannot be dropped
+export type DropRail = {
+  drops: { label: string; carry: Carry }[]
+  onDrop: (world: string, carry: Carry) => void
+} | null
 
 // god's view: the fixed structure. prior gutter, ω labels, and each partition
 // as flat hollow {…} cells in its agent's hue, ω* highlighted. no fill — the
@@ -140,40 +144,49 @@ export function GodView(props: {
         {layout.columnsBorder()}
 
         {dropRail &&
-          model.worlds.map((w) => {
-            if (w === model.true_world) return null
+          model.worlds.flatMap((w) => {
+            if (w === model.true_world) return []
             const y = worldY.get(w)!
-            const staged = dropRail.targets.includes(w)
-            return (
-              <g
-                key={`drop-${w}`}
-                role="button"
-                aria-label={`drop world ${w}`}
-                onClick={() => dropRail.onDrop(w)}
-                style={{ cursor: 'pointer' }}
-              >
-                <rect
-                  x={railX - 8}
-                  y={y - rowGap / 2}
-                  width={16}
-                  height={rowGap}
-                  fill="transparent"
-                />
-                <text
-                  x={railX}
-                  y={y}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fontSize={staged ? 16 : FONT.small}
-                  fill={staged ? accent : inkMuted}
-                  stroke={staged ? accent : undefined}
-                  strokeWidth={staged ? 1 : undefined}
-                  fontWeight={staged ? 'bold' : undefined}
+            const stagedCarry = dropRail.drops.find((d) => d.label === w)?.carry
+            // vanish in the accent, absorb in the f hue; the pair straddles the
+            // rail's centre
+            const rail: { carry: Carry; mark: string; dx: number; hue: string }[] = [
+              { carry: 'vanish', mark: '✕', dx: -7, hue: accent },
+              { carry: 'absorb', mark: '⤳', dx: 8, hue: event },
+            ]
+            return rail.map(({ carry, mark, dx, hue }) => {
+              const on = stagedCarry === carry
+              return (
+                <g
+                  key={`drop-${w}-${carry}`}
+                  role="button"
+                  aria-label={`${carry} world ${w}`}
+                  onClick={() => dropRail.onDrop(w, carry)}
+                  style={{ cursor: 'pointer' }}
                 >
-                  ✕
-                </text>
-              </g>
-            )
+                  <rect
+                    x={railX + dx - 7}
+                    y={y - rowGap / 2}
+                    width={14}
+                    height={rowGap}
+                    fill="transparent"
+                  />
+                  <text
+                    x={railX + dx}
+                    y={y}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontSize={on ? 16 : FONT.small}
+                    fill={on ? hue : inkMuted}
+                    stroke={on ? hue : undefined}
+                    strokeWidth={on ? 1 : undefined}
+                    fontWeight={on ? 'bold' : undefined}
+                  >
+                    {mark}
+                  </text>
+                </g>
+              )
+            })
           })}
       </svg>
     </>

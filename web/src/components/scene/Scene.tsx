@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 
 import type { ModelInput, TargetProfile } from '../../model/model'
-import { nextWorldLabel, type Segment, type Shift } from '../../model/shift'
+import { nextWorldLabel, type Carry, type Segment, type Shift } from '../../model/shift'
 import type { Round } from '../../model/trace'
 import { FONT, panelBox, placeholderStyle } from '../../styles'
 import { WorldView } from './world-view/WorldView'
@@ -11,10 +11,16 @@ import { Conversation } from './Conversation'
 import { ShiftPanel, type AddWorldDraft, type ShiftKind } from './ShiftPanel'
 import { useKeyDown } from '../../lib/useKeys'
 
+// one staged drop: a world and the carry its rail glyph chose
+export interface StagedDrop {
+  label: string
+  carry: Carry
+}
+
 interface ShiftDraft {
   model: ModelInput
   kind: ShiftKind | null
-  dropTargets: string[]
+  drops: StagedDrop[]
   reprice: string[]
   add: AddWorldDraft
   error: string | null
@@ -24,7 +30,7 @@ function emptyDraft(model: ModelInput, addedLabel: string): ShiftDraft {
   return {
     model,
     kind: null,
-    dropTargets: [],
+    drops: [],
     reprice: [...model.prior],
     add: {
       label: addedLabel,
@@ -82,17 +88,22 @@ export function Scene(props: {
     setRawDraft({ ...base, kind: next })
   }
 
-  // the right rail's ✕ toggles a world into the set staged to drop; apply drops
-  // them all as one segment. clearing the last staged world leaves drop mode
-  const stageDrop = (world: string) => {
+  // stage, re-carry, or clear a world's drop: the same glyph again clears it,
+  // the other switches its carry. apply drops the staged set as one segment;
+  // clearing the last leaves drop mode
+  const stageDrop = (world: string, carry: Carry) => {
     const base = draft.kind === 'dropWorld' ? draft : emptyDraft(model, addedLabel)
-    const dropTargets = base.dropTargets.includes(world)
-      ? base.dropTargets.filter((w) => w !== world)
-      : [...base.dropTargets, world]
+    const current = base.drops.find((d) => d.label === world)
+    const drops =
+      current?.carry === carry
+        ? base.drops.filter((d) => d.label !== world)
+        : current
+          ? base.drops.map((d) => (d.label === world ? { ...d, carry } : d))
+          : [...base.drops, { label: world, carry }]
     setRawDraft(
-      dropTargets.length === 0
+      drops.length === 0
         ? emptyDraft(model, addedLabel)
-        : { ...base, kind: 'dropWorld', dropTargets, error: null },
+        : { ...base, kind: 'dropWorld', drops, error: null },
     )
   }
 
@@ -101,7 +112,7 @@ export function Scene(props: {
   const applyShift = () => {
     let shifts: Shift[] = []
     if (draft.kind === 'dropWorld') {
-      shifts = draft.dropTargets.map((label) => ({ kind: 'dropWorld', label }))
+      shifts = draft.drops.map(({ label, carry }) => ({ kind: 'dropWorld', label, carry }))
     } else if (draft.kind === 'reprice') {
       shifts = [
         {
@@ -164,7 +175,7 @@ export function Scene(props: {
         shiftEdit={shiftEdit}
         dropRail={
           canShift
-            ? { targets: draft.kind === 'dropWorld' ? draft.dropTargets : [], onDrop: stageDrop }
+            ? { drops: draft.kind === 'dropWorld' ? draft.drops : [], onDrop: stageDrop }
             : null
         }
         onToggleFocus={onToggleFocus}
@@ -183,7 +194,7 @@ export function Scene(props: {
               model={model}
               kind={draft.kind}
               onSelectKind={selectShiftKind}
-              dropTargets={draft.dropTargets}
+              drops={draft.drops}
               onResetReprice={() =>
                 setRawDraft({ ...draft, reprice: [...model.prior], error: null })
               }

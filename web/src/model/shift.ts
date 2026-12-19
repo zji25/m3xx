@@ -1,13 +1,18 @@
-// typescript mirror of the engine's ground shifts (see engine/src/shift.rs). a
-// shift rewrites the shared model (Ω, p, every Pᵢ, f) between runs
+// typescript mirror of the engine's ground shifts: a rewrite of the shared
+// model (Ω, p, every Pᵢ, f) between runs
 
 import type { ModelInput } from './model'
 import type { Q, Round } from './trace'
 
+// how a drop redistributes the dropped world's mass: vanish evaporates it and
+// renormalizes survivors uniformly; absorb moves it to the dropped world's
+// nearest counterpart(s) by d over f. god's declaration of what change happened
+export type Carry = 'vanish' | 'absorb'
+
 // one ground shift the user authors; p stays common across all three
 export type Shift =
-  // drop a world (not ω*); p renormalizes over the rest
-  | { kind: 'dropWorld'; label: string }
+  // drop a world (not ω*); mass redistributes per carry
+  | { kind: 'dropWorld'; label: string; carry: Carry }
   // replace the shared p: (label, weight) pairs covering every world once
   | { kind: 'reprice'; prior: [string, Q][] }
   // add a world at mass in (0, 1), scaling the rest by (1 − mass). target is
@@ -25,10 +30,15 @@ export interface Segment {
   agreed: boolean
 }
 
-// one-line description of a single edit for the conversation log
+// the carry's effect on p, in words
+function carryPhrase(carry: Carry): string {
+  return carry === 'absorb' ? 'absorb into nearest f' : 'renormalize p'
+}
+
+// one edit, worded for the conversation log
 export function describeShift(shift: Shift): string {
   if (shift.kind === 'dropWorld') {
-    return `drop world ${shift.label} (renormalize p, carry Sₜ)`
+    return `drop world ${shift.label} (${carryPhrase(shift.carry)}, carry Sₜ)`
   }
   if (shift.kind === 'reprice') {
     const weights = shift.prior.map(([w, q]) => `${w}: ${q}`).join(', ')
@@ -37,12 +47,20 @@ export function describeShift(shift: Shift): string {
   return `add world ${shift.label} at mass ${shift.mass} (inject into Sₜ)`
 }
 
-// one-line description of a ground shift for the conversation log: several
-// drops read as one "drop worlds …"; any other mix joins its edits
+// a whole ground shift: several drops sharing one carry collapse to one "drop
+// worlds …"; any other mix joins its edits
 export function describeShifts(shifts: Shift[]): string {
-  if (shifts.length > 1 && shifts.every((s) => s.kind === 'dropWorld')) {
-    const labels = shifts.map((s) => (s as { label: string }).label).join(', ')
-    return `drop worlds ${labels} (renormalize p, carry Sₜ)`
+  const drops = shifts.filter((s) => s.kind === 'dropWorld') as Extract<
+    Shift,
+    { kind: 'dropWorld' }
+  >[]
+  if (
+    drops.length === shifts.length &&
+    shifts.length > 1 &&
+    drops.every((s) => s.carry === drops[0].carry)
+  ) {
+    const labels = drops.map((s) => s.label).join(', ')
+    return `drop worlds ${labels} (${carryPhrase(drops[0].carry)}, carry Sₜ)`
   }
   return shifts.map(describeShift).join('; ')
 }

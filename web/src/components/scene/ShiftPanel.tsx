@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { accent, errorInk, ink, inkMuted, line, surface } from '../../lib/colors'
 import { asSet, type ModelInput } from '../../model/model'
 import type { Shift } from '../../model/shift'
+import type { StagedDrop } from './Scene'
 import { FONT, panelBox, selectedControl, shiftHintSize } from '../../styles'
 
 export type ShiftKind = Shift['kind']
@@ -55,15 +56,15 @@ const inlineLabel: CSSProperties = {
   gap: '4px',
 }
 
-// ground-shift editor shown at a segment's terminal state. beyond Aumann & GP
-// (awareness / reverse bayesianism): rewrites the shared model between runs.
-// drop has no mode button: its target is chosen by the right-rail ✕.
-// the panel still hosts the apply for all three shifts — reprice, add, and drop
+// ground-shift editor shown at a segment's terminal state (beyond Aumann & GP:
+// awareness / reverse bayesianism). reprice and add have a mode button here;
+// drop's targets and carry come from the right-rail glyphs instead. hosts the
+// apply for all three
 export function ShiftPanel(props: {
   model: ModelInput
   kind: ShiftKind | null
   onSelectKind: (kind: ShiftKind | null) => void
-  dropTargets: string[]
+  drops: StagedDrop[]
   onResetReprice: () => void
   addDraft: AddWorldDraft
   onChangeAdd: (next: AddWorldDraft) => void
@@ -74,7 +75,7 @@ export function ShiftPanel(props: {
     model,
     kind,
     onSelectKind,
-    dropTargets,
+    drops,
     onResetReprice,
     addDraft,
     onChangeAdd,
@@ -112,11 +113,15 @@ export function ShiftPanel(props: {
         </span>
       </div>
 
-      {kind === 'dropWorld' && dropTargets.length > 0 && (
+      {kind === 'dropWorld' && drops.length > 0 && (
         <div style={shiftSection}>
           <div style={shiftRow}>
             <span style={tiny}>
-              staged: drop {dropTargets.join(', ')} (✕ again to clear)
+              staged:{' '}
+              {drops
+                .map((d) => `${d.carry === 'absorb' ? '⤳' : '✕'} ${d.label}`)
+                .join(', ')}{' '}
+              (same glyph again to clear)
             </span>
             <button
               type="button"
@@ -127,7 +132,8 @@ export function ShiftPanel(props: {
             </button>
           </div>
           <div style={tiny}>
-            drops staged worlds; renormalizes p over the remaining worlds; carries Sₜ
+            ✕ vanish: mass evaporates, p renormalizes over the rest; ⤳ absorb: mass
+            flows to the nearest world by f; both carry Sₜ
           </div>
         </div>
       )}
