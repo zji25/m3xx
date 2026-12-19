@@ -3,7 +3,7 @@ import { type Round } from '../../../model/trace'
 import { useNumberKeys } from '../../../lib/useKeys'
 import { buildLayout } from './layout'
 import { focusRegress } from './regress'
-import { GodView, type DropRail, type GodViewShiftEdit } from './GodView'
+import { GodView, type GodViewShiftEdit } from './GodView'
 import { AgentHeader } from './AgentHeader'
 import { AgentView } from './AgentView'
 import { DepthControl } from './DepthControl'
@@ -23,13 +23,12 @@ export function WorldView(props: {
   focus: number | null
   depth: number
   shiftEdit?: GodViewShiftEdit
-  dropRail?: DropRail
   onToggleFocus: (a: number) => void
   onSetDepth: (d: number) => void
   onSelectCoord: (c: number) => void
 }) {
   const { model, round, targetProfile, coord, focus, depth } = props
-  const { shiftEdit = null, dropRail = null } = props
+  const { shiftEdit = null } = props
   const { onToggleFocus, onSetDepth, onSelectCoord } = props
   const numAgents = model.partitions.length
 
@@ -41,7 +40,7 @@ export function WorldView(props: {
 
   return (
     <div style={{ width: layout.totalW }}>
-      <GodView model={model} layout={layout} shiftEdit={shiftEdit} dropRail={dropRail} />
+      <GodView model={model} layout={layout} shiftEdit={shiftEdit} />
       <AgentHeader
         model={model}
         round={round}

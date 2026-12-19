@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
 
-import init, { Engine, applyShift as applyShiftWasm, run_json } from '../wasm/engine'
+import init, {
+  Engine,
+  applyShift as applyShiftWasm,
+  neighbors as neighborsWasm,
+  run_json,
+} from '../wasm/engine'
 import type { ModelInput } from './model'
 import type { Shift } from './shift'
 import type { Round, StateInput, Trace } from './trace'
@@ -63,6 +68,8 @@ export interface EngineApi {
   runFrom(model: ModelInput, state: StateInput, firstSpeaker: number): Round[]
   // the model `shift` produces from `model`
   applyShift(model: ModelInput, shift: Shift): ModelInput
+  // each world's nearest counterpart(s) by d over f, in `worlds` order
+  neighbors(model: ModelInput): string[][]
   // run the single segment a ground shift produces, carrying the terminal Sₜ
   // `prevPublicSet`
   resumeShifted(model: ModelInput, prevPublicSet: string[], shifts: Shift[]): ShiftResult
@@ -90,6 +97,9 @@ const api: EngineApi = {
   },
   applyShift(model, shift) {
     return JSON.parse(applyShiftWasm(JSON.stringify(model), JSON.stringify(shift))) as ModelInput
+  },
+  neighbors(model) {
+    return JSON.parse(neighborsWasm(JSON.stringify(model))) as string[][]
   },
   resumeShifted(model, prevPublicSet, shifts) {
     // a ground shift groups several edits into one segment, and the grouping

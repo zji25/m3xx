@@ -3,7 +3,6 @@ import type { CSSProperties } from 'react'
 import { accent, errorInk, ink, inkMuted, line, surface } from '../../lib/colors'
 import { asSet, type ModelInput } from '../../model/model'
 import type { Shift } from '../../model/shift'
-import type { StagedDrop } from './Scene'
 import { FONT, panelBox, selectedControl, shiftHintSize } from '../../styles'
 
 export type ShiftKind = Shift['kind']
@@ -57,31 +56,19 @@ const inlineLabel: CSSProperties = {
 }
 
 // ground-shift editor shown at a segment's terminal state (beyond Aumann & GP:
-// awareness / reverse bayesianism). reprice and add have a mode button here;
-// drop's targets and carry come from the right-rail glyphs instead. hosts the
-// apply for all three
+// awareness / reverse bayesianism). reprice and add have a mode button here and
+// their apply; drops are authored in the drop chart above
 export function ShiftPanel(props: {
   model: ModelInput
   kind: ShiftKind | null
   onSelectKind: (kind: ShiftKind | null) => void
-  drops: StagedDrop[]
   onResetReprice: () => void
   addDraft: AddWorldDraft
   onChangeAdd: (next: AddWorldDraft) => void
   onApply: () => void
   error: string | null
 }) {
-  const {
-    model,
-    kind,
-    onSelectKind,
-    drops,
-    onResetReprice,
-    addDraft,
-    onChangeAdd,
-    onApply,
-    error,
-  } = props
+  const { model, kind, onSelectKind, onResetReprice, addDraft, onChangeAdd, onApply, error } = props
 
   const tiny = { fontSize: `${shiftHintSize}px`, color: inkMuted } as const
 
@@ -112,31 +99,6 @@ export function ShiftPanel(props: {
           {modeButton('addWorld', 'add world')}
         </span>
       </div>
-
-      {kind === 'dropWorld' && drops.length > 0 && (
-        <div style={shiftSection}>
-          <div style={shiftRow}>
-            <span style={tiny}>
-              staged:{' '}
-              {drops
-                .map((d) => `${d.carry === 'absorb' ? '⤳' : '✕'} ${d.label}`)
-                .join(', ')}{' '}
-              (same glyph again to clear)
-            </span>
-            <button
-              type="button"
-              onClick={onApply}
-              style={{ ...applyButton, marginLeft: 'auto' }}
-            >
-              apply
-            </button>
-          </div>
-          <div style={tiny}>
-            ✕ vanish: mass evaporates, p renormalizes over the rest; ⤳ absorb: mass
-            flows to the nearest world by f; both carry Sₜ
-          </div>
-        </div>
-      )}
 
       {kind === 'reprice' && (
         <div style={shiftSection}>

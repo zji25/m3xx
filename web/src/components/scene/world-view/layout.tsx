@@ -41,9 +41,6 @@ export const vPad = 6
 // this far on each side so it tucks behind the box border, and the svg carries
 // it as right-hand padding
 export const bleed = 6
-// the right rail's ✕ / ⤳ pair straddles this point, this far past the columns
-// border; it rides the stage's right edge, so it tracks agent count
-export const railInset = 14
 // each world's value f(ω) rides a gutter to the right of the columns; a scalar
 // target takes this whole width
 export const fGutterW = 34
@@ -109,10 +106,8 @@ export function buildLayout(
 
   const top = rowGap / 2 + vPad
   const svgHeight = top + (model.worlds.length - 1) * rowGap + rowGap / 2 + vPad
-  const railX = totalW + bleed + railInset
-  // extra room on the right so the f(ω) gutter and the rail ✕ / ⤳ pair are not
-  // clipped
-  const svgW = Math.max(railX + 10, totalW + bleed + fGutter) + 10
+  // extra room on the right so the f(ω) gutter is not clipped
+  const svgW = totalW + bleed + fGutter + 10
 
   const worldY = new Map(model.worlds.map((w, i) => [w, top + i * rowGap]))
   const cellYOf = (cell: string[]) =>
@@ -422,7 +417,6 @@ export function buildLayout(
     top,
     svgHeight,
     svgW,
-    railX,
     worldY,
     cellYOf,
     sameCell,

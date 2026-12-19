@@ -1,6 +1,5 @@
-import { accent, event, ink, inkMuted, surface } from '../../../lib/colors'
+import { accent, ink, inkMuted, surface } from '../../../lib/colors'
 import { type ModelInput } from '../../../model/model'
-import type { Carry } from '../../../model/shift'
 import { parseQ } from '../../../model/trace'
 import { FONT } from '../../../styles'
 import { absGlyph, godStroke, headerH, omegaX, priorGlyphX, priorW, rowGap, type Layout } from './layout'
@@ -15,14 +14,6 @@ export type GodViewShiftEdit =
     }
   | null
 
-// the right-hand drop rail at a terminal state: per-world ✕ (vanish) and ⤳
-// (absorb) glyphs staging that world's drop and carry, applied together. ω* has
-// neither — it cannot be dropped
-export type DropRail = {
-  drops: { label: string; carry: Carry }[]
-  onDrop: (world: string, carry: Carry) => void
-} | null
-
 // god's view: the fixed structure. prior gutter, ω labels, and each partition
 // as flat hollow {…} cells in its agent's hue, ω* highlighted. no fill — the
 // posterior tint lives in the agent's view below
@@ -30,10 +21,9 @@ export function GodView(props: {
   model: ModelInput
   layout: Layout
   shiftEdit?: GodViewShiftEdit
-  dropRail?: DropRail
 }) {
-  const { model, layout, shiftEdit = null, dropRail = null } = props
-  const { worldY, svgW, svgHeight, railX } = layout
+  const { model, layout, shiftEdit = null } = props
+  const { worldY, svgW, svgHeight } = layout
 
   // prior weight per world: a grayscale gutter block, brighter = more probable,
   // normalised to the heaviest world
@@ -142,52 +132,6 @@ export function GodView(props: {
 
         {layout.cellLabels()}
         {layout.columnsBorder()}
-
-        {dropRail &&
-          model.worlds.flatMap((w) => {
-            if (w === model.true_world) return []
-            const y = worldY.get(w)!
-            const stagedCarry = dropRail.drops.find((d) => d.label === w)?.carry
-            // vanish in the accent, absorb in the f hue; the pair straddles the
-            // rail's centre
-            const rail: { carry: Carry; mark: string; dx: number; hue: string }[] = [
-              { carry: 'vanish', mark: '✕', dx: -7, hue: accent },
-              { carry: 'absorb', mark: '⤳', dx: 8, hue: event },
-            ]
-            return rail.map(({ carry, mark, dx, hue }) => {
-              const on = stagedCarry === carry
-              return (
-                <g
-                  key={`drop-${w}-${carry}`}
-                  role="button"
-                  aria-label={`${carry} world ${w}`}
-                  onClick={() => dropRail.onDrop(w, carry)}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <rect
-                    x={railX + dx - 7}
-                    y={y - rowGap / 2}
-                    width={14}
-                    height={rowGap}
-                    fill="transparent"
-                  />
-                  <text
-                    x={railX + dx}
-                    y={y}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fontSize={on ? 16 : FONT.small}
-                    fill={on ? hue : inkMuted}
-                    stroke={on ? hue : undefined}
-                    strokeWidth={on ? 1 : undefined}
-                    fontWeight={on ? 'bold' : undefined}
-                  >
-                    {mark}
-                  </text>
-                </g>
-              )
-            })
-          })}
       </svg>
     </>
   )

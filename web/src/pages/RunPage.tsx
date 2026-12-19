@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { buildTargetProfile } from '../model/model'
 import { EXAMPLES, MAX_AGENTS, exampleById } from '../model/examples'
 import { errorInk, surfaceRaised } from '../lib/colors'
-import type { Segment, Shift } from '../model/shift'
+import type { Carry, Segment, Shift } from '../model/shift'
 import type { Navigate } from '../lib/useRoute'
 import { useEngine, useTrace, type EngineCall } from '../model/useEngine'
 import { LeftPanel } from '../components/LeftPanel'
@@ -137,6 +137,8 @@ export function RunPage(props: {
   const isLastSegment = state.seg === segments.length - 1
   const atSegmentEnd = state.round === segment.rounds.length - 1
   const canShift = !!engine && isLastSegment && atSegmentEnd && round.stable
+  // the counterpart links the drop chart draws, only when it is shown
+  const neighbors = canShift && engine ? engine.neighbors(segment.model) : null
 
   // flatten segments onto one continuous round axis for the rail and charts
   const axis = roundAxis(segments.map((s) => s.rounds.length))
@@ -194,6 +196,35 @@ export function RunPage(props: {
       saveShifts(example.id, nextShifts)
       setShiftLog({ ex: example.id, shifts: nextShifts })
       navigate('/', toRouteParams(withSegment(state, segments.length, nextSegments, 0)))
+      return null
+    } catch (e) {
+      return String(e)
+    }
+  }
+
+  // drop a single world from the drop chart: append its segment and land on
+  // that segment's terminal round, so the chart stays live for the next drop
+  const dropWorld = (label: string, carry: Carry): string | null => {
+    if (!engine) return 'engine not ready'
+    try {
+      const batch: Shift[] = [{ kind: 'dropWorld', label, carry }]
+      const resumed = engine.resumeShifted(segment.model, round.public_set, batch)
+      const nextSegment: Segment = {
+        model: resumed.model,
+        shifts: batch,
+        rounds: resumed.rounds,
+        agreed: resumed.agreed,
+      }
+      const nextSegments = [...segments, nextSegment]
+      const nextShifts = [...activeShifts, batch]
+      saveShifts(example.id, nextShifts)
+      setShiftLog({ ex: example.id, shifts: nextShifts })
+      navigate(
+        '/',
+        toRouteParams(
+          withSegment(state, segments.length, nextSegments, nextSegment.rounds.length - 1),
+        ),
+      )
       return null
     } catch (e) {
       return String(e)
@@ -264,10 +295,12 @@ export function RunPage(props: {
             depth={state.depth}
             coord={state.coord}
             canShift={canShift}
+            neighbors={neighbors}
             onToggleFocus={toggleFocus}
             onSetDepth={setDepth}
             onSelectCoord={selectCoord}
             onApplyShift={applyShift}
+            onDropWorld={dropWorld}
             onResetShiftsFrom={resetShiftsFrom}
             onRevertAll={revertAll}
           />

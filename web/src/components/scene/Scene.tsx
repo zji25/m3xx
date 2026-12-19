@@ -8,19 +8,13 @@ import { WorldView } from './world-view/WorldView'
 import type { GodViewShiftEdit } from './world-view/GodView'
 import { leftW, stageWidth } from './world-view/layout'
 import { Conversation } from './Conversation'
+import { DropChart } from './DropChart'
 import { ShiftPanel, type AddWorldDraft, type ShiftKind } from './ShiftPanel'
 import { useKeyDown } from '../../lib/useKeys'
-
-// one staged drop: a world and the carry its rail glyph chose
-export interface StagedDrop {
-  label: string
-  carry: Carry
-}
 
 interface ShiftDraft {
   model: ModelInput
   kind: ShiftKind | null
-  drops: StagedDrop[]
   reprice: string[]
   add: AddWorldDraft
   error: string | null
@@ -30,7 +24,6 @@ function emptyDraft(model: ModelInput, addedLabel: string): ShiftDraft {
   return {
     model,
     kind: null,
-    drops: [],
     reprice: [...model.prior],
     add: {
       label: addedLabel,
@@ -43,8 +36,8 @@ function emptyDraft(model: ModelInput, addedLabel: string): ShiftDraft {
 
 // the scene, top to bottom:
 // - the stage
-// - at a terminal state, the ground-shift editor; otherwise the reserved
-//   "who speaks next" slot
+// - at a terminal state, the drop chart and the ground-shift editor; otherwise
+//   the reserved "who speaks next" slot
 // - the conversation log
 export function Scene(props: {
   frameWidth: number
@@ -60,17 +53,20 @@ export function Scene(props: {
   depth: number
   coord: number
   canShift: boolean
+  // each world's nearest counterpart labels, for the drop chart's links
+  neighbors: string[][] | null
   onToggleFocus: (a: number) => void
   onSetDepth: (d: number) => void
   onSelectCoord: (c: number) => void
   onApplyShift: (shifts: Shift[]) => string | null
+  onDropWorld: (label: string, carry: Carry) => string | null
   onResetShiftsFrom: (seg: number) => void
   onRevertAll: () => void
 }) {
   const { frameWidth, segments, segmentIndex, model, targetProfile, safety, round, currentIndex } =
     props
-  const { focus, depth, coord, canShift } = props
-  const { onToggleFocus, onSetDepth, onSelectCoord, onApplyShift } = props
+  const { focus, depth, coord, canShift, neighbors } = props
+  const { onToggleFocus, onSetDepth, onSelectCoord, onApplyShift, onDropWorld } = props
   const { onResetShiftsFrom, onRevertAll } = props
 
   const addedLabel = useMemo(
@@ -88,32 +84,11 @@ export function Scene(props: {
     setRawDraft({ ...base, kind: next })
   }
 
-  // stage, re-carry, or clear a world's drop: the same glyph again clears it,
-  // the other switches its carry. apply drops the staged set as one segment;
-  // clearing the last leaves drop mode
-  const stageDrop = (world: string, carry: Carry) => {
-    const base = draft.kind === 'dropWorld' ? draft : emptyDraft(model, addedLabel)
-    const current = base.drops.find((d) => d.label === world)
-    const drops =
-      current?.carry === carry
-        ? base.drops.filter((d) => d.label !== world)
-        : current
-          ? base.drops.map((d) => (d.label === world ? { ...d, carry } : d))
-          : [...base.drops, { label: world, carry }]
-    setRawDraft(
-      drops.length === 0
-        ? emptyDraft(model, addedLabel)
-        : { ...base, kind: 'dropWorld', drops, error: null },
-    )
-  }
-
-  // author the ground shift. only drop fans out into several edits; reprice and
-  // add stay single-edit
+  // author the ground shift. reprice and add stay single-edit; drops are
+  // authored in the drop chart and applied on their own
   const applyShift = () => {
     let shifts: Shift[] = []
-    if (draft.kind === 'dropWorld') {
-      shifts = draft.drops.map(({ label, carry }) => ({ kind: 'dropWorld', label, carry }))
-    } else if (draft.kind === 'reprice') {
+    if (draft.kind === 'reprice') {
       shifts = [
         {
           kind: 'reprice',
@@ -139,9 +114,8 @@ export function Scene(props: {
     setRawDraft(err ? { ...draft, error: err } : emptyDraft(model, addedLabel))
   }
 
-  // Enter applies the staged shift. in a form field (reprice / add inputs) the
-  // field's own Enter handler covers it, so this catches the drop case where
-  // focus sits outside any input
+  // Enter applies the active reprice / add edit; their input fields have their
+  // own Enter handler, so this is the fallback when focus sits outside one
   useKeyDown((e) => {
     if (e.key !== 'Enter' || !canShift || draft.kind === null) return false
     applyShift()
@@ -163,6 +137,11 @@ export function Scene(props: {
         }
       : null
 
+  // a little wider than the stage so the log's long lines wrap rather than
+  // stretch, capped at the frame. the drop chart, shift editor and conversation
+  // fill this full width, from the stage's left edge
+  const contentW = Math.min(stageWidth(model.partitions.length) + 120, frameWidth)
+
   return (
     <div style={{ width: frameWidth }}>
       <WorldView
@@ -173,28 +152,24 @@ export function Scene(props: {
         focus={focus}
         depth={depth}
         shiftEdit={shiftEdit}
-        dropRail={
-          canShift
-            ? { drops: draft.kind === 'dropWorld' ? draft.drops : [], onDrop: stageDrop }
-            : null
-        }
         onToggleFocus={onToggleFocus}
         onSetDepth={onSetDepth}
         onSelectCoord={onSelectCoord}
       />
 
-      {/* the scene's content width: a little wider than the stage so the log's
-          long lines wrap rather than stretch, capped at the frame. the shift
-          editor and conversation fill this full width, from the stage's left
-          edge */}
-      <div style={{ width: Math.min(stageWidth(model.partitions.length) + 120, frameWidth) }}>
+      <div style={{ width: contentW }}>
         {canShift ? (
-          <div style={{ marginTop: '16px' }}>
+          <div style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <DropChart
+              model={model}
+              width={contentW}
+              neighbors={neighbors ?? model.worlds.map(() => [])}
+              onDrop={onDropWorld}
+            />
             <ShiftPanel
               model={model}
               kind={draft.kind}
               onSelectKind={selectShiftKind}
-              drops={draft.drops}
               onResetReprice={() =>
                 setRawDraft({ ...draft, reprice: [...model.prior], error: null })
               }
