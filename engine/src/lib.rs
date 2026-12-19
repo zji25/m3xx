@@ -2,6 +2,7 @@
 
 pub mod engine;
 pub mod error;
+pub mod metric;
 pub mod model;
 pub mod ratio;
 pub mod session;
@@ -12,6 +13,7 @@ pub mod trace;
 mod wasm;
 
 pub use error::{ModelError, ShiftError, StepError};
+pub use metric::{dist, nearest};
 pub use model::{Model, ModelInput};
 pub use ratio::Q;
 pub use session::{Engine, StateInput};
