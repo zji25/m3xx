@@ -1,10 +1,10 @@
-import { chartGeom, segmentBoundaryY, segmentRule } from '../../chart'
-import { accent, ink } from '../../lib/colors'
-import type { Round } from '../../model/trace'
-import type { RoundAxis } from '../../runState'
-import { KEY, useArrowKeys } from '../../lib/useKeys'
-import { FONT } from '../../styles'
-import { PairHint } from '../KeyHint'
+import { chartGeom, segmentBoundaryY, segmentRule } from '../../../chart'
+import { accent, ink } from '../../../lib/colors'
+import type { Round } from '../../../model/trace'
+import type { RoundAxis } from '../../../runState'
+import { KEY, useArrowKeys } from '../../../lib/useKeys'
+import { FONT } from '../../../styles'
+import { PairHint } from '../../KeyHint'
 
 // the round axis as an interactive rail beside the posterior charts, sharing
 // their vertical geometry so a notch lines up with each chart row:
@@ -44,16 +44,14 @@ export function RoundControls(props: {
 
   return (
     <div style={{ position: 'relative' }}>
-      {/* up / down moves along the rail, level with its high end and left of
-          the segment and round labels */}
+      {/* up / down moves along the rail, by its high end */}
       <PairHint
         dir="v"
         a={KEY.up}
         b={KEY.down}
-        style={{ position: 'absolute', top: yFor(maxRound) - 6, left: -4 }}
+        style={{ position: 'absolute', top: yFor(maxRound) - 6, left: 2 }}
       />
-      {/* transparent border matches the charts' bordered box so the captions
-          below line up with theirs */}
+      {/* transparent border matches the charts' box so captions line up */}
       <svg width={w} height={h} style={{ border: '1px solid transparent', marginLeft: gutter }}>
         <line x1={x} y1={yFor(0)} x2={x} y2={yFor(maxRound)} stroke={ink} />
         {axis.starts.map((s) => {

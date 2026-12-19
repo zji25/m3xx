@@ -7,14 +7,14 @@ import type { Round } from './model/trace'
 export const segmentRule = { stroke: shiftAccent, strokeDasharray: '2 2' } as const
 
 // the fixed width of one posterior chart
-export const chartWidth = 130
+export const chartWidth = 110
 
 // shared geometry for the posterior charts: thin and vertical, with the round
 // up the y axis (round 0 at the bottom, so a later round sits higher) and the
 // posterior across the x axis, scaled to f's range [lo, hi]
 export function chartGeom(rounds: Round[], range: { lo: number; hi: number } = { lo: 0, hi: 1 }) {
   const w = chartWidth
-  const h = 300
+  const h = 230
   const pad = 26
   const maxRound = rounds.length - 1
   const { lo, hi } = range

@@ -1,11 +1,11 @@
 import { useId } from 'react'
 import { Area, LinePath } from '@visx/shape'
 
-import { chartGeom, segmentBoundaryY, segmentRule } from '../../chart'
-import { agentColor, ink, inkFaint, line } from '../../lib/colors'
-import type { FRange } from '../../model/model'
-import { parseQ, type Q, type Round } from '../../model/trace'
-import { FONT } from '../../styles'
+import { chartGeom, segmentBoundaryY, segmentRule } from '../../../chart'
+import { agentColor, ink, inkFaint, line } from '../../../lib/colors'
+import type { FRange } from '../../../model/model'
+import { parseQ, type Q, type Round } from '../../../model/trace'
+import { FONT } from '../../../styles'
 
 const qToFrac = (q: Q): [number, number] => {
   const [n, d] = q.split('/')
@@ -167,7 +167,7 @@ export function ConvergenceFunnel(props: {
           </g>
         )}
       </svg>
-      <div style={{ fontSize: `${FONT.small}px`, width: w }}>posterior qᵢ,ₜ(ω*)</div>
+      <div style={{ fontSize: `${FONT.small}px`, width: w }}>posteriors qᵢ,ₜ(ω*)</div>
     </div>
   )
 }

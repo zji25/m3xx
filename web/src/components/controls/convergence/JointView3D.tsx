@@ -2,10 +2,10 @@ import type { ReactNode } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { Html, Line, OrbitControls } from '@react-three/drei'
 
-import { agentColor, event, ink, inkFaint, inkMuted, withAlpha } from '../../lib/colors'
-import type { CoordProfile } from '../../model/model'
-import { parseQ, sub, type Round } from '../../model/trace'
-import { FONT } from '../../styles'
+import { agentColor, event, ink, inkFaint, inkMuted, withAlpha } from '../../../lib/colors'
+import type { CoordProfile } from '../../../model/model'
+import { parseQ, sub, type Round } from '../../../model/trace'
+import { FONT } from '../../../styles'
 
 // the lit, orbit-rotatable joint view for k = 2 and k = 3, split into its own
 // chunk so three.js loads only when a vector run opens it
@@ -52,7 +52,7 @@ export default function JointView3D(props: {
 function Stage(props: { caption: ReactNode; children: ReactNode }) {
   return (
     <div>
-      <div style={{ position: 'relative', width: '100%', height: 300, cursor: 'grab' }}>
+      <div style={{ position: 'relative', width: '100%', height: 230, cursor: 'grab' }}>
         <Canvas flat dpr={[1, 2]} camera={{ position: [1.7, 1.3, 1.7], fov: 42 }} style={{ background: 'transparent' }}>
           <ambientLight intensity={0.85} />
           <directionalLight position={[3, 4, 2]} intensity={1.1} />

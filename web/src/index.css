@@ -15,6 +15,14 @@ body {
   margin: 0;
 }
 
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
 button {
   color: inherit;
   -webkit-appearance: none;
@@ -24,28 +32,5 @@ button {
 @media (hover: none) and (pointer: coarse) {
   .key-hint {
     display: none !important;
-  }
-}
-
-/* the ground-shift editor pulses its border in the accent green while a shift
-   is available at a terminal state */
-@keyframes shift-available {
-  0%,
-  100% {
-    border-color: var(--line);
-  }
-  50% {
-    border-color: var(--accent);
-  }
-}
-
-.shift-available {
-  animation: shift-available 4s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .shift-available {
-    animation: none;
-    border-color: var(--accent);
   }
 }

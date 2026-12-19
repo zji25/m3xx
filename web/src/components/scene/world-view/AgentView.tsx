@@ -226,6 +226,7 @@ export function AgentView(props: {
             (_w, i) => model.target[i][c],
             (w) => struck(inS.has(w)),
             arity === 1 ? fX : layout.fColCenter(c),
+            FONT.tiny,
           )}
         </g>
       ))}

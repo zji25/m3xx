@@ -16,9 +16,9 @@ use crate::ratio::Q;
 use crate::session::StateInput;
 
 /// how a drop redistributes the dropped world's mass: vanish evaporates it and
-/// renormalizes survivors uniformly; absorb moves it to the dropped world's
-/// nearest survivor(s) by d over f. a km update choice, part of god's
-/// declaration of what kind of change happened
+/// renormalizes survivors proportionally (preserving ratios); absorb moves it
+/// to the dropped world's nearest survivor(s) by d over f. a km update choice,
+/// part of god's declaration of what kind of change happened
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Carry {

@@ -5,7 +5,7 @@ import { clampRound, exampleById, type Example } from './model/examples'
 import { arity, type ModelInput } from './model/model'
 import type { Segment, Shift } from './model/shift'
 import { maxDepthOf, type Round } from './model/trace'
-import { readJson, readLocal, removeLocal, writeJson, writeLocal } from './lib/storage'
+import { readJson, removeLocal, writeJson } from './lib/storage'
 
 // the whole run view in one object. `seg` selects a run segment and `round` is
 // within that segment. `agent` is null for god's view; `depth` is Infinity for
@@ -23,7 +23,6 @@ export interface RunState {
 
 const STORAGE_KEY = 'm3xx:run'
 const SHIFTS_KEY = 'm3xx:shifts'
-const DOCK_KEY = 'm3xx:dock'
 
 // the run's rounds across every segment on one axis, each at a global index.
 // converts that index to and from a (segment, round) pair and locates the
@@ -248,20 +247,6 @@ export function loadSavedRunState(): RunState | null {
   const depth = typeof value.depth === 'number' ? value.depth : Infinity
   const coord = typeof value.coord === 'number' ? value.coord : 0
   return { ex: value.ex, seg, round: value.round, agent, depth, coord }
-}
-
-// the width the user pinned the right dock to, or null to let it fit the
-// convergence funnels
-export function saveDockWidth(width: number | null): void {
-  if (width === null) removeLocal(DOCK_KEY)
-  else writeLocal(DOCK_KEY, String(width))
-}
-
-export function loadDockWidth(): number | null {
-  const raw = readLocal(DOCK_KEY)
-  if (raw === null) return null
-  const width = Number(raw)
-  return Number.isFinite(width) ? width : null
 }
 
 // the authored ground shifts for the current example, so a reload restores the

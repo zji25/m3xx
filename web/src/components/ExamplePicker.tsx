@@ -4,7 +4,7 @@ import { FONT, selectedControl } from '../styles'
 import { KeyHint, PairHint } from './KeyHint'
 
 // the left column: the example picker
-export function LeftPanel(props: {
+export function ExamplePicker(props: {
   examples: { name: string }[]
   selected: string
   onSelect: (name: string) => void
@@ -19,7 +19,7 @@ export function LeftPanel(props: {
   }
   useCommandArrowKeys({ onDown: () => step(1), onUp: () => step(-1) })
 
-  const panelW = 96
+  const panelW = 86
   const padX = 4
   const textW = panelW - padX * 2 - 6 * 2 - 1 * 2
   const labelChars = Math.max(...examples.map((e) => e.name.length)) + 2

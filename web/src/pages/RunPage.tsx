@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 
 import { buildTargetProfile } from '../model/model'
-import { EXAMPLES, MAX_AGENTS, exampleById } from '../model/examples'
-import { errorInk, surfaceRaised } from '../lib/colors'
-import type { Carry, Segment, Shift } from '../model/shift'
+import { EXAMPLES, exampleById } from '../model/examples'
+import { errorInk, line, surface, surfaceRaised } from '../lib/colors'
+import type { ModelInput } from '../model/model'
+import { nextWorldLabel, type Carry, type Segment, type Shift } from '../model/shift'
 import type { Navigate } from '../lib/useRoute'
 import { useEngine, useTrace, type EngineCall } from '../model/useEngine'
-import { LeftPanel } from '../components/LeftPanel'
+import { ExamplePicker } from '../components/ExamplePicker'
 import { Scene } from '../components/scene/Scene'
-import { stageWidth } from '../components/scene/world-view/layout'
-import { RightPanel } from '../components/right-panel/RightPanel'
-import { RightDock, fitDockWidth } from '../components/right-panel/RightDock'
+import type { GodViewShiftEdit } from '../components/scene/world-view/GodView'
+import type { ShiftKind } from '../components/controls/ShiftPanel'
+import { leftW, stageWidth } from '../components/scene/world-view/layout'
+import { Controls, controlsPad } from '../components/controls/Controls'
 import {
   parseRunState,
   roundAxis,
@@ -25,9 +27,31 @@ import {
   saveRunState,
   loadSavedShifts,
   saveShifts,
-  loadDockWidth,
-  saveDockWidth,
 } from '../runState'
+
+const scaledColumn: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  minHeight: 0,
+  overflow: 'auto',
+  boxSizing: 'border-box',
+}
+
+interface ShiftDraft {
+  model: ModelInput
+  kind: ShiftKind | null
+  reprice: string[]
+  error: string | null
+}
+
+function emptyDraft(model: ModelInput): ShiftDraft {
+  return {
+    model,
+    kind: null,
+    reprice: [...model.prior],
+    error: null,
+  }
+}
 
 // one run of the announce-and-revise dynamics, extended by ground shifts into
 // a sequence of segments. segment 0 runs via `run_json`; each shift appends a
@@ -54,23 +78,9 @@ export function RunPage(props: {
     shifts: loadSavedShifts(example.id),
   }))
 
-  // whether the right dock is open
-  const [panelShown, setPanelShown] = useState(true)
+  // the reprice / add edit in progress, null until one starts
+  const [rawDraft, setRawDraft] = useState<ShiftDraft | null>(null)
 
-  // the width the user pinned the dock to, or null to fit the funnels
-  const [dockWidthOverride, setDockWidthOverride] = useState<number | null>(() =>
-    loadDockWidth(),
-  )
-  const setDockWidth = (w: number) => {
-    setDockWidthOverride(w)
-    saveDockWidth(w)
-  }
-  const resetDockWidth = () => {
-    setDockWidthOverride(null)
-    saveDockWidth(null)
-  }
-
-  // whether the raw dump is expanded
   const [dumpOpen, setDumpOpen] = useState(false)
 
   const activeShifts = useMemo(
@@ -145,13 +155,11 @@ export function RunPage(props: {
   const allRounds = segments.flatMap((s) => s.rounds)
   const globalRoundIndex = axis.indexOf(state.seg, state.round)
 
-  // a new example starts at segment 0, round 0 with no shifts, and the dock
-  // snaps back to the width that fits the new example's funnels
+  // a new example starts at segment 0, round 0 with no shifts
   const selectExample = (name: string) => {
     const next = EXAMPLES.find((e) => e.name === name) ?? EXAMPLES[0]
     saveShifts(next.id, [])
     setShiftLog({ ex: next.id, shifts: [] })
-    resetDockWidth()
     navigate('/', toRouteParams(withExample(state, next)))
   }
 
@@ -243,93 +251,178 @@ export function RunPage(props: {
     navigate('/', toRouteParams(withSegment(state, seg - 1, nextSegments, prev.rounds.length - 1)))
   }
 
-  // drop every shift and rewind segment 0 to round 0 — back to the very start
+  // drop every shift and rewind segment 0 to round 0
   const revertAll = () => {
     saveShifts(example.id, [])
     setShiftLog({ ex: example.id, shifts: [] })
     navigate('/', toRouteParams(withSegment(state, 0, [segments[0]], 0)))
   }
 
-  // room for the widest preset, so the stage holds still across examples
-  const frameWidth = stageWidth(MAX_AGENTS)
+  const model = segment.model
+  const addedLabel = nextWorldLabel(segments.flatMap((s) => s.model.worlds))
 
-  // open wide enough for every coordinate's funnel, unless the user pinned width
-  const dockW = dockWidthOverride ?? fitDockWidth(targetProfile.coords.length)
+  // add a world at the chosen mass, f and per-agent join, keeping the chart live
+  const addWorldFromChart = (
+    mass: string,
+    target: string[],
+    join: (string | null)[],
+  ): string | null => {
+    if (!engine) return 'engine not ready'
+    try {
+      const batch: Shift[] = [
+        {
+          kind: 'addWorld',
+          label: addedLabel,
+          mass,
+          target,
+          join,
+        },
+      ]
+      const resumed = engine.resumeShifted(model, round.public_set, batch)
+      const nextSegment: Segment = {
+        model: resumed.model,
+        shifts: batch,
+        rounds: resumed.rounds,
+        agreed: resumed.agreed,
+      }
+      const nextSegments = [...segments, nextSegment]
+      const nextShifts = [...activeShifts, batch]
+      saveShifts(example.id, nextShifts)
+      setShiftLog({ ex: example.id, shifts: nextShifts })
+      navigate(
+        '/',
+        toRouteParams(
+          withSegment(state, segments.length, nextSegments, nextSegment.rounds.length - 1),
+        ),
+      )
+      return null
+    } catch (e) {
+      return String(e)
+    }
+  }
+
+  // a draft belongs to one model and only lives while at a terminal state
+  const draft =
+    canShift && rawDraft !== null && rawDraft.model === model
+      ? rawDraft
+      : emptyDraft(model)
+
+  const selectShiftKind = (next: ShiftKind | null) => {
+    setRawDraft({ ...emptyDraft(model), kind: next })
+  }
+
+  // author the reprice shift; drops and adds are authored in the drop chart and
+  // applied on their own
+  const applyDraft = () => {
+    let shifts: Shift[] = []
+    if (draft.kind === 'reprice') {
+      shifts = [
+        {
+          kind: 'reprice',
+          prior: model.worlds.map((w, i) => [w, (draft.reprice[i] ?? '').trim()]),
+        },
+      ]
+    }
+    if (shifts.length === 0) return
+    const err = applyShift(shifts)
+    setRawDraft(err ? { ...draft, error: err } : null)
+  }
+
+  // the reprice edit drives the p(ω) inputs in god's view
+  const shiftEdit: GodViewShiftEdit =
+    canShift && draft.kind === 'reprice'
+      ? {
+          kind: 'reprice',
+          values: draft.reprice,
+          onChange: (i, val) =>
+            setRawDraft({
+              ...draft,
+              reprice: draft.reprice.map((v, idx) => (idx === i ? val : v)),
+              error: null,
+            }),
+          onApply: applyDraft,
+        }
+      : null
+
+  // sized to the current scene's agent
+  const frameWidth = stageWidth(model.partitions.length) + leftW
 
   return (
-    // left panel flush under the top bar (so its border joins the bar's); the
-    // scene fills the rest, with the right dock pinned full-height over it
+    // one row flush under the top bar: the example picker (its border joins
+    // the bar's), then the scene and the right column, each scrolling on its own
     <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', alignItems: 'stretch' }}>
       <div style={{ flexShrink: 0, alignSelf: 'flex-start' }}>
-        <LeftPanel
+        <ExamplePicker
           examples={EXAMPLES}
           selected={example.name}
           onSelect={selectExample}
         />
       </div>
 
-      {/* the dock floats over the scene's right, so a scene too wide to sit
-          beside it scrolls behind it rather than shrinking */}
-      <div style={{ position: 'relative', flex: 1, minWidth: 0, minHeight: 0 }}>
-        <div
-          style={{
-            height: '100%',
-            overflow: 'auto',
-            background: surfaceRaised,
-            paddingTop: '12px',
-            paddingLeft: '32px',
-            paddingRight: panelShown ? `${dockW + 32}px` : '32px',
-            transition: 'padding-right 0.2s ease',
-          }}
-        >
-          <Scene
-            frameWidth={frameWidth}
-            segments={segments}
-            segmentIndex={state.seg}
-            model={segment.model}
-            targetProfile={targetProfile}
-            safety={example.safety}
-            round={round}
-            currentIndex={state.round}
-            focus={state.agent}
-            depth={state.depth}
-            coord={state.coord}
-            canShift={canShift}
-            neighbors={neighbors}
-            onToggleFocus={toggleFocus}
-            onSetDepth={setDepth}
-            onSelectCoord={selectCoord}
-            onApplyShift={applyShift}
-            onDropWorld={dropWorld}
-            onResetShiftsFrom={resetShiftsFrom}
-            onRevertAll={revertAll}
-          />
-          <div style={{ height: '6rem' }} />
-        </div>
+      <div
+        style={{
+          ...scaledColumn,
+          background: surfaceRaised,
+          padding: '12px 32px 0',
+        }}
+      >
+        <Scene
+          frameWidth={frameWidth}
+          segments={segments}
+          segmentIndex={state.seg}
+          model={model}
+          targetProfile={targetProfile}
+          safety={example.safety}
+          round={round}
+          currentIndex={state.round}
+          focus={state.agent}
+          depth={state.depth}
+          coord={state.coord}
+          shiftEdit={shiftEdit}
+          onToggleFocus={toggleFocus}
+          onSetDepth={setDepth}
+          onSelectCoord={selectCoord}
+          onResetShiftsFrom={resetShiftsFrom}
+          onRevertAll={revertAll}
+        />
+        <div style={{ height: '6rem' }} />
+      </div>
 
-        <RightDock
-          shown={panelShown}
-          width={dockW}
-          onToggle={() => setPanelShown((v) => !v)}
-          onResize={setDockWidth}
-          onResetWidth={resetDockWidth}
-        >
-          <RightPanel
-            rounds={allRounds}
-            roundIndex={globalRoundIndex}
-            axis={axis}
-            model={segment.model}
-            targetProfile={targetProfile}
-            coord={state.coord}
-            onSelectCoord={selectCoord}
-            segmentRounds={segment.rounds}
-            segmentRoundIndex={state.round}
-            calls={calls[state.seg]}
-            onSelect={selectGlobalRound}
-            dumpOpen={dumpOpen}
-            onToggleDump={setDumpOpen}
-          />
-        </RightDock>
+      <div
+        style={{
+          ...scaledColumn,
+          padding: `${controlsPad}px`,
+          background: surface,
+          borderLeft: `1px solid ${line}`,
+        }}
+      >
+        <Controls
+          rounds={allRounds}
+          roundIndex={globalRoundIndex}
+          axis={axis}
+          model={model}
+          targetProfile={targetProfile}
+          coord={state.coord}
+          onSelectCoord={selectCoord}
+          segmentRounds={segment.rounds}
+          segmentRoundIndex={state.round}
+          calls={calls[state.seg]}
+          onSelect={selectGlobalRound}
+          dumpOpen={dumpOpen}
+          onToggleDump={setDumpOpen}
+          canShift={canShift}
+          neighbors={neighbors}
+          onDropWorld={dropWorld}
+          addLabel={addedLabel}
+          onAddWorld={addWorldFromChart}
+          shiftConsole={{
+            kind: draft.kind,
+            onSelectKind: selectShiftKind,
+            onResetReprice: () => setRawDraft({ ...draft, reprice: [...model.prior], error: null }),
+            onApply: applyDraft,
+            error: draft.error,
+          }}
+        />
       </div>
     </div>
   )

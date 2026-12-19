@@ -10,7 +10,7 @@ import { FONT } from '../../../styles'
 // stages so the two views stay column-aligned. leftW is where the columns begin
 export const priorW = 58
 export const labelW = 38
-export const colW = 180
+export const colW = 156
 export const gap = 28
 export const leftW = priorW + labelW
 // the p(ω)/ω glyph row above the god's view grid. the right panel offsets its
@@ -35,7 +35,7 @@ export function stageWidth(numAgents: number) {
 
 // vertical rhythm: each world rides a row `rowGap` tall; `vPad` adds breathing
 // room above the first and below the last row so the row bands are not clipped
-export const rowGap = 40
+export const rowGap = 34
 export const vPad = 6
 // horizontal bleed past the columns: the full-width ω* highlight band extends
 // this far on each side so it tucks behind the box border, and the svg carries
@@ -377,6 +377,7 @@ export function buildLayout(
     content: (w: string, i: number) => string,
     style?: (w: string) => CSSProperties | undefined,
     x: number = omegaX,
+    fontSize: number = FONT.small,
   ) =>
     model.worlds.map((w, i) => (
       <text
@@ -384,7 +385,7 @@ export function buildLayout(
         x={x}
         y={worldY.get(w)! + 4}
         textAnchor="middle"
-        fontSize={FONT.small}
+        fontSize={fontSize}
         fill={fill(w, i)}
         style={style?.(w)}
       >

@@ -5,8 +5,9 @@ import type { ModelInput } from './model'
 import type { Q, Round } from './trace'
 
 // how a drop redistributes the dropped world's mass: vanish evaporates it and
-// renormalizes survivors uniformly; absorb moves it to the dropped world's
-// nearest counterpart(s) by d over f. god's declaration of what change happened
+// renormalizes survivors proportionally (preserving ratios); absorb moves it to
+// the dropped world's nearest counterpart(s) by d over f. god's declaration of
+// what change happened
 export type Carry = 'vanish' | 'absorb'
 
 // one ground shift the user authors; p stays common across all three
