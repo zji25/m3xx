@@ -3,6 +3,7 @@
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
+use crate::metric::nearest_links;
 use crate::model::ModelInput;
 use crate::session::{self, StateInput};
 use crate::shift::{self, Shift};
@@ -23,6 +24,18 @@ pub fn apply_shift(model_json: &str, shift_json: &str) -> Result<String, JsError
     let input: ModelInput = serde_json::from_str(model_json)?;
     let shift: Shift = serde_json::from_str(shift_json)?;
     Ok(serde_json::to_string(&shift::apply(&input, &shift)?)?)
+}
+
+/// each world's nearest counterpart(s) as labels, in `worlds` order
+#[wasm_bindgen(js_name = neighbors)]
+pub fn neighbors(model_json: &str) -> Result<String, JsError> {
+    console_error_panic_hook::set_once();
+    let input: ModelInput = serde_json::from_str(model_json)?;
+    let links: Vec<Vec<String>> = nearest_links(&input.target)
+        .into_iter()
+        .map(|near| near.into_iter().map(|i| input.worlds[i].clone()).collect())
+        .collect();
+    Ok(serde_json::to_string(&links)?)
 }
 
 /// the result of a resume: the shifted model plus the new segment's rounds

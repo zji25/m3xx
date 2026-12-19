@@ -1,4 +1,4 @@
-use m3xx_engine::{dist, nearest, Q};
+use m3xx_engine::{dist, nearest, nearest_links, Q};
 
 fn q(x: &str) -> Q {
     x.parse().unwrap()
@@ -44,4 +44,22 @@ fn nearest_keeps_every_tie_in_order() {
 fn nearest_on_empty_candidates_is_empty() {
     let target = vec_q(&["0"]);
     assert!(nearest(&target, &[]).is_empty());
+}
+
+#[test]
+fn nearest_links_point_to_the_closest_other() {
+    let targets = vec![vec_q(&["0"]), vec_q(&["1"]), vec_q(&["5"])];
+    assert_eq!(nearest_links(&targets), vec![vec![1], vec![0], vec![1]]);
+}
+
+#[test]
+fn nearest_links_keep_every_tie() {
+    let targets = vec![vec_q(&["0"]), vec_q(&["1"]), vec_q(&["-1"])];
+    assert_eq!(nearest_links(&targets), vec![vec![1, 2], vec![0], vec![0]]);
+}
+
+#[test]
+fn nearest_links_on_a_single_target_is_empty() {
+    let targets = vec![vec_q(&["3"])];
+    assert_eq!(nearest_links(&targets), vec![Vec::<usize>::new()]);
 }

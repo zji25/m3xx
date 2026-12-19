@@ -13,7 +13,7 @@ pub mod trace;
 mod wasm;
 
 pub use error::{ModelError, ShiftError, StepError};
-pub use metric::{dist, nearest};
+pub use metric::{dist, nearest, nearest_links};
 pub use model::{Model, ModelInput};
 pub use ratio::Q;
 pub use session::{Engine, StateInput};

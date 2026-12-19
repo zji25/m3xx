@@ -15,6 +15,25 @@ pub fn dist(a: &[Q], b: &[Q]) -> Q {
         })
 }
 
+/// for each target, the indices of its nearest counterpart(s) among the
+/// *others*: the counterpart graph an absorb drop follows, the survivor it
+/// sends mass to. empty only for a single target
+pub fn nearest_links(targets: &[Vec<Q>]) -> Vec<Vec<usize>> {
+    (0..targets.len())
+        .map(|i| {
+            let others: Vec<Vec<Q>> = targets
+                .iter()
+                .enumerate()
+                .filter_map(|(j, t)| (j != i).then(|| t.clone()))
+                .collect();
+            nearest(&targets[i], &others)
+                .into_iter()
+                .map(|k| if k < i { k } else { k + 1 })
+                .collect()
+        })
+        .collect()
+}
+
 /// indices of the candidates at minimal l1 distance to `target`, every tie
 /// kept in order; empty when `candidates` is empty
 pub fn nearest(target: &[Q], candidates: &[Vec<Q>]) -> Vec<usize> {
