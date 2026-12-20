@@ -5,7 +5,7 @@ import { type TargetProfile } from '../../model/target'
 import { parseQ, sub, type Round } from '../../model/trace'
 import { gutterTint } from '../../tint'
 import { FONT } from '../../styles'
-import { WorldGraph, type GraphLink, type GraphNode } from '../WorldGraph'
+import { WorldGraph, layeredLayout, type GraphLink, type GraphNode } from '../WorldGraph'
 
 // the world-relation view: the omniscient Kripke picture of a round. worlds are
 // nodes, each agent's information relation Rᵢ its coloured links. the partitions
@@ -30,46 +30,32 @@ export function FrameView(props: {
   const inS = new Set(round.public_set)
   const inM = new Set(round.common_knowledge)
 
-  // layered left-to-right by distance from ω*; worlds stack within a layer in
-  // model order
+  // layered left-to-right by distance from ω*
   const layer = layersFromTrue(model)
-  const byLayer = new Map<number, string[]>()
-  model.worlds.forEach((w) => {
-    const l = layer.get(w)!
-    byLayer.set(l, [...(byLayer.get(l) ?? []), w])
-  })
-  const layers = [...byLayer.keys()].sort((a, b) => a - b)
-  const maxRows = Math.max(...[...byLayer.values()].map((ws) => ws.length))
 
   // natural geometry, then a single scale to fit the slot width
   const nodeR0 = 12
-  const layerGap0 = 104
-  const rowGap0 = 46
-  const padX0 = 28
-  const padY0 = 30
-  const naturalW = padX0 * 2 + (layers.length - 1) * layerGap0 + nodeR0 * 2
+  const geom0 = { nodeR: nodeR0, layerGap: 104, rowGap: 46, padX: 28, padY: 30 }
+  const naturalW = layeredLayout(model.worlds, layer, geom0).width
   const s = Math.min(1, width / naturalW)
   const nodeR = nodeR0 * s
-  const layerGap = layerGap0 * s
-  const rowGap = rowGap0 * s
-  const padX = padX0 * s
-  const padY = padY0 * s
+  const padX = geom0.padX * s
   const labelSize = Math.max(8, FONT.small * s)
 
-  const svgW = width
-  const svgH = padY * 2 + (maxRows - 1) * rowGap + nodeR * 2
-  // left inset that centres the scaled layers in the slot
-  const offsetX = (width - naturalW * s) / 2
-
-  // each world's centre: its layer fixes x, its slot within the layer fixes y,
-  // every layer centred on the tallest
-  const pos = new Map<string, { x: number; y: number }>()
-  layers.forEach((l, li) => {
-    const ws = byLayer.get(l)!
-    const x = offsetX + padX + nodeR + li * layerGap
-    const y0 = padY + nodeR + ((maxRows - ws.length) * rowGap) / 2
-    ws.forEach((w, wi) => pos.set(w, { x, y: y0 + wi * rowGap }))
+  const scaled = layeredLayout(model.worlds, layer, {
+    nodeR,
+    layerGap: geom0.layerGap * s,
+    rowGap: geom0.rowGap * s,
+    padX,
+    padY: geom0.padY * s,
   })
+  const svgW = width
+  const svgH = scaled.height
+  // left inset that centres the scaled layers in the slot
+  const offsetX = (width - scaled.width) / 2
+  const pos = new Map(
+    [...scaled.pos].map(([w, p]) => [w, { x: p.x + offsetX, y: p.y }]),
+  )
 
   const { range, hue } = targetProfile.coords[coord]
   const tint = gutterTint(hue, range, surfaceRaised)

@@ -33,7 +33,7 @@ export function stageWidth(numAgents: number) {
 
 // vertical rhythm: each world rides a row `rowGap` tall; `vPad` adds breathing
 // room above the first and below the last row so the row bands are not clipped
-export const rowGap = 34
+export const rowGap = 30
 export const vPad = 6
 // horizontal bleed past the columns: the full-width ω* highlight band extends
 // this far on each side so it tucks behind the box border, and the svg carries

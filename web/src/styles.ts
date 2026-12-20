@@ -22,7 +22,7 @@ export const selectedControl = (origin: 'left' | 'center'): CSSProperties => ({
 export const FONT = {
   tiny: 9, // smallest svg annotations, e.g. the prior readout
   small: 11, // svg annotations, chart captions, secondary text lines
-  label: 12, // svg glyph labels: cells and event A
+  label: 12, // prominent labels and readouts: cells, event A, the qᵢ value
 } as const
 
 // empty space below each scrolling column's content, so neither the scene nor

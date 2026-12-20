@@ -7,8 +7,9 @@ import { type TargetProfile } from '../../model/target'
 import type { Carry } from '../../model/shift'
 import { parseQ, sub } from '../../model/trace'
 import { FONT, panelBox, selectedControl, shiftHintSize } from '../../styles'
+import { layersFromTrue } from '../../model/frame'
 import { Popup } from '../Popup'
-import { WorldGraph } from '../WorldGraph'
+import { WorldGraph, layeredLayout } from '../WorldGraph'
 
 // the panel authors reprice only; drops and adds are made on the chart itself
 export type ShiftKind = 'reprice'
@@ -56,9 +57,12 @@ const shiftHint: CSSProperties = { fontSize: `${shiftHintSize}px`, color: inkMut
 const HEIGHT = 230
 
 // circle radius clamps, so a near-zero world stays big enough to grab and a
-// heavy one never swallows the view; area tracks p(ω) between them
-const R_MIN = 13
-const R_MAX = 32
+// heavy one never swallows the view; radius scales with p(ω) raised to R_GAMMA
+// between them — the super-linear curve pulls light worlds toward R_MIN so
+// differences in the prior read even sharper than linear
+const R_MIN = 5
+const R_MAX = 28
+const R_GAMMA = 1.6
 
 // gesture thresholds: a small move is still a click; a larger one is a drag;
 // circles must overlap this far for a drop to count as an absorb
@@ -287,24 +291,34 @@ export function ShiftConsole(props: {
     [],
   )
 
-  // resting spots from each world's prior and its place on the ring
+  // resting spots from each world's prior and its place in the layers out from ω*
   useLayoutEffect(() => {
     const nodes = nodesRef.current
     committedRef.current = false
 
     const priors = model.worlds.map((_, i) => parseQ(model.prior[i]))
     const pMax = Math.max(...priors, 1e-9)
-    const radiusFor = (p: number) => R_MIN + (R_MAX - R_MIN) * Math.sqrt(Math.max(p, 0) / pMax)
-    const n = model.worlds.length
-    const ring = Math.min(W, HEIGHT) / 2 - R_MAX - 6
-    const placed = (i: number): { x: number; y: number } => {
-      if (n <= 1) return { x: W / 2, y: HEIGHT / 2 }
-      const a = (i / n) * Math.PI * 2 - Math.PI / 2
-      return { x: W / 2 + Math.cos(a) * ring, y: HEIGHT / 2 + Math.sin(a) * ring }
+    const radiusFor = (p: number) => R_MIN + (R_MAX - R_MIN) * (Math.max(p, 0) / pMax) ** R_GAMMA
+
+    // scaled and centred to the box
+    const layer = layersFromTrue(model)
+    const natural = layeredLayout(model.worlds, layer, {
+      nodeR: R_MAX,
+      layerGap: 2 * R_MAX + 22,
+      rowGap: 2 * R_MAX + 8,
+      padX: R_MAX + 6,
+      padY: R_MAX + 6,
+    })
+    const scale = Math.min(1, W / natural.width, HEIGHT / natural.height)
+    const offsetX = (W - natural.width * scale) / 2
+    const offsetY = (HEIGHT - natural.height * scale) / 2
+    const placed = (w: string): { x: number; y: number } => {
+      const p = natural.pos.get(w)!
+      return { x: offsetX + p.x * scale, y: offsetY + p.y * scale }
     }
 
     model.worlds.forEach((w, i) => {
-      const { x, y } = placed(i)
+      const { x, y } = placed(w)
       const tr = radiusFor(priors[i])
       const node = nodes.get(w)
       if (node) {
@@ -347,7 +361,7 @@ export function ShiftConsole(props: {
 
     mountedRef.current = true
     ensureLoop()
-  }, [model.worlds, model.prior, neighbors, W, ensureLoop])
+  }, [model, neighbors, W, ensureLoop])
 
   const commit = useCallback((label: string, carry: Carry) => {
     if (committedRef.current) return
@@ -375,7 +389,7 @@ export function ShiftConsole(props: {
     const m = parseQ(mass) || 0
     const priors = model.worlds.map((_, i) => parseQ(model.prior[i]))
     const pMax = Math.max(...priors, 1e-9)
-    return R_MIN + (R_MAX - R_MIN) * Math.sqrt(Math.max(m, 0) / pMax)
+    return R_MIN + (R_MAX - R_MIN) * (Math.max(m, 0) / pMax) ** R_GAMMA
   }
 
   const setCoord = (j: number, v: string) =>

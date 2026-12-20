@@ -99,7 +99,7 @@ export function AgentHeader(props: {
               </button>
             </div>
             <Reserve pov={pov} seenBy={ownedBy(a)}>
-              <div style={{ fontSize: '15px' }}>
+              <div style={{ fontSize: `${FONT.label}px` }}>
                 {/* one focused agent needs no index to tell its q apart */}
                 q{focus === null && sub(a + 1)} = {round.posteriors[a][coord]}
               </div>
