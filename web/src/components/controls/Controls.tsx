@@ -11,6 +11,7 @@ import { agentsSeenBy, godOnly, povOf } from '../../pov'
 import { Reserve } from '../Reserve'
 import { ConvergenceFunnel } from './convergence/ConvergenceFunnel'
 import { JointView } from './convergence/JointView'
+import { GraphView } from '../scene/GraphView'
 import { ChainView } from './ChainView'
 import { RoundControls } from './convergence/RoundControls'
 import { RawDump } from './RawDump'
@@ -212,8 +213,20 @@ export function Controls(props: {
         </div>
       </Reserve>
 
-      {/* the meet as a connectivity graph, god-only: it highlights ω*'s
-          component, which a focused agent does not know */}
+      {/* the worlds and the links between them as a Kripke frame; god-only,
+          since a focused agent does not know the meet */}
+      <Reserve pov={pov} seenBy={godOnly}>
+        <GraphView
+          model={model}
+          round={segmentRounds[segmentRoundIndex]}
+          targetProfile={targetProfile}
+          coord={coord}
+          width={shiftConsoleWidth}
+        />
+      </Reserve>
+
+      {/* the same links as a one-row connectivity chain, ω*'s component its
+          cluster */}
       <Reserve pov={pov} seenBy={godOnly}>
         <ChainView model={model} rounds={segmentRounds} roundIndex={segmentRoundIndex} />
       </Reserve>
