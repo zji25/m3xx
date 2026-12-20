@@ -1,7 +1,8 @@
-import { agentColor, fGutterBg, ink, inkFaint, inkMuted, mix, outS, surfaceRaised } from '../../../lib/colors'
-import { cellOf, type ModelInput, type TargetProfile } from '../../../model/model'
+import { agentColor, fGutterBg, ink, inkFaint, inkMuted, outS, surfaceRaised } from '../../../lib/colors'
+import { cellOf, type ModelInput } from '../../../model/model'
+import { type TargetProfile } from '../../../model/target'
 import { parseQ, sub, type Round } from '../../../model/trace'
-import { tintHue, tintWeight } from '../../../tint'
+import { gutterTint } from '../../../tint'
 import { FONT } from '../../../styles'
 import { colW, colX, gap, rowGap, struck, vPad, type Layout } from './layout'
 import { type FocusRegress } from './regress'
@@ -50,14 +51,11 @@ export function WorldStage(props: {
       ? 'possible'
       : 'ruled'
 
-  // each f(ω) graded by |fⱼ|: zero dissolves into the scene background, either
-  // extreme rises to the full hue, the sign picks the hue
+  // each f(ω) coloured by its coordinate's hue scheme
   const fColorOf = (c: number) => {
-    const { range } = targetProfile.coords[c]
-    return (i: number) => {
-      const v = parseQ(model.target[i][c])
-      return mix(surfaceRaised, tintHue(v), tintWeight(range, v))
-    }
+    const { range, hue } = targetProfile.coords[c]
+    const tint = gutterTint(hue, range, surfaceRaised)
+    return (i: number) => tint(parseQ(model.target[i][c]))
   }
 
   // the regress chain lives in the gap next to the focused column: the gap on

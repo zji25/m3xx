@@ -3,7 +3,7 @@ import { Canvas } from '@react-three/fiber'
 import { Html, Line, OrbitControls } from '@react-three/drei'
 
 import { agentColor, event, ink, inkFaint, inkMuted, withAlpha } from '../../../lib/colors'
-import type { CoordProfile } from '../../../model/model'
+import type { CoordProfile } from '../../../model/target'
 import { parseQ, sub, type Round } from '../../../model/trace'
 import { FONT } from '../../../styles'
 

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { CSSProperties } from 'react'
 
 import { accent, errorInk, ink, inkDim, inkFaint, inkMuted, line, surface, withAlpha } from '../../lib/colors'
-import { asSet, type ModelInput, type TargetProfile } from '../../model/model'
+import { asSet, type ModelInput } from '../../model/model'
+import { type TargetProfile } from '../../model/target'
 import type { Carry } from '../../model/shift'
 import { parseQ, sub } from '../../model/trace'
 import { FONT, panelBox, selectedControl, shiftHintSize } from '../../styles'
@@ -618,7 +619,7 @@ export function ShiftPanel(props: {
               {targetProfile.coords.map((c, j) => (
                 <label key={j} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <span style={{ color: inkDim }}>f{sub(j + 1)}</span>
-                  {c.display.kind === 'indicator' ? (
+                  {c.reading.kind === 'indicator' ? (
                     // an indicator coordinate is a plain 0 / 1 choice
                     <span style={{ display: 'inline-flex', gap: '4px' }}>
                       {['0', '1'].map((v) => (

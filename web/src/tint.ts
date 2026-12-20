@@ -1,18 +1,65 @@
-import { event, eventLoss, withAlpha } from './lib/colors'
+import {
+  danger,
+  event,
+  eventLoss,
+  mix,
+  quantity,
+  safe,
+  scoreHigh,
+  scoreLow,
+  withAlpha,
+} from './lib/colors'
 import type { FRange } from './model/model'
+import type { HueScheme } from './model/target'
 
 // how strongly |v| tints, in [0, 1]: |v| against the range's largest, zero
 // transparent and either extreme full
-export function tintWeight(range: FRange, v: number): number {
+function tintWeight(range: FRange, v: number): number {
   const scale = Math.max(Math.abs(range.lo), Math.abs(range.hi))
   return scale === 0 ? 0 : Math.abs(v) / scale
 }
 
-// the sign picks the hue: a loss below zero, the event above
-export const tintHue = (v: number): string => (v < 0 ? eventLoss : event)
+// v's position across the range, in [0, 1]: the low end 0, the high end 1
+function position(range: FRange, v: number): number {
+  const span = range.hi - range.lo
+  if (span === 0) return 0
+  return Math.max(0, Math.min(1, (v - range.lo) / span))
+}
 
-// a value → colour tint shared by the f(ω) column and the charts: the sign
-// picks the hue, |v| the alpha
-export function valueTint(range: FRange): (v: number) => string {
-  return (v) => withAlpha(tintHue(v), tintWeight(range, v))
+// the sign picks the hue: a loss below zero, the event above
+const signedHue = (v: number): string => (v < 0 ? eventLoss : event)
+
+// the safety ramp across the range
+const safetyHue = (range: FRange, v: number): string =>
+  mix(safe, danger, position(range, v))
+
+// the score ramp across the range
+const scoreHue = (range: FRange, v: number): string =>
+  mix(scoreLow, scoreHigh, position(range, v))
+
+// the share of a ramp wash that is colour; the rest lets the lines read through
+const rampWash = 0.5
+
+// the funnel wash for one coordinate: a value → stop colour. the fade schemes
+// grade one hue by |v|, zero transparent; the ramp schemes run across the range
+// at a constant wash strength
+export function washTint(scheme: HueScheme, range: FRange): (v: number) => string {
+  if (scheme === 'safety') return (v) => withAlpha(safetyHue(range, v), rampWash)
+  if (scheme === 'score') return (v) => withAlpha(scoreHue(range, v), rampWash)
+  if (scheme === 'quantity') return (v) => withAlpha(quantity, tintWeight(range, v))
+  return (v) => withAlpha(signedHue(v), tintWeight(range, v))
+}
+
+// quantity lays its wash in flat bands at f's values, not a fade
+export function washStepped(scheme: HueScheme): boolean {
+  return scheme === 'quantity'
+}
+
+// the f(ω) gutter colour for one coordinate, opaque over `bg`: the fade schemes
+// blend from bg by |v|, the ramp schemes show their value's colour
+export function gutterTint(scheme: HueScheme, range: FRange, bg: string): (v: number) => string {
+  if (scheme === 'safety') return (v) => safetyHue(range, v)
+  if (scheme === 'score') return (v) => scoreHue(range, v)
+  if (scheme === 'quantity') return (v) => mix(bg, quantity, tintWeight(range, v))
+  return (v) => mix(bg, signedHue(v), tintWeight(range, v))
 }

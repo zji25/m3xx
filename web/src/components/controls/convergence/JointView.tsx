@@ -1,6 +1,6 @@
 import { Suspense, lazy } from 'react'
 
-import type { CoordProfile } from '../../../model/model'
+import type { CoordProfile } from '../../../model/target'
 import type { Round } from '../../../model/trace'
 
 // the joint view of a vector target f: Ω → ℚᵏ: the agents' posteriors read

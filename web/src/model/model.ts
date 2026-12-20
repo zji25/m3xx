@@ -1,6 +1,8 @@
-// the model input format (see engine/src/model.rs) and helpers over it
+// the model input format (see engine/src/model.rs) and raw facts about the
+// target f: Ω → ℚᵏ. how f reads on screen lives in reading.ts; this file only
+// reports what f is
 
-import { parseQ, sub, sup } from './trace'
+import { parseQ } from './trace'
 
 export interface ModelInput {
   worlds: string[]
@@ -22,7 +24,7 @@ export function arity(model: ModelInput): number {
 }
 
 // coordinate j of f across the worlds, in `worlds` order
-function coordColumn(model: ModelInput, coord: number): string[] {
+export function coordColumn(model: ModelInput, coord: number): string[] {
   return model.target.map((vector) => vector[coord])
 }
 
@@ -38,13 +40,13 @@ export function asSet(labels: string[]): string {
 }
 
 // the {fⱼ = 1} set, i.e. A when a coordinate reads fⱼ = 1_A
-function membersOfA(model: ModelInput, coord: number): string[] {
+export function membersOfA(model: ModelInput, coord: number): string[] {
   return model.worlds.filter((_, i) => model.target[i][coord] === '1')
 }
 
 // the distinct values a coordinate takes, in ascending order, as their exact
 // strings
-function distinctFValues(column: string[]): string[] {
+export function distinctFValues(column: string[]): string[] {
   const seen = new Map<number, string>()
   column.forEach((v) => {
     if (!seen.has(parseQ(v))) seen.set(parseQ(v), v)
@@ -62,7 +64,7 @@ export interface FRange {
   hiLabel: string
 }
 
-function fRange(column: string[]): FRange {
+export function fRange(column: string[]): FRange {
   let lo = column[0]
   let hi = column[0]
   for (const v of column) {
@@ -70,129 +72,4 @@ function fRange(column: string[]): FRange {
     if (parseQ(v) > parseQ(hi)) hi = v
   }
   return { lo: parseQ(lo), hi: parseQ(hi), loLabel: lo, hiLabel: hi }
-}
-
-export type TargetDisplay =
-  // f = 1_A: the event A describes f, read as a probability
-  | { kind: 'indicator'; A: string[] }
-  // a richer f in [0, 1], read as a degree of safety; tinted by value (beyond
-  // 1976/1982)
-  | { kind: 'safety' }
-  // a richer f whose range crosses zero, read as a gain/loss
-  | { kind: 'signed' }
-  // any other richer f, read as an expectation of its values f(ω)
-  | { kind: 'valued' }
-
-// the safety reading is honoured only when a coordinate's values really sit in
-// [0, 1]
-function classifyDisplay(
-  model: ModelInput,
-  coord: number,
-  values: string[],
-  range: FRange,
-  opts: { safety?: boolean },
-): TargetDisplay {
-  if (values.every((v) => v === '0' || v === '1'))
-    return { kind: 'indicator', A: membersOfA(model, coord) }
-  if (opts.safety && range.lo >= 0 && range.hi <= 1) return { kind: 'safety' }
-  if (range.lo < 0 && range.hi > 0) return { kind: 'signed' }
-  return { kind: 'valued' }
-}
-
-// one coordinate's descriptor: how fⱼ reads on screen, built once and read,
-// never recomputed, by every surface that shows that coordinate. the colour
-// wash a surface paints from its range is a view concern (see tint)
-export interface CoordProfile {
-  range: FRange
-  values: string[]
-  display: TargetDisplay
-}
-
-// the descriptor of the whole target f: Ω → ℚᵏ, one CoordProfile per
-// coordinate
-export interface TargetProfile {
-  coords: CoordProfile[]
-}
-
-function buildCoordProfile(
-  model: ModelInput,
-  coord: number,
-  opts: { safety?: boolean },
-): CoordProfile {
-  const column = coordColumn(model, coord)
-  const values = distinctFValues(column)
-  const range = fRange(column)
-  const display = classifyDisplay(model, coord, values, range, opts)
-  return { range, values, display }
-}
-
-export function buildTargetProfile(
-  model: ModelInput,
-  opts: { safety?: boolean } = {},
-): TargetProfile {
-  const coords = Array.from({ length: arity(model) }, (_, j) =>
-    buildCoordProfile(model, j, opts),
-  )
-  return { coords }
-}
-
-// one coordinate's codomain: [0, 1] for a safety score, {0, 1} for an
-// indicator, ℚ otherwise
-function coordCodomain(c: CoordProfile): string {
-  switch (c.display.kind) {
-    case 'indicator':
-      return '{0, 1}'
-    case 'safety':
-      return '[0, 1]'
-    case 'signed':
-    case 'valued':
-      return 'ℚ'
-  }
-}
-
-// a vector coordinate's clause: its event A, its interval, or its value set. a
-// safety score is continuous, so it shows the interval with no value list
-function coordClause(c: CoordProfile): string {
-  switch (c.display.kind) {
-    case 'indicator':
-      return `= 1_A, A = ${asSet(c.display.A)}`
-    case 'safety':
-      return '∈ [0, 1]'
-    case 'signed':
-    case 'valued':
-      return `∈ ${asSet(c.values)}`
-  }
-}
-
-// a scalar target's clause: f whole, not a subscripted fⱼ. a safety score is
-// wholly its codomain, so its clause is empty
-function scalarClause(c: CoordProfile): string {
-  switch (c.display.kind) {
-    case 'indicator':
-      return `f = 1_A, A = ${asSet(c.display.A)}`
-    case 'safety':
-      return ''
-    case 'signed':
-    case 'valued':
-      return `f(ω) ∈ ${asSet(c.values)}`
-  }
-}
-
-// the target on two lines: a signature giving f's codomain, and a coordinate
-// line naming each fⱼ's event or value set. `coords` is empty when the
-// signature says it all
-export interface TargetSummary {
-  signature: string
-  coords: string
-}
-
-export function targetSummary(targetProfile: TargetProfile): TargetSummary {
-  const { coords } = targetProfile
-  if (coords.length === 1) {
-    const c = coords[0]
-    return { signature: `: Ω → ${coordCodomain(c)}`, coords: scalarClause(c) }
-  }
-  const k = coords.length
-  const parts = coords.map((c, i) => `f${sub(i + 1)} ${coordClause(c)}`)
-  return { signature: `: Ω → ℚ${sup(k)}`, coords: parts.join('; ') }
 }

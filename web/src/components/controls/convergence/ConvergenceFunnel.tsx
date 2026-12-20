@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { Area, LinePath } from '@visx/shape'
 
 import { chartGeom, segmentBoundaryY, segmentRule } from '../../../chart'
-import { agentColor, ink, inkFaint, line } from '../../../lib/colors'
+import { agentColor, ink, inkFaint, inkMuted, line } from '../../../lib/colors'
 import type { FRange } from '../../../model/model'
 import { parseQ, type Q, type Round } from '../../../model/trace'
 import { FONT } from '../../../styles'
@@ -38,9 +38,15 @@ export function ConvergenceFunnel(props: {
   coord: number
   range: FRange
   tint?: (v: number) => string
+  // the values fⱼ takes, marked on the axis to tell the readings apart
+  ticks?: number[]
+  // lay the wash in flat bands at those values rather than a smooth fade
+  stepped?: boolean
+  // what the announced number means for this coordinate
+  noun?: string
   agents?: number[]
 }) {
-  const { rounds, roundIndex, segmentStarts, coord, range, tint } = props
+  const { rounds, roundIndex, segmentStarts, coord, range, tint, ticks, stepped, noun } = props
   const tintId = useId()
   const geom = chartGeom(rounds, range)
   const { w, h, pad, maxRound, lo: axisLo, hi: axisHi, numAgents, xFor, yFor } = geom
@@ -48,6 +54,25 @@ export function ConvergenceFunnel(props: {
   // a signed f crosses zero; mark it so negative and positive read apart
   const showZero = axisLo < 0 && axisHi > 0
   const hasSpread = drawn.length > 1
+
+  // value → gradient offset across f's range
+  const ofs = (v: number) => (v - axisLo) / (axisHi - axisLo)
+  // the stepped wash: one flat band per value, split at the midpoints between
+  // them
+  const bandStops =
+    stepped && ticks && ticks.length > 1 && axisHi > axisLo && tint
+      ? [...ticks]
+          .sort((a, b) => a - b)
+          .flatMap((v, k, vs) => {
+            const lo = k === 0 ? axisLo : (vs[k - 1] + v) / 2
+            const hi = k === vs.length - 1 ? axisHi : (v + vs[k + 1]) / 2
+            const c = tint(v)
+            return [
+              { key: `${k}a`, o: ofs(lo), c },
+              { key: `${k}b`, o: ofs(hi), c },
+            ]
+          })
+      : null
 
   // the band edges each round, over fⱼ of the drawn agents
   const lowest = (qs: Q[]) => qs.reduce((a, b) => (parseQ(b) < parseQ(a) ? b : a))
@@ -66,16 +91,25 @@ export function ConvergenceFunnel(props: {
   return (
     <div>
       <svg width={w} height={h} style={{ border: `1px solid ${line}` }}>
-        {/* the tint: a wash graded by |f|, its hue by sign */}
+        {/* the wash: the hue scheme's colour across f's range, smooth or (when
+            stepped) in flat bands at f's values */}
         {tint && (
           <>
             <defs>
               <linearGradient id={tintId} x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0" stopColor={tint(axisLo)} />
-                {showZero && (
-                  <stop offset={-axisLo / (axisHi - axisLo)} stopColor={tint(0)} />
+                {bandStops ? (
+                  bandStops.map((s) => (
+                    <stop key={s.key} offset={s.o} stopColor={s.c} />
+                  ))
+                ) : (
+                  <>
+                    <stop offset="0" stopColor={tint(axisLo)} />
+                    {showZero && (
+                      <stop offset={-axisLo / (axisHi - axisLo)} stopColor={tint(0)} />
+                    )}
+                    <stop offset="1" stopColor={tint(axisHi)} />
+                  </>
                 )}
-                <stop offset="1" stopColor={tint(axisHi)} />
               </linearGradient>
             </defs>
             <rect
@@ -96,6 +130,19 @@ export function ConvergenceFunnel(props: {
         <text x={xFor(axisHi)} y={yFor(0) + 14} fontSize={FONT.tiny} textAnchor="middle" fill={ink}>
           {range.hiLabel}
         </text>
+        {/* ticks between the axis ends */}
+        {(ticks ?? [])
+          .filter((t) => t > axisLo && t < axisHi)
+          .map((t) => (
+            <line
+              key={t}
+              x1={xFor(t)}
+              y1={yFor(0)}
+              x2={xFor(t)}
+              y2={yFor(0) + 4}
+              stroke={inkFaint}
+            />
+          ))}
         {showZero && (
           <>
             <line
@@ -175,6 +222,13 @@ export function ConvergenceFunnel(props: {
         {hasSpread ? 'posteriors' : 'posterior'}
         <br />
         {hasSpread ? 'qᵢ,ₜ(ω*)' : 'qₜ(ω*)'}
+        {/* names what the axis measures */}
+        {noun && (
+          <>
+            <br />
+            <span style={{ color: inkMuted }}>{noun}</span>
+          </>
+        )}
       </div>
     </div>
   )

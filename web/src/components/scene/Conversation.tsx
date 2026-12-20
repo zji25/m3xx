@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 
-import { asSet, buildTargetProfile, cellOf, targetSummary } from '../../model/model'
+import { asSet, cellOf } from '../../model/model'
+import { buildTargetProfile, targetClause, type CoordDecl } from '../../model/target'
 import { accent, event, inkMuted, shiftAccent } from '../../lib/colors'
 import { describeShifts, type Segment } from '../../model/shift'
 import { formatVector, sameVector, type Round } from '../../model/trace'
@@ -32,8 +33,7 @@ export function Conversation(props: {
   segments: Segment[]
   segmentIndex: number
   currentIndex: number
-  // read a [0, 1]-valued f as a degree of safety
-  safety?: boolean
+  coords: CoordDecl[]
   // the prior/ω gutter width: announcements shift right by it so each speaker's
   // block sits under its column in the stage, which begins past that gutter
   columnInset: number
@@ -44,15 +44,21 @@ export function Conversation(props: {
   // the focused agent, or null for god's omniscient view
   focus: number | null
 }) {
-  const { segments, segmentIndex, currentIndex, columnInset, safety, focus } = props
+  const { segments, segmentIndex, currentIndex, columnInset, coords, focus } = props
   const { onResetShiftsFrom, onRevertAll } = props
   const pov = povOf(focus)
   const tiny = { fontSize: `${logDetailSize}px` } as const
 
   const renderSegment = (seg: Segment, segIdx: number) => {
     const { model, rounds, agreed, shifts } = seg
-    const targetProfile = buildTargetProfile(model, { safety })
-    const target = targetSummary(targetProfile)
+    const targetProfile = buildTargetProfile(model, coords)
+    // a ground shift can reshape f (a drop or add changes its event A or value
+    // set); a reprice leaves it as it was. show f's clause when it differs from
+    // the previous segment's, and just note it unchanged otherwise
+    const clause = targetClause(targetProfile)
+    const prevSeg = segments[segIdx - 1]
+    const targetUnchanged =
+      prevSeg !== undefined && targetClause(buildTargetProfile(prevSeg.model, coords)) === clause
     const isCurrent = segIdx === segmentIndex
     const shown = isCurrent ? rounds.slice(0, currentIndex + 1) : rounds
     const round0 = rounds[0]
@@ -170,9 +176,16 @@ export function Conversation(props: {
             )}
           </div>
           <div style={tiny}>
-            target <span style={{ color: event }}>f</span> {target.signature}
+            {targetUnchanged ? (
+              <>
+                target <span style={{ color: event }}>f</span> unchanged
+              </>
+            ) : (
+              <>
+                target <span style={{ color: event }}>{clause}</span>
+              </>
+            )}
           </div>
-          {target.coords && <div style={tiny}>{target.coords}</div>}
           <div style={tiny}>
             shared prior p over{' '}
             {round0.public_set.length === model.worlds.length ? 'S₀ = Ω =' : 'S₀ ='}{' '}

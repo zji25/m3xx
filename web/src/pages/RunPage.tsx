@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 
-import { buildTargetProfile } from '../model/model'
+import { buildTargetProfile } from '../model/target'
 import { EXAMPLES, exampleById } from '../model/examples'
 import { errorInk, line, surface, surfaceRaised } from '../lib/colors'
 import type { ModelInput } from '../model/model'
@@ -153,7 +153,7 @@ export function RunPage(props: {
 
   const { segments, calls } = built
   const segment = segments[state.seg]
-  const targetProfile = buildTargetProfile(segment.model, { safety: example.safety })
+  const targetProfile = buildTargetProfile(segment.model, example.coords)
   const round = segment.rounds[state.round]
   const isLastSegment = state.seg === segments.length - 1
   const atSegmentEnd = state.round === segment.rounds.length - 1
@@ -356,7 +356,7 @@ export function RunPage(props: {
           segmentIndex={state.seg}
           model={model}
           targetProfile={targetProfile}
-          safety={example.safety}
+          coords={example.coords}
           round={round}
           currentIndex={state.round}
           focus={state.agent}

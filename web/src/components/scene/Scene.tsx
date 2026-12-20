@@ -1,4 +1,5 @@
-import type { ModelInput, TargetProfile } from '../../model/model'
+import type { ModelInput } from '../../model/model'
+import type { CoordDecl, TargetProfile } from '../../model/target'
 import type { Segment } from '../../model/shift'
 import type { Round } from '../../model/trace'
 import { WorldView } from './world-view/WorldView'
@@ -12,8 +13,7 @@ export function Scene(props: {
   segmentIndex: number
   model: ModelInput
   targetProfile: TargetProfile
-  // read a [0, 1]-valued f as a degree of safety
-  safety?: boolean
+  coords: CoordDecl[]
   round: Round
   currentIndex: number
   focus: number | null
@@ -25,7 +25,7 @@ export function Scene(props: {
   onResetShiftsFrom: (seg: number) => void
   onRevertAll: () => void
 }) {
-  const { frameWidth, segments, segmentIndex, model, targetProfile, safety, round, currentIndex } =
+  const { frameWidth, segments, segmentIndex, model, targetProfile, coords, round, currentIndex } =
     props
   const { focus, depth, coord } = props
   const { onToggleFocus, onSetDepth, onSelectCoord, onResetShiftsFrom, onRevertAll } = props
@@ -49,7 +49,7 @@ export function Scene(props: {
           segments={segments}
           segmentIndex={segmentIndex}
           currentIndex={currentIndex}
-          safety={safety}
+          coords={coords}
           // the prior/ω gutter width, so each announcement sits under its
           // column in the stage above
           columnInset={leftW - 5}

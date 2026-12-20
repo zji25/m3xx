@@ -1,4 +1,5 @@
-import { type ModelInput, type TargetProfile } from '../../../model/model'
+import { type ModelInput } from '../../../model/model'
+import { type TargetProfile } from '../../../model/target'
 import { type Round } from '../../../model/trace'
 import { useNumberKeys } from '../../../lib/useKeys'
 import { buildLayout } from './layout'

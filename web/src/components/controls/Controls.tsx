@@ -1,11 +1,12 @@
 import { event, ink, inkMuted } from '../../lib/colors'
-import { type ModelInput, type TargetProfile } from '../../model/model'
+import { type ModelInput } from '../../model/model'
+import { axisTicks, coordLabel, type TargetProfile } from '../../model/target'
 import type { Carry } from '../../model/shift'
-import { sub, type Round } from '../../model/trace'
+import type { Round } from '../../model/trace'
 import type { RoundAxis } from '../../runState'
 import type { EngineCall } from '../../model/useEngine'
 import { FONT, placeholderStyle } from '../../styles'
-import { valueTint } from '../../tint'
+import { washStepped, washTint } from '../../tint'
 import { agentsSeenBy, godOnly, povOf } from '../../pov'
 import { Reserve } from '../Reserve'
 import { ConvergenceFunnel } from './convergence/ConvergenceFunnel'
@@ -136,29 +137,26 @@ export function Controls(props: {
               key={j}
               style={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}
             >
-              {/* names each coordinate and selects it, driving the scene; a
-                  scalar f keeps the row empty so the chart holds its place */}
+              {/* names each coordinate fⱼ with its clause and selects it */}
               <div style={{ height: coordLabelHeight, lineHeight: 1 }}>
-                {isVector && (
-                  <button
-                    type="button"
-                    onClick={() => onSelectCoord(j)}
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      padding: 0,
-                      lineHeight: 1,
-                      cursor: 'pointer',
-                      fontFamily: 'inherit',
-                      fontSize: `${FONT.tiny}px`,
-                      fontWeight: selected ? 'bold' : 'normal',
-                      color: selected ? ink : inkMuted,
-                      textAlign: 'left',
-                    }}
-                  >
-                    <span style={{ color: event }}>f{sub(j + 1)}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => onSelectCoord(j)}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    padding: 0,
+                    lineHeight: 1,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                    fontSize: `${FONT.tiny}px`,
+                    fontWeight: selected ? 'bold' : 'normal',
+                    color: selected ? ink : inkMuted,
+                    textAlign: 'left',
+                  }}
+                >
+                  <span style={{ color: event }}>{coordLabel(cp, j)}</span>
+                </button>
               </div>
               <ConvergenceFunnel
                 rounds={rounds}
@@ -166,7 +164,10 @@ export function Controls(props: {
                 segmentStarts={axis.starts}
                 coord={j}
                 range={cp.range}
-                tint={valueTint(cp.range)}
+                tint={washTint(cp.hue, cp.range)}
+                ticks={axisTicks(cp)}
+                stepped={washStepped(cp.hue)}
+                noun={cp.noun}
                 agents={drawnAgents}
               />
             </div>

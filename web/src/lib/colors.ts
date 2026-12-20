@@ -31,6 +31,17 @@ export const event = '#4a90d9'
 // the hue a signed f tints in below zero
 export const eventLoss = '#d98b4a'
 
+// the hue a quantity f tints, deepening with the amount
+export const quantity = '#9c7ae0'
+
+// the green → red ramp a safety f tints along, red the dangerous high end
+export const safe = '#8fcf5f' // green
+export const danger = '#d9534a' // red
+
+// the amber → teal ramp a score f tints along, teal the strong high end
+export const scoreLow = '#d99a3c' // amber
+export const scoreHigh = '#3fb8a8' // teal
+
 // clamp a number into [0, 1]
 export const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
 

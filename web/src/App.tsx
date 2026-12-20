@@ -25,7 +25,7 @@ function App() {
         overflow: 'hidden',
       }}
     >
-      <TopBar model={example?.model} safety={example?.safety} focus={focus} page={page} />
+      <TopBar model={example?.model} coords={example?.coords} focus={focus} page={page} />
 
       {page === 'about' ? (
         <AboutPage />

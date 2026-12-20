@@ -1,7 +1,8 @@
 import { type CSSProperties, type ReactNode } from 'react'
 
 import { agentColor, ink, inkMuted, line } from '../../../lib/colors'
-import { cellOf, type ModelInput, type TargetProfile } from '../../../model/model'
+import { cellOf, type ModelInput } from '../../../model/model'
+import { type TargetProfile } from '../../../model/target'
 import { parseQ, type Round } from '../../../model/trace'
 import { FONT } from '../../../styles'
 
