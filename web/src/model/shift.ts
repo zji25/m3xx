@@ -2,7 +2,7 @@
 // model (Ω, p, every Pᵢ, f) between runs
 
 import type { ModelInput } from './model'
-import type { Q, Round } from './trace'
+import type { FrameInfo, Q, Round } from './trace'
 
 // how a drop redistributes the dropped world's mass: vanish evaporates it and
 // renormalizes survivors proportionally (preserving ratios); absorb moves it to
@@ -29,6 +29,8 @@ export interface Segment {
   shifts: Shift[]
   rounds: Round[]
   agreed: boolean
+  // each agent's relation Rᵢ on this segment's model, one per agent
+  frames: FrameInfo[]
 }
 
 // the carry's effect on p, in words

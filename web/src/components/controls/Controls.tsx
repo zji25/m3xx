@@ -2,7 +2,7 @@ import { event, ink, inkMuted } from '../../lib/colors'
 import { type ModelInput } from '../../model/model'
 import { axisTicks, coordLabel, type TargetProfile } from '../../model/target'
 import type { Carry } from '../../model/shift'
-import type { Round } from '../../model/trace'
+import type { FrameInfo, Round } from '../../model/trace'
 import type { RoundAxis } from '../../runState'
 import type { EngineCall } from '../../model/useEngine'
 import { FONT, placeholderStyle } from '../../styles'
@@ -51,6 +51,7 @@ export function Controls(props: {
   roundIndex: number
   axis: RoundAxis
   model: ModelInput
+  frames: FrameInfo[]
   targetProfile: TargetProfile
   coord: number
   onSelectCoord: (c: number) => void
@@ -74,6 +75,7 @@ export function Controls(props: {
     roundIndex,
     axis,
     model,
+    frames,
     targetProfile,
     coord,
     onSelectCoord,
@@ -183,6 +185,7 @@ export function Controls(props: {
         >
           <ShiftConsole
             model={model}
+            frames={frames}
             width={shiftConsoleWidth}
             neighbors={neighbors ?? model.worlds.map(() => [])}
             onDrop={onDropWorld}

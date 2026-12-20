@@ -109,6 +109,7 @@ export function RunPage(props: {
         shifts: [],
         rounds: trace.rounds,
         agreed: trace.agreed,
+        frames: trace.frames,
       },
     ]
     const calls: EngineCall[][] = [baseCalls]
@@ -123,6 +124,7 @@ export function RunPage(props: {
             shifts: batch,
             rounds: resumed.rounds,
             agreed: resumed.agreed,
+            frames: resumed.frames,
           })
           calls.push([resumed.call])
         } catch {
@@ -209,6 +211,7 @@ export function RunPage(props: {
         shifts: batch,
         rounds: resumed.rounds,
         agreed: resumed.agreed,
+        frames: resumed.frames,
       }
       const nextSegments = [...segments, nextSegment]
       const nextShifts = [...activeShifts, batch]
@@ -233,6 +236,7 @@ export function RunPage(props: {
         shifts: batch,
         rounds: resumed.rounds,
         agreed: resumed.agreed,
+        frames: resumed.frames,
       }
       const nextSegments = [...segments, nextSegment]
       const nextShifts = [...activeShifts, batch]
@@ -295,6 +299,7 @@ export function RunPage(props: {
         shifts: batch,
         rounds: resumed.rounds,
         agreed: resumed.agreed,
+        frames: resumed.frames,
       }
       const nextSegments = [...segments, nextSegment]
       const nextShifts = [...activeShifts, batch]
@@ -355,6 +360,7 @@ export function RunPage(props: {
           segments={segments}
           segmentIndex={state.seg}
           model={model}
+          frames={segment.frames}
           targetProfile={targetProfile}
           coords={example.coords}
           round={round}
@@ -378,6 +384,7 @@ export function RunPage(props: {
           roundIndex={globalRoundIndex}
           axis={axis}
           model={model}
+          frames={segment.frames}
           targetProfile={targetProfile}
           coord={state.coord}
           onSelectCoord={selectCoord}

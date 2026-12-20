@@ -7,7 +7,8 @@ import { type TargetProfile } from '../../model/target'
 import type { Carry } from '../../model/shift'
 import { parseQ, sub } from '../../model/trace'
 import { FONT, panelBox, selectedControl, shiftHintSize } from '../../styles'
-import { layersFromTrue } from '../../model/frame'
+import { framesToEdges, layersFromTrue } from '../../model/frame'
+import type { FrameInfo } from '../../model/trace'
 import { Popup } from '../Popup'
 import { WorldGraph, layeredLayout } from '../WorldGraph'
 
@@ -138,6 +139,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 // shift is available
 export function ShiftConsole(props: {
   model: ModelInput
+  frames: FrameInfo[]
   width: number
   // one label list per world, in `model.worlds` order
   neighbors: string[][]
@@ -160,6 +162,7 @@ export function ShiftConsole(props: {
   const W = Math.max(props.width, 240)
   const {
     model,
+    frames,
     neighbors,
     onDrop,
     targetProfile,
@@ -301,7 +304,7 @@ export function ShiftConsole(props: {
     const radiusFor = (p: number) => R_MIN + (R_MAX - R_MIN) * (Math.max(p, 0) / pMax) ** R_GAMMA
 
     // scaled and centred to the box
-    const layer = layersFromTrue(model)
+    const layer = layersFromTrue(model.worlds, model.true_world, framesToEdges(frames, model.worlds))
     const natural = layeredLayout(model.worlds, layer, {
       nodeR: R_MAX,
       layerGap: 2 * R_MAX + 22,
@@ -361,7 +364,7 @@ export function ShiftConsole(props: {
 
     mountedRef.current = true
     ensureLoop()
-  }, [model, neighbors, W, ensureLoop])
+  }, [model, frames, neighbors, W, ensureLoop])
 
   const commit = useCallback((label: string, carry: Carry) => {
     if (committedRef.current) return

@@ -23,6 +23,7 @@ function def(spec: {
   worlds: string[]
   prior: string[]
   partitions: string[][][]
+  relations?: ([string, string][] | null)[] // present only for the off-S5 presets
   f: CoordSpec[]
   true_world: string
 }): ExampleDef {
@@ -32,6 +33,7 @@ function def(spec: {
       worlds: spec.worlds,
       prior: spec.prior,
       partitions: spec.partitions,
+      ...(spec.relations ? { relations: spec.relations } : {}),
       target: values,
       true_world: spec.true_world,
     },
@@ -274,6 +276,38 @@ export const EXAMPLE_VECTOR_FOUR = def({
   true_world: '3',
 })
 
+// off S5: agent 1's relation Rᵢ (the accessibility relation beneath a
+// partition) sends both worlds only to world 1, so agent 1 forever considers
+// just f(1) = 1 possible and holds 1, while agent 0 sees {1, 2} and holds 1/2.
+// the two never reach Aumann's equal posteriors: persistent disagreement,
+// which general K permits and S5 forbids
+export const EXAMPLE_PERSISTENT_DISAGREEMENT = def({
+  worlds: ['1', '2'],
+  prior: ['1/2', '1/2'],
+  partitions: [[['1', '2']], []],
+  relations: [null, [['1', '1'], ['2', '1']]],
+  f: [indicator(['1'])],
+  true_world: '1',
+})
+
+// off S5: two broken frames. agent 0's relation is the one-way belief chain
+// 1 → 2 → 3 — each world sees only the next, no world sees itself, 3 is a dead
+// end (frame class K). agent 1's relation is a KD45 cluster: every world points
+// into the closed set {2, 3}, consistent belief without knowing it holds. no
+// agent is a partition, so the meet is the directed forward cone, not a
+// partition, and agreement is not guaranteed
+export const EXAMPLE_BELIEF_CHAIN = def({
+  worlds: ['1', '2', '3'],
+  prior: ['1/3', '1/3', '1/3'],
+  partitions: [[], []],
+  relations: [
+    [['1', '2'], ['2', '3']],
+    [['1', '2'], ['1', '3'], ['2', '2'], ['2', '3'], ['3', '2'], ['3', '3']],
+  ],
+  f: [indicator(['2'])],
+  true_world: '1',
+})
+
 export interface Example {
   id: string
   name: string
@@ -297,6 +331,8 @@ const PRESETS: ExampleDef[] = [
   EXAMPLE_VECTOR,
   EXAMPLE_VECTOR_THREE,
   EXAMPLE_VECTOR_FOUR,
+  EXAMPLE_PERSISTENT_DISAGREEMENT,
+  EXAMPLE_BELIEF_CHAIN,
 ]
 
 export const EXAMPLES: Example[] = PRESETS.map(({ model, coords }, i) => {

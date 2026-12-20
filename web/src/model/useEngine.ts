@@ -8,7 +8,7 @@ import init, {
 } from '../wasm/engine'
 import type { ModelInput } from './model'
 import type { Shift } from './shift'
-import type { Round, StateInput, Trace } from './trace'
+import type { FrameInfo, Round, StateInput, Trace } from './trace'
 
 // one engine call as made by the ui: the exported function name and the raw
 // json it returned
@@ -56,6 +56,7 @@ export interface ShiftResult {
   model: ModelInput
   rounds: Round[]
   agreed: boolean
+  frames: FrameInfo[]
   call: EngineCall
 }
 

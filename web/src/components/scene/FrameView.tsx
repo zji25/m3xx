@@ -2,16 +2,18 @@ import { agentColor, ink, inkFaint, inkMuted, surfaceRaised } from '../../lib/co
 import { type FrameEdge, layersFromTrue } from '../../model/frame'
 import { type ModelInput } from '../../model/model'
 import { type TargetProfile } from '../../model/target'
-import { parseQ, sub, type Round } from '../../model/trace'
+import { parseQ, sub, type FrameInfo, type Round } from '../../model/trace'
 import { gutterTint } from '../../tint'
 import { FONT } from '../../styles'
 import { WorldGraph, layeredLayout, type GraphLink, type GraphNode } from '../WorldGraph'
 import { focusRegress } from './world-view/regress'
 
 // the world-relation view: the Kripke picture of a round. worlds are nodes,
-// each agent's information relation Rᵢ its coloured links. the partitions read
-// as an S5 frame, so the links are symmetric (plain lines) and every world is
-// reflexive; a world's node is tinted by the selected coordinate's f value. the
+// each agent's information relation Rᵢ its coloured links — a symmetric pair a
+// plain line, a one-way link an arrowhead toward the world it reaches, and a
+// loop only where ω Rᵢ ω holds. the partitions read as an S5 frame, so every
+// link is symmetric and every world loops; a world's node is tinted by the
+// selected coordinate's f value. the
 // common-knowledge meet Mₜ at ω* is ringed and worlds out of Sₜ fade and strike
 // through — the same round facts the grid stage shows, laid out as a graph
 // instead of columns. `width` is the slot it fills. the edges are the relation
@@ -22,6 +24,7 @@ import { focusRegress } from './world-view/regress'
 // agent's knowledge regress out from Pᵢ(ω*) ∩ Sₜ
 export function FrameView(props: {
   model: ModelInput
+  frames: FrameInfo[]
   edges: FrameEdge[]
   round: Round
   targetProfile: TargetProfile
@@ -32,15 +35,15 @@ export function FrameView(props: {
   depth: number
   width: number
 }) {
-  const { model, edges, round, targetProfile, coord, focus, depth, width } = props
+  const { model, frames, edges, round, targetProfile, coord, focus, depth, width } = props
   const numAgents = model.partitions.length
   const inS = new Set(round.public_set)
   const inM = new Set(round.common_knowledge)
 
-  const regress = focus === null ? null : focusRegress(model, round, focus, depth)
+  const regress = focus === null ? null : focusRegress(model, frames, round, focus, depth)
 
   // layered left-to-right by distance from ω*
-  const layer = layersFromTrue(model)
+  const layer = layersFromTrue(model.worlds, model.true_world, edges)
 
   // natural geometry, then a single scale to fit the slot width
   const nodeR0 = 12
@@ -107,17 +110,39 @@ export function FrameView(props: {
         regress.depthOf(e.to) !== null &&
         regress.cellDepthOf(e.agent, e.from) <= regress.k
 
-  // one line per symmetric pair link, agent-coloured; several agents over one
-  // pair fan out, and an unlit link fades
+  // one link per agent per pair, agent-coloured; an undirected pair is a plain
+  // line, a one-way link Rᵢ carries an arrowhead toward `to`. links over one
+  // pair fan out regardless of direction, and an unlit link fades
   const pairEdges = edges.filter((e) => e.from !== e.to)
   const byPair = new Map<string, FrameEdge[]>()
   pairEdges.forEach((e) => {
-    const key = `${e.from}\u0000${e.to}`
+    const key = [e.from, e.to].sort().join('\u0000')
     byPair.set(key, [...(byPair.get(key) ?? []), e])
   })
-  const links: GraphLink[] = [...byPair.values()].flatMap((group) =>
+  const pairLinks: GraphLink[] = [...byPair.values()].flatMap((group) =>
     group.map((e, gi) => ({
       key: `link-${e.agent}-${e.from}-${e.to}`,
+      from: e.from,
+      to: e.to,
+      stroke: agentColor(e.agent, numAgents),
+      opacity: linkLit(e) ? 0.75 : 0.18,
+      width: 1.5,
+      directed: e.directed,
+      fan: { index: gi, count: group.length },
+    })),
+  )
+
+  // the reflexive loops ω Rᵢ ω, drawn only where the relation holds them and in
+  // the agent's hue; several agents' loops at one world fan apart. an S5 world
+  // self-links for everyone, a general relation may drop its own link
+  const selfEdges = edges.filter((e) => e.from === e.to)
+  const byWorld = new Map<string, FrameEdge[]>()
+  selfEdges.forEach((e) => {
+    byWorld.set(e.from, [...(byWorld.get(e.from) ?? []), e])
+  })
+  const loopLinks: GraphLink[] = [...byWorld.values()].flatMap((group) =>
+    group.map((e, gi) => ({
+      key: `loop-${e.agent}-${e.from}`,
       from: e.from,
       to: e.to,
       stroke: agentColor(e.agent, numAgents),
@@ -126,6 +151,8 @@ export function FrameView(props: {
       fan: { index: gi, count: group.length },
     })),
   )
+
+  const links: GraphLink[] = [...pairLinks, ...loopLinks]
 
   return (
     <WorldGraph
@@ -143,17 +170,6 @@ export function FrameView(props: {
             {inM.has(n.label) && (
               <circle cx={n.x} cy={n.y} r={nodeR + 4 * s} fill="none" stroke={ink} strokeOpacity={0.5} />
             )}
-            {/* a reflexive cue: ω Rᵢ ω, the world links to itself. neutral in the
-                omniscient view (every S5 world self-links for everyone); under
-                the lens it is the focused agent's own loop, in its hue, where a
-                later per-agent relation can drop it */}
-            <path
-              d={`M ${n.x - 3 * s} ${n.y - nodeR} A ${6 * s} ${6 * s} 0 1 1 ${n.x + 3 * s} ${n.y - nodeR}`}
-              fill="none"
-              stroke={focus === null ? inkMuted : agentColor(focus, numAgents)}
-              strokeWidth={1}
-              strokeOpacity={0.6}
-            />
             {/* the regress depth: at what nesting the focused agent's knowledge
                 reaches this world, the same number the grid gutter carries */}
             {d !== null && (

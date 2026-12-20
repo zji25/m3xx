@@ -1,7 +1,8 @@
 import { agentColor, fGutterBg, ink, inkFaint, inkMuted, outS, surfaceRaised } from '../../../lib/colors'
-import { cellOf, type ModelInput } from '../../../model/model'
+import { type ModelInput } from '../../../model/model'
+import { successorsOf } from '../../../model/frame'
 import { type TargetProfile } from '../../../model/target'
-import { parseQ, sub, type Round } from '../../../model/trace'
+import { parseQ, sub, type FrameInfo, type Round } from '../../../model/trace'
 import { gutterTint } from '../../../tint'
 import { FONT } from '../../../styles'
 import { colW, colX, gap, rowGap, struck, vPad, type Layout } from './layout'
@@ -16,13 +17,14 @@ import { type FocusRegress } from './regress'
 // and rides its knowledge regress in the gutter beside its column
 export function WorldStage(props: {
   model: ModelInput
+  frames: FrameInfo[]
   round: Round
   targetProfile: TargetProfile
   focus: number | null
   layout: Layout
   regress: FocusRegress | null
 }) {
-  const { model, round, targetProfile, focus, layout, regress } = props
+  const { model, frames, round, targetProfile, focus, layout, regress } = props
   const { numAgents, worldY, top, svgW, svgHeight, fX } = layout
   const arity = targetProfile.coords.length
   const inS = new Set(round.public_set)
@@ -47,7 +49,7 @@ export function WorldStage(props: {
   const ckState = (agent: number, i0: number): 'in' | 'possible' | 'ruled' =>
     inM(model.worlds[i0])
       ? 'in'
-      : cellOf(model, agent, model.worlds[i0]).some((w) => inS.has(w))
+      : successorsOf(frames, model.worlds, agent, model.worlds[i0]).some((w) => inS.has(w))
       ? 'possible'
       : 'ruled'
 

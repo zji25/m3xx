@@ -1,13 +1,62 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 
-import { accent, agentColor, event, ink, inkMuted, surface } from '../../../lib/colors'
+import { accent, agentColor, event, ink, inkMuted, line, surface } from '../../../lib/colors'
 import { type ModelInput } from '../../../model/model'
-import { sub, type Round } from '../../../model/trace'
+import { sub, type FrameInfo, type Round } from '../../../model/trace'
 import { FONT, selectedControl } from '../../../styles'
 import { KeyHint } from '../../KeyHint'
 import { ownedBy, povOf } from '../../../pov'
 import { Reserve } from '../../Reserve'
 import { absGlyph, colW, gap, leftW, omegaX, priorGlyphX, rowGap, type Layout } from './layout'
+
+// the properties of Rᵢ, each the frame condition of one modal axiom
+const PROPERTIES: { key: keyof FrameInfo; axiom: string }[] = [
+  { key: 'reflexive', axiom: '[T] reflexive: what i knows is true' },
+  { key: 'symmetric', axiom: '[B] symmetric: the link graph is undirected' },
+  { key: 'transitive', axiom: '[4] transitive: positive introspection' },
+  { key: 'euclidean', axiom: '[5] euclidean: negative introspection' },
+  { key: 'serial', axiom: '[D] serial: beliefs are consistent' },
+]
+
+// the agent's frame class, keyed by the agent colour
+// hovering lists the axioms it holds
+function FrameTag({ frame }: { frame: FrameInfo }) {
+  const [open, setOpen] = useState(false)
+  const held = PROPERTIES.filter(({ key }) => frame[key]).map(({ axiom }) => axiom)
+  return (
+    <div
+      style={{ position: 'relative', fontSize: `${FONT.tiny}px`, color: inkMuted, lineHeight: 1.1, marginTop: 1 }}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <span style={{ cursor: 'help' }}>{frame.class}</span>
+      {open && held.length > 0 && (
+        <div
+          style={{
+            position: 'absolute',
+            left: '50%',
+            top: '100%',
+            transform: 'translateX(-50%)',
+            marginTop: 2,
+            zIndex: 10,
+            whiteSpace: 'nowrap',
+            textAlign: 'left',
+            background: surface,
+            border: `1px solid ${line}`,
+            borderRadius: 3,
+            padding: '3px 6px',
+            color: ink,
+            pointerEvents: 'none',
+          }}
+        >
+          {held.map((axiom) => (
+            <div key={axiom}>{axiom}</div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 // the stage header: the qᵢ,ₜ definition, the p(ω)/ω/f(ω) glyphs over the left
 // region and gutters, and a focus button per agent sitting over its posterior
@@ -15,6 +64,7 @@ import { absGlyph, colW, gap, leftW, omegaX, priorGlyphX, rowGap, type Layout } 
 // so out of its reach — while each keeps its slot so nothing reflows
 export function AgentHeader(props: {
   model: ModelInput
+  frames: FrameInfo[]
   round: Round
   coord: number
   focus: number | null
@@ -22,7 +72,7 @@ export function AgentHeader(props: {
   onToggle: (a: number) => void
   onSelectCoord: (c: number) => void
 }) {
-  const { model, round, coord, focus, layout, onToggle, onSelectCoord } = props
+  const { model, frames, round, coord, focus, layout, onToggle, onSelectCoord } = props
   const numAgents = model.partitions.length
   const agents = model.partitions.map((_, a) => a)
   const pov = povOf(focus)
@@ -98,6 +148,7 @@ export function AgentHeader(props: {
                 agent {a + 1}
               </button>
             </div>
+            <FrameTag frame={frames[a]} />
             <Reserve pov={pov} seenBy={ownedBy(a)}>
               <div style={{ fontSize: `${FONT.label}px` }}>
                 {/* one focused agent needs no index to tell its q apart */}

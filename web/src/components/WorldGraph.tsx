@@ -33,7 +33,8 @@ export interface GraphNode {
 }
 
 // one link, by endpoint label; `fan` offsets parallel links over one pair so
-// none hides another
+// none hides another. a one-way link sets `directed` and draws an arrowhead at
+// `to`; a reflexive link (`from` === `to`) draws as a loop hugging the node rim
 export interface GraphLink {
   key: string
   from: string
@@ -41,6 +42,7 @@ export interface GraphLink {
   stroke: string
   opacity: number
   width: number
+  directed?: boolean
   fan?: { index: number; count: number }
 }
 
@@ -127,6 +129,30 @@ export function WorldGraph(props: {
         const a = byLabel.get(l.from)
         const b = byLabel.get(l.to)
         if (!a || !b) return null
+        // the loop sits just outside the rim, fanned around the top so several
+        // agents' loops at one world sit apart
+        if (l.from === l.to) {
+          const loopR = Math.max(4, a.r * 0.5)
+          const count = l.fan?.count ?? 1
+          const index = l.fan?.index ?? 0
+          const spread = Math.PI * 0.9
+          const base = -Math.PI / 2
+          const theta = count <= 1 ? base : base - spread / 2 + (spread * index) / (count - 1)
+          const cx = a.x + Math.cos(theta) * (a.r + loopR * 0.5)
+          const cy = a.y + Math.sin(theta) * (a.r + loopR * 0.5)
+          return (
+            <circle
+              key={l.key}
+              cx={cx}
+              cy={cy}
+              r={loopR}
+              fill="none"
+              stroke={l.stroke}
+              strokeOpacity={l.opacity}
+              strokeWidth={l.width}
+            />
+          )
+        }
         const dx = b.x - a.x
         const dy = b.y - a.y
         const len = Math.hypot(dx, dy) || 1
@@ -137,17 +163,31 @@ export function WorldGraph(props: {
         const off = l.fan ? (l.fan.index - (l.fan.count - 1) / 2) * fanSpacing : 0
         const ox = -uy * off
         const oy = ux * off
+        const x1 = a.x + ux * trimA + ox
+        const y1 = a.y + uy * trimA + oy
+        const x2 = b.x - ux * trimB + ox
+        const y2 = b.y - uy * trimB + oy
+        // room for the arrowhead so the line stops short of the head's base
+        const head = l.directed ? Math.max(4, b.r * 0.6) : 0
         return (
-          <line
-            key={l.key}
-            x1={a.x + ux * trimA + ox}
-            y1={a.y + uy * trimA + oy}
-            x2={b.x - ux * trimB + ox}
-            y2={b.y - uy * trimB + oy}
-            stroke={l.stroke}
-            strokeOpacity={l.opacity}
-            strokeWidth={l.width}
-          />
+          <g key={l.key}>
+            <line
+              x1={x1}
+              y1={y1}
+              x2={l.directed ? x2 - ux * head : x2}
+              y2={l.directed ? y2 - uy * head : y2}
+              stroke={l.stroke}
+              strokeOpacity={l.opacity}
+              strokeWidth={l.width}
+            />
+            {l.directed && (
+              <polygon
+                points={`${x2},${y2} ${x2 - ux * head - uy * head * 0.5},${y2 - uy * head + ux * head * 0.5} ${x2 - ux * head + uy * head * 0.5},${y2 - uy * head - ux * head * 0.5}`}
+                fill={l.stroke}
+                fillOpacity={l.opacity}
+              />
+            )}
+          </g>
         )
       })}
       {nodes.map((n) => (

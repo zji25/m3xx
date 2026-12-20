@@ -10,6 +10,10 @@ export interface ModelInput {
   // one partition per agent; each partition is a list of cells; each cell is
   // a list of world labels
   partitions: string[][][]
+  // optional per-agent accessibility relations Rᵢ: entry i is a list of
+  // [ω, ω′] pairs ("at ω, i considers ω′ possible") replacing agent i's
+  // partition, or null to keep it. absent when every agent has a partition
+  relations?: ([string, string][] | null)[]
   // the target f: Ω → ℚᵏ, one vector per world in `worlds` order, every vector
   // the same length k ≥ 1 (k = 1 is the scalar f: Ω → ℚ). agents announce
   // E[fⱼ | Pᵢ(ω) ∩ Sₜ] coordinate by coordinate; a coordinate fⱼ = 1_A is the

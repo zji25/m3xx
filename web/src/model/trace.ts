@@ -14,12 +14,17 @@ export interface Round {
   round: number
   announcement: Announcement | null
   public_set: string[]
-  // one vector per agent, at the true world (one coordinate per fⱼ)
+  // one vector per agent, at the true world (one coordinate per fⱼ); empty for
+  // an agent with no posterior there (Rᵢ(ω*) ∩ Sₜ empty)
   posteriors: Q[][]
   // per agent, per cell (partition order): that agent's conditional
   // expectation vector of f on the cell restricted to Sₜ, or null when the
   // cell is empty in Sₜ. a coordinate fⱼ = 1_A is the posterior for that A
   cell_posteriors: (Q[] | null)[][]
+  // per agent, per world (model order): E[f | Rᵢ(ω) ∩ Sₜ], or null when the
+  // world is out of Sₜ or Rᵢ(ω) ∩ Sₜ is empty. cell_posteriors is empty for an
+  // agent given a relation
+  world_posteriors: (Q[] | null)[][]
   common_knowledge: string[]
   // one per agent: Pi(ω*) ∩ Sₜ, the worlds agent i still considers possible
   info_cells: string[][]
@@ -35,9 +40,25 @@ export interface Round {
   previews: Announcement[]
 }
 
+export type FrameClass = 'S5' | 'S4' | 'KD45' | 'K'
+
+// an agent's relation Rᵢ: its properties and the relation itself, Rᵢ(ω) per
+// world in model order. a partition is S5 and its successor sets are its
+// cells; off S5 agreement is not guaranteed
+export interface FrameInfo {
+  class: FrameClass
+  reflexive: boolean
+  symmetric: boolean
+  transitive: boolean
+  euclidean: boolean
+  serial: boolean
+  successors: string[][]
+}
+
 export interface Trace {
   rounds: Round[]
   agreed: boolean
+  frames: FrameInfo[] // one per agent
 }
 
 // the slice of a round needed to resume from it

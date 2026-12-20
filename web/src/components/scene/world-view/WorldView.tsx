@@ -1,6 +1,6 @@
 import { type ModelInput } from '../../../model/model'
 import { type TargetProfile } from '../../../model/target'
-import { type Round } from '../../../model/trace'
+import { type FrameInfo, type Round } from '../../../model/trace'
 import { useNumberKeys } from '../../../lib/useKeys'
 import { buildLayout } from './layout'
 import { focusRegress } from './regress'
@@ -16,6 +16,7 @@ import { DepthControl } from './DepthControl'
 // header; clicking one picks the coordinate the stage shows in depth
 export function WorldView(props: {
   model: ModelInput
+  frames: FrameInfo[]
   round: Round
   targetProfile: TargetProfile
   coord: number
@@ -27,7 +28,7 @@ export function WorldView(props: {
   onSetDepth: (d: number) => void
   onSelectCoord: (c: number) => void
 }) {
-  const { model, round, targetProfile, coord, focus, depth } = props
+  const { model, frames, round, targetProfile, coord, focus, depth } = props
   const { onToggleFocus, onSetDepth, onSelectCoord } = props
   const numAgents = model.partitions.length
 
@@ -35,12 +36,13 @@ export function WorldView(props: {
   useNumberKeys(numAgents, onToggleFocus)
 
   const layout = buildLayout(model, round, targetProfile, coord)
-  const regress = focus === null ? null : focusRegress(model, round, focus, depth)
+  const regress = focus === null ? null : focusRegress(model, frames, round, focus, depth)
 
   return (
     <div style={{ width: layout.totalW }}>
       <AgentHeader
         model={model}
+        frames={frames}
         round={round}
         coord={coord}
         focus={focus}
@@ -50,6 +52,7 @@ export function WorldView(props: {
       />
       <WorldStage
         model={model}
+        frames={frames}
         round={round}
         targetProfile={targetProfile}
         focus={focus}

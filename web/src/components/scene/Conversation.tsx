@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 
-import { asSet, cellOf } from '../../model/model'
+import { asSet } from '../../model/model'
+import { successorsOf } from '../../model/frame'
 import { buildTargetProfile, targetClause, type CoordDecl } from '../../model/target'
 import { accent, event, inkMuted, shiftAccent } from '../../lib/colors'
 import { describeShifts, type Segment } from '../../model/shift'
@@ -194,8 +195,8 @@ export function Conversation(props: {
           {model.partitions.map((_, a) => (
             <Reserve key={a} pov={pov} seenBy={ownedBy(a)}>
               <div style={tiny}>
-                agent {a + 1} sees {asSet(cellOf(model, a, model.true_world))} → estimate{' '}
-                {formatVector(round0.posteriors[a])}
+                agent {a + 1} sees {asSet(successorsOf(seg.frames, model.worlds, a, model.true_world))}{' '}
+                → estimate {formatVector(round0.posteriors[a])}
               </div>
             </Reserve>
           ))}

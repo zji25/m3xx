@@ -1,5 +1,6 @@
-import { cellOf, type ModelInput } from '../../../model/model'
-import { maxDepthOf, sub, type Round } from '../../../model/trace'
+import { type ModelInput } from '../../../model/model'
+import { successorsOf } from '../../../model/frame'
+import { maxDepthOf, sub, type FrameInfo, type Round } from '../../../model/trace'
 
 // one world in the focused agent's knowledge regress out from ω*
 export type RegressStep = {
@@ -15,12 +16,12 @@ export type RegressStep = {
 // regress out from ω*, derived from the depth labels. worlds with a null
 // depth (outside Mₜ) are skipped. a depth-1 world is a root — the focused
 // agent's own info cell Pi(ω*) ∩ Sₜ — with no parent. any deeper world hangs
-// off one world a single depth less that shares a cell with it under some
-// agent, restricted to the public set Sₜ; that agent is viaAgent.
-// deterministic: takes the first such parent, scanning agents then worlds in
-// order
+// off one world a single depth less it reaches under some agent's Rᵢ,
+// restricted to the public set Sₜ; that agent is viaAgent. deterministic:
+// takes the first such parent, scanning agents then worlds in order
 export function regressChain(
   model: ModelInput,
+  frames: FrameInfo[],
   inS: Set<string>,
   depths: (number | null)[],
 ): RegressStep[] {
@@ -36,7 +37,7 @@ export function regressChain(
     let parent: string | null = null
     let viaAgent: number | null = null
     for (let j = 0; j < model.partitions.length && parent === null; j++) {
-      const linked = cellOf(model, j, w).find(
+      const linked = successorsOf(frames, model.worlds, j, w).find(
         (v) => v !== w && inS.has(v) && depthAt.get(v) === d - 1,
       )
       if (linked !== undefined) {
@@ -65,24 +66,6 @@ export function reachedAt(
   return reached
 }
 
-// the worlds grouped by the depth that reaches them, keyed by depth (1 = Ki),
-// dropping the null depths (outside Mₜ). the deepest key is where the regress
-// closes into Mₜ — the ring row
-export function worldsByDepth(
-  worlds: string[],
-  depths: (number | null)[],
-): Map<number, string[]> {
-  const byDepth = new Map<number, string[]>()
-  worlds.forEach((w, i) => {
-    const d = depths[i]
-    if (d == null) return
-    const bucket = byDepth.get(d) ?? []
-    bucket.push(w)
-    byDepth.set(d, bucket)
-  })
-  return byDepth
-}
-
 // the linking agent per world of the chain (each step's viaAgent). null marks
 // a root: parent and viaAgent are null together, so the view reads a null here
 // as a root node too
@@ -109,6 +92,7 @@ export type FocusRegress = ReturnType<typeof focusRegress>
 
 export function focusRegress(
   model: ModelInput,
+  frames: FrameInfo[],
   round: Round,
   focus: number,
   depth: number,
@@ -119,7 +103,7 @@ export function focusRegress(
   const k = Math.min(depth, maxDepth)
 
   const inS = new Set(round.public_set)
-  const chain = regressChain(model, inS, depths)
+  const chain = regressChain(model, frames, inS, depths)
   const viaAgent = viaAgentOf(chain)
   const linkersByDepth = chain.reduce((m, s) => {
     if (s.viaAgent === null) return m
@@ -137,7 +121,7 @@ export function focusRegress(
   // knows" step, not at depth 1. a cell with no reached world is never opened
   const cellDepthOf = (agent: number, world: string): number => {
     let min = Infinity
-    for (const v of cellOf(model, agent, world)) {
+    for (const v of successorsOf(frames, model.worlds, agent, world)) {
       const d = depthOf(v)
       if (d !== null && d < min) min = d
     }

@@ -1,8 +1,8 @@
 import type { ModelInput } from '../../model/model'
 import type { CoordDecl, TargetProfile } from '../../model/target'
 import type { Segment } from '../../model/shift'
-import type { Round } from '../../model/trace'
-import { partitionToFrame } from '../../model/frame'
+import type { FrameInfo, Round } from '../../model/trace'
+import { framesToEdges } from '../../model/frame'
 import { FrameView } from './FrameView'
 import { WorldView } from './world-view/WorldView'
 import { leftW } from './world-view/layout'
@@ -15,6 +15,7 @@ export function Scene(props: {
   segments: Segment[]
   segmentIndex: number
   model: ModelInput
+  frames: FrameInfo[]
   targetProfile: TargetProfile
   coords: CoordDecl[]
   round: Round
@@ -28,16 +29,16 @@ export function Scene(props: {
   onResetShiftsFrom: (seg: number) => void
   onRevertAll: () => void
 }) {
-  const { frameWidth, segments, segmentIndex, model, targetProfile, coords, round, currentIndex } =
-    props
-  const { focus, depth, coord } = props
+  const { frameWidth, segments, segmentIndex, model, frames, targetProfile, coords } = props
+  const { round, currentIndex, focus, depth, coord } = props
   const { onToggleFocus, onSetDepth, onSelectCoord, onResetShiftsFrom, onRevertAll } = props
 
   return (
     <div style={{ width: frameWidth }}>
       <FrameView
         model={model}
-        edges={partitionToFrame(model)}
+        frames={frames}
+        edges={framesToEdges(frames, model.worlds)}
         round={round}
         targetProfile={targetProfile}
         coord={coord}
@@ -48,6 +49,7 @@ export function Scene(props: {
 
       <WorldView
         model={model}
+        frames={frames}
         round={round}
         targetProfile={targetProfile}
         coord={coord}

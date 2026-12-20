@@ -74,18 +74,25 @@ export function ConvergenceFunnel(props: {
           })
       : null
 
-  // the band edges each round, over fⱼ of the drawn agents
+  // qᵢ,ₜ(ω*) of the agents that read one; off S5 a silent agent has none
+  const readings = (r: Round) =>
+    drawn.filter((a) => r.posteriors[a].length > 0).map((a) => r.posteriors[a][coord])
   const lowest = (qs: Q[]) => qs.reduce((a, b) => (parseQ(b) < parseQ(a) ? b : a))
   const highest = (qs: Q[]) => qs.reduce((a, b) => (parseQ(b) > parseQ(a) ? b : a))
-  const column = (r: Round) => drawn.map((a) => r.posteriors[a][coord])
-  const edges = rounds.map((r) => ({ lo: lowest(column(r)), hi: highest(column(r)) }))
 
-  // the current round's edges drive the bracket, their difference the spread Δ
-  const { lo, hi } = edges[roundIndex]
-  const spread = spreadQ(lo, hi)
+  // band edges each round, null where every agent is silent
+  const edges = rounds.map((r) => {
+    const qs = readings(r)
+    return qs.length > 0 ? { lo: lowest(qs), hi: highest(qs) } : null
+  })
+
+  // the spread Δ needs two readings at the current round
+  const current = edges[roundIndex]
+  const showBracket = hasSpread && current !== null && readings(rounds[roundIndex]).length > 1
+  const spread = current ? spreadQ(current.lo, current.hi) : '0'
   const by = yFor(roundIndex)
-  const xLo = xFor(parseQ(lo))
-  const xHi = xFor(parseQ(hi))
+  const xLo = current ? xFor(parseQ(current.lo)) : 0
+  const xHi = current ? xFor(parseQ(current.hi)) : 0
   const below = by < h / 2
 
   return (
@@ -168,9 +175,10 @@ export function ConvergenceFunnel(props: {
         {hasSpread && (
           <Area
             data={edges}
+            defined={(e) => e !== null}
             y={(_, i) => yFor(i)}
-            x0={(e) => xFor(parseQ(e.lo))}
-            x1={(e) => xFor(parseQ(e.hi))}
+            x0={(e) => xFor(parseQ(e!.lo))}
+            x1={(e) => xFor(parseQ(e!.hi))}
             fill={ink}
             fillOpacity={0.12}
             stroke="none"
@@ -181,6 +189,7 @@ export function ConvergenceFunnel(props: {
           <LinePath
             key={agent}
             data={rounds}
+            defined={(r) => r.posteriors[agent].length > 0}
             x={(r) => xFor(parseQ(r.posteriors[agent][coord]))}
             y={(_, i) => yFor(i)}
             fill="none"
@@ -200,7 +209,7 @@ export function ConvergenceFunnel(props: {
         />
 
         {/* the spread bracket at the current round, Δ beside it */}
-        {hasSpread && (
+        {showBracket && (
           <g stroke={ink}>
             <line x1={xLo} y1={by} x2={xHi} y2={by} />
             <line x1={xLo} y1={by - 3} x2={xLo} y2={by + 3} />
