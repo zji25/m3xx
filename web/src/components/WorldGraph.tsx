@@ -1,0 +1,145 @@
+import type { ReactNode, Ref, SVGProps } from 'react'
+
+import { accent, ink, line } from '../lib/colors'
+import { FONT } from '../styles'
+
+// the shared world-graph grammar: worlds drawn as nodes, the links between them
+// drawn as lines. the Kripke frame view (links = the accessibility relation Rᵢ,
+// constant radius, read-only) and the ground-shift chart (links = each world's
+// nearest counterpart under d over f, radius ∝ √p(ω), drag to absorb) are both
+// this grammar over a different relation, so layout and interaction stay with
+// each view and only the drawing is shared here. nodes arrive already laid out;
+// links name their endpoints by label and are resolved against the nodes
+
+// one laid-out world
+export interface GraphNode {
+  label: string
+  x: number
+  y: number
+  r: number
+  fill: string
+  // ω*
+  isTrue: boolean
+  // strike the label through: a world ruled out of Sₜ
+  struck?: boolean
+  // overall opacity, for an eased fade in / out; 1 when the caller does not
+  // animate
+  alpha?: number
+  // stroke overrides the ω* / plain default, e.g. a hovered absorb target
+  stroke?: string
+  strokeWidth?: number
+  strokeOpacity?: number
+}
+
+// one link, by endpoint label; `fan` offsets parallel links over one pair so
+// none hides another
+export interface GraphLink {
+  key: string
+  from: string
+  to: string
+  stroke: string
+  opacity: number
+  width: number
+  fan?: { index: number; count: number }
+}
+
+export function WorldGraph(props: {
+  width: number
+  height: number
+  nodes: GraphNode[]
+  links: GraphLink[]
+  // trim link ends to the node rims; the drop chart draws center to center
+  // behind the circles and leaves this off
+  trimToRim?: boolean
+  // perpendicular pixels between fanned links over one pair
+  fanSpacing?: number
+  labelSize?: number
+  // extra svg drawn under each node, e.g. the meet ring or the reflexive loop
+  nodeUnderlay?: (node: GraphNode) => ReactNode
+  // props merged onto each node's group, e.g. the drop chart's drag gestures
+  nodeGroupProps?: (node: GraphNode) => SVGProps<SVGGElement>
+  // props merged onto the svg, e.g. pointer handlers or a background
+  svgProps?: SVGProps<SVGSVGElement>
+  svgRef?: Ref<SVGSVGElement>
+  // extra svg over the whole graph, e.g. a caption or an add preview
+  overlay?: ReactNode
+}) {
+  const {
+    width,
+    height,
+    nodes,
+    links,
+    trimToRim = true,
+    fanSpacing = 0,
+    labelSize = FONT.small,
+    nodeUnderlay,
+    nodeGroupProps,
+    svgProps,
+    svgRef,
+    overlay,
+  } = props
+  const byLabel = new Map(nodes.map((n) => [n.label, n]))
+
+  return (
+    <svg ref={svgRef} width={width} height={height} {...svgProps}>
+      {/* links first, so the nodes sit on top */}
+      {links.map((l) => {
+        const a = byLabel.get(l.from)
+        const b = byLabel.get(l.to)
+        if (!a || !b) return null
+        const dx = b.x - a.x
+        const dy = b.y - a.y
+        const len = Math.hypot(dx, dy) || 1
+        const ux = dx / len
+        const uy = dy / len
+        const trimA = trimToRim ? a.r : 0
+        const trimB = trimToRim ? b.r : 0
+        const off = l.fan ? (l.fan.index - (l.fan.count - 1) / 2) * fanSpacing : 0
+        const ox = -uy * off
+        const oy = ux * off
+        return (
+          <line
+            key={l.key}
+            x1={a.x + ux * trimA + ox}
+            y1={a.y + uy * trimA + oy}
+            x2={b.x - ux * trimB + ox}
+            y2={b.y - uy * trimB + oy}
+            stroke={l.stroke}
+            strokeOpacity={l.opacity}
+            strokeWidth={l.width}
+          />
+        )
+      })}
+      {nodes.map((n) => (
+        <g key={`node-${n.label}`} opacity={n.alpha ?? 1} {...nodeGroupProps?.(n)}>
+          {nodeUnderlay?.(n)}
+          <circle
+            cx={n.x}
+            cy={n.y}
+            r={n.r}
+            fill={n.fill}
+            stroke={n.stroke ?? (n.isTrue ? accent : line)}
+            strokeWidth={n.strokeWidth ?? (n.isTrue ? 2 : 1)}
+            strokeOpacity={n.strokeOpacity ?? 1}
+          />
+          <text
+            x={n.x}
+            y={n.y + labelSize / 3}
+            textAnchor="middle"
+            fontSize={labelSize}
+            fill={ink}
+            style={{
+              ...(n.struck ? { textDecoration: 'line-through' } : undefined),
+              pointerEvents: 'none',
+              userSelect: 'none',
+            }}
+          >
+            {n.label}
+            {n.isTrue ? '*' : ''}
+          </text>
+        </g>
+      ))}
+      {overlay}
+    </svg>
+  )
+}

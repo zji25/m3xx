@@ -10,7 +10,7 @@ import { useEngine, useTrace, type EngineCall } from '../model/useEngine'
 import { ExamplePicker } from '../components/ExamplePicker'
 import { bottomSpace } from '../styles'
 import { Scene } from '../components/scene/Scene'
-import type { ShiftKind } from '../components/controls/ShiftPanel'
+import type { ShiftKind } from '../components/controls/ShiftConsole'
 import { leftW, stageWidth } from '../components/scene/world-view/layout'
 import { Controls, controlsPad } from '../components/controls/Controls'
 import {
@@ -381,7 +381,6 @@ export function RunPage(props: {
           targetProfile={targetProfile}
           coord={state.coord}
           onSelectCoord={selectCoord}
-          segmentRounds={segment.rounds}
           segmentRoundIndex={state.round}
           calls={calls[state.seg]}
           onSelect={selectGlobalRound}

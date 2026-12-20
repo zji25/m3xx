@@ -11,11 +11,9 @@ import { agentsSeenBy, godOnly, povOf } from '../../pov'
 import { Reserve } from '../Reserve'
 import { ConvergenceFunnel } from './convergence/ConvergenceFunnel'
 import { JointView } from './convergence/JointView'
-import { GraphView } from '../scene/GraphView'
-import { ChainView } from './ChainView'
 import { RoundControls } from './convergence/RoundControls'
 import { RawDump } from './RawDump'
-import { ShiftPanel, type ShiftKind } from './ShiftPanel'
+import { ShiftConsole, type ShiftKind } from './ShiftConsole'
 import { chartWidth } from '../../chart'
 import { useKeyDown } from '../../lib/useKeys'
 
@@ -58,7 +56,6 @@ export function Controls(props: {
   targetProfile: TargetProfile
   coord: number
   onSelectCoord: (c: number) => void
-  segmentRounds: Round[]
   segmentRoundIndex: number
   calls: EngineCall[]
   onSelect: (round: number) => void
@@ -82,7 +79,6 @@ export function Controls(props: {
     targetProfile,
     coord,
     onSelectCoord,
-    segmentRounds,
     segmentRoundIndex,
     calls,
     onSelect,
@@ -199,7 +195,7 @@ export function Controls(props: {
             opacity: canShift ? 1 : 0.4,
           }}
         >
-          <ShiftPanel
+          <ShiftConsole
             model={model}
             width={shiftConsoleWidth}
             neighbors={neighbors ?? model.worlds.map(() => [])}
@@ -213,27 +209,8 @@ export function Controls(props: {
         </div>
       </Reserve>
 
-      {/* the worlds and the links between them as a Kripke frame; god-only,
-          since a focused agent does not know the meet */}
-      <Reserve pov={pov} seenBy={godOnly}>
-        <GraphView
-          model={model}
-          round={segmentRounds[segmentRoundIndex]}
-          targetProfile={targetProfile}
-          coord={coord}
-          width={shiftConsoleWidth}
-        />
-      </Reserve>
-
-      {/* the same links as a one-row connectivity chain, ω*'s component its
-          cluster */}
-      <Reserve pov={pov} seenBy={godOnly}>
-        <ChainView model={model} rounds={segmentRounds} roundIndex={segmentRoundIndex} />
-      </Reserve>
-
       {/* mode switch: read-only. auto is fixed, manual is out of scope in v1 */}
       <span style={{ fontSize: `${FONT.small}px` }}>
-        mode:{' '}
         <label>
           <input type="radio" name="mode" checked disabled readOnly />
           auto

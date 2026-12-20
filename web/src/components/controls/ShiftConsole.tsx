@@ -8,6 +8,7 @@ import type { Carry } from '../../model/shift'
 import { parseQ, sub } from '../../model/trace'
 import { FONT, panelBox, selectedControl, shiftHintSize } from '../../styles'
 import { Popup } from '../Popup'
+import { WorldGraph } from '../WorldGraph'
 
 // the panel authors reprice only; drops and adds are made on the chart itself
 export type ShiftKind = 'reprice'
@@ -116,10 +117,8 @@ interface NodeView {
 }
 interface LinkView {
   key: string
-  x1: number
-  y1: number
-  x2: number
-  y2: number
+  from: string
+  to: string
   alpha: number
   // the dragged world's own links glow; the one over its absorb target glows most
   dragged: boolean
@@ -133,7 +132,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 // / reverse bayesianism). worlds vanish, absorb or are added on the chart; the
 // reprice mode and its apply sit in the corner. the frame rings accent while a
 // shift is available
-export function ShiftPanel(props: {
+export function ShiftConsole(props: {
   model: ModelInput
   width: number
   // one label list per world, in `model.worlds` order
@@ -257,10 +256,8 @@ export function ShiftPanel(props: {
           ((a === dragLabel && b === hovered) || (b === dragLabel && a === hovered))
         links.push({
           key,
-          x1: na.x,
-          y1: na.y,
-          x2: nb.x,
-          y2: nb.y,
+          from: a,
+          to: b,
           alpha: Math.min(na.alpha, nb.alpha),
           dragged,
           active,
@@ -483,86 +480,74 @@ export function ShiftPanel(props: {
         to merge (its mass flows there); right-click empty space to add a world. &omega;* cannot
         be dropped
       </div>
-      <svg
-        ref={svgRef}
+      <WorldGraph
+        svgRef={svgRef}
         width={W}
         height={HEIGHT}
-        viewBox={`0 0 ${W} ${HEIGHT}`}
-        style={{ display: 'block', touchAction: 'none', background: surface }}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onContextMenu={onAddContextMenu}
-      >
-        {view.links.map((l) => (
-          <line
-            key={l.key}
-            x1={l.x1}
-            y1={l.y1}
-            x2={l.x2}
-            y2={l.y2}
-            stroke={l.active ? accent : l.dragged ? '#ffffff' : inkDim}
-            strokeOpacity={(l.active ? 0.7 : l.dragged ? 0.5 : 0.3) * l.alpha}
-            strokeWidth={l.active ? 2 : l.dragged ? 1.5 : 1}
-          />
-        ))}
-        {view.nodes.map((node) => {
+        trimToRim={false}
+        svgProps={{
+          viewBox: `0 0 ${W} ${HEIGHT}`,
+          style: { display: 'block', touchAction: 'none', background: surface },
+          onPointerMove,
+          onPointerUp,
+          onPointerCancel: onPointerUp,
+          onContextMenu: onAddContextMenu,
+        }}
+        links={view.links.map((l) => ({
+          key: l.key,
+          from: l.from,
+          to: l.to,
+          stroke: l.active ? accent : l.dragged ? '#ffffff' : inkDim,
+          opacity: (l.active ? 0.7 : l.dragged ? 0.5 : 0.3) * l.alpha,
+          width: l.active ? 2 : l.dragged ? 1.5 : 1,
+        }))}
+        nodes={view.nodes.map((node) => ({
+          label: node.label,
+          x: node.x,
+          y: node.y,
+          r: node.r,
           // fill deepens with size; ω* is solid because it is fixed
-          const shade = 0.1 + (0.24 * (node.r - R_MIN)) / (R_MAX - R_MIN) + (node.isTrue ? 0.22 : 0)
-          return (
-            <g
-              key={node.label}
-              onPointerDown={onPointerDown(node.label)}
-              onContextMenu={onContextMenu(node.label)}
-              style={{ cursor: node.isTrue ? 'default' : 'pointer' }}
-            >
+          fill: withAlpha(
+            ink,
+            Math.max(0, 0.1 + (0.24 * (node.r - R_MIN)) / (R_MAX - R_MIN) + (node.isTrue ? 0.22 : 0)),
+          ),
+          isTrue: node.isTrue,
+          alpha: node.alpha,
+          stroke: node.isHovered ? accent : node.isTrue ? ink : inkDim,
+          strokeWidth: node.isHovered ? 2 : 1.5,
+          strokeOpacity: node.isTrue ? 1 : 0.65,
+        }))}
+        nodeGroupProps={(n) => ({
+          onPointerDown: onPointerDown(n.label),
+          onContextMenu: onContextMenu(n.label),
+          style: { cursor: n.isTrue ? 'default' : 'pointer' },
+        })}
+        overlay={
+          add && (
+            // the staged world, dashed until it is committed
+            <g style={{ pointerEvents: 'none' }}>
               <circle
-                cx={node.x}
-                cy={node.y}
-                r={node.r}
-                fill={withAlpha(ink, Math.max(0, shade) * node.alpha)}
-                stroke={node.isHovered ? accent : node.isTrue ? ink : inkDim}
-                strokeOpacity={(node.isTrue ? 1 : 0.65) * node.alpha}
-                strokeWidth={node.isHovered ? 2 : 1.5}
+                cx={add.cx}
+                cy={add.cy}
+                r={previewRadius(add.mass)}
+                fill={withAlpha(ink, 0.08)}
+                stroke={accent}
+                strokeDasharray="4 3"
+                strokeWidth={1.5}
               />
               <text
-                x={node.x}
-                y={node.y + 4}
+                x={add.cx}
+                y={add.cy + 4}
                 textAnchor="middle"
                 fontSize={FONT.small}
-                fill={withAlpha(ink, node.alpha)}
-                style={{ pointerEvents: 'none', userSelect: 'none' }}
+                fill={withAlpha(ink, 0.8)}
               >
-                {node.label}
-                {node.isTrue ? '*' : ''}
+                {addLabel}
               </text>
             </g>
           )
-        })}
-        {add && (
-          // the staged world, dashed until it is committed
-          <g style={{ pointerEvents: 'none' }}>
-            <circle
-              cx={add.cx}
-              cy={add.cy}
-              r={previewRadius(add.mass)}
-              fill={withAlpha(ink, 0.08)}
-              stroke={accent}
-              strokeDasharray="4 3"
-              strokeWidth={1.5}
-            />
-            <text
-              x={add.cx}
-              y={add.cy + 4}
-              textAnchor="middle"
-              fontSize={FONT.small}
-              fill={withAlpha(ink, 0.8)}
-            >
-              {addLabel}
-            </text>
-          </g>
-        )}
-      </svg>
+        }
+      />
       {menu && model.worlds.includes(menu.label) && (
         <Popup anchor={{ x: menu.x, y: menu.y }} onDismiss={() => setMenu(null)} style={{ padding: '2px' }}>
           <button

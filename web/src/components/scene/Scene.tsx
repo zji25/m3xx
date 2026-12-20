@@ -2,11 +2,16 @@ import type { ModelInput } from '../../model/model'
 import type { CoordDecl, TargetProfile } from '../../model/target'
 import type { Segment } from '../../model/shift'
 import type { Round } from '../../model/trace'
+import { partitionToFrame } from '../../model/frame'
+import { godOnly, povOf } from '../../pov'
+import { Reserve } from '../Reserve'
+import { FrameView } from './FrameView'
 import { WorldView } from './world-view/WorldView'
 import { leftW } from './world-view/layout'
 import { Conversation } from './Conversation'
 
-// the scene, top to bottom: the stage, then the conversation log
+// the scene, top to bottom: the Kripke frame, the stage, then the conversation
+// log
 export function Scene(props: {
   frameWidth: number
   segments: Segment[]
@@ -30,8 +35,21 @@ export function Scene(props: {
   const { focus, depth, coord } = props
   const { onToggleFocus, onSetDepth, onSelectCoord, onResetShiftsFrom, onRevertAll } = props
 
+  const pov = povOf(focus)
+
   return (
     <div style={{ width: frameWidth }}>
+      <Reserve pov={pov} seenBy={godOnly}>
+        <FrameView
+          model={model}
+          edges={partitionToFrame(model)}
+          round={round}
+          targetProfile={targetProfile}
+          coord={coord}
+          width={frameWidth}
+        />
+      </Reserve>
+
       <WorldView
         model={model}
         round={round}
