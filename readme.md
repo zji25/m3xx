@@ -1,0 +1,167 @@
+[https://zji25.github.io/m3xx](https://zji25.github.io/m3xx)
+
+building on top of two classical results:
+
+1. Aumann, Agreeing to Disagree (1976), is the static theorem: if posteriors are common knowledge, they are equal.
+2. Geanakoplos and Polemarchakis, We Can't Disagree Forever (1982), is the announce-and-revise dynamics that reach that state.
+
+Aumann conjectures the process; the engine implements the dynamics on top of the static theorem. they are the ground the project stands on, building extensions on top: ground shifts draw on the awareness and belief-revision work of Karni and Vierø (reverse bayesianism), Heifetz, Meier and Schipper (interactive unawareness), and Katsuno and Mendelzon (updating vs revising). where an extension changes something the papers guarantee, the model section says so.
+
+## formal model
+
+### primitives
+
+- Ω: a finite set of worlds
+- p: the common prior on Ω, a probability distribution, with p(ω) > 0 for every ω
+- ω* ∈ Ω: the true world
+- agents i ∈ {1, …, n}, n ≥ 1
+- Pᵢ: agent i's partition of Ω — a family of disjoint nonempty cells whose union is Ω. the cells are i's information: i observes which cell contains the true world, not the world itself. a finer Pᵢ means i is better informed
+- Pᵢ(ω): the unique cell of Pᵢ that contains ω
+- f : Ω → ℚᵏ: the target, a vector of k ≥ 1 random variables — several questions about the same worlds — with one rational vector per world. each coordinate fⱼ : Ω → ℚ is one such variable, and k = 1 is the scalar target f : Ω → ℚ. unlike p, f carries no positivity and no sum constraint (see targets below)
+- A ⊆ Ω: the static theorem's event, the indicator special case f = 1_A. for an indicator, qᵢ is a probability
+
+### static model (~Aumann)
+
+posterior of i at ω — the probability of A given i's cell:
+
+qᵢ(ω) = p(A ∩ Pᵢ(ω)) / p(Pᵢ(ω))
+
+the engine generalizes this to the conditional expectation 
+
+qᵢ(ω) = E[f(ω) | Pᵢ(ω)] = (Σ_{ω′ ∈ Pᵢ(ω)} p(ω′)·f(ω′)) / p(Pᵢ(ω))
+
+with f = 1_A it is the event posterior above
+
+common knowledge is a reachability picture over the worlds:
+
+- ω and ω′ are *linked* when *some* agent cannot tell them apart: ω′ ∈ Pᵢ(ω)
+- the links' connected components form the *meet* P₁ ∧ … ∧ Pₙ, the coarsest partition every Pᵢ refines.  
+M(ω) := (P₁ ∧ … ∧ Pₙ)(ω) is ω's component
+- ω and ω′ share M(ω) iff a chain ω = ω₀, …, ωₖ = ω′ links each consecutive pair — the "i considers possible that j considers possible …" regress
+- event E is common knowledge at ω iff M(ω) ⊆ E
+
+> theorem: If two people have the same priors, and their posteriors for a given event A are common knowledge, then these posteriors must be equal. This is so even though they may base their posteriors on quite different information. In brief, people with the same priors cannot *agree to disagree*.
+
+> formally, if at ω* it is common knowledge that q₁ = v₁ and q₂ = v₂, then v₁ = v₂
+
+### dynamic model (~Geanakoplos and Polemarchakis)
+
+┌─→ agents take turns announcing their posterior  
+│   the others rule out the worlds it contradicts  
+└── all revise  
+t = 0, 1, 2, … counts announcements (rounds)
+
+*state in round t is static*, with objects cut down to the worlds in Sₜ:
+
+- Sₜ ⊆ Ω holds the worlds not yet ruled out, starting with S₀ = Ω  
+it is *public*: every agent knows Sₜ, and knows that the others know it
+- information of i at ω ∈ Sₜ: Kᵢ,ₜ(ω) = Pᵢ(ω) ∩ Sₜ
+- posterior of i at ω ∈ Sₜ:  
+qᵢ,ₜ(ω) = E[f(ω) | Kᵢ,ₜ(ω)] = (Σ_{ω′ ∈ Kᵢ,ₜ(ω)} p(ω′)·f(ω′)) / p(Kᵢ,ₜ(ω))  
+  - the denominator is positive since ω ∈ Kᵢ,ₜ(ω)  
+  - with f = 1_A it is p(A ∩ Kᵢ,ₜ(ω)) / p(Kᵢ,ₜ(ω))
+
+each announcement shrinks Sₜ:
+
+- the speaker sₜ announces v = qsₜ,t(ω*), and the worlds where sₜ would have said something else are ruled out:  
+Sₜ₊₁ = { ω ∈ Sₜ : qsₜ,t(ω) = v }
+- the speaker sequence may vary  
+tbd, now only the round robin protocol is supported: sₜ = (t mod n) + 1
+- invariants: ω* ∈ Sₜ and Sₜ₊₁ ⊆ Sₜ  
+an announcement removes nothing iff qsₜ,t is constant on Sₜ
+
+common knowledge now is the static reachability picture, read over Sₜ instead of Ω:
+
+- beliefs about others: the cells of j that i considers possible at ω are { Kⱼ,ₜ(ω′) : ω′ ∈ Kᵢ,ₜ(ω) }
+- the meet: Mₜ(ω) is ω's meet cell for the partitions Pᵢ restricted to Sₜ, i.e. the chains with every ωₖ ∈ Sₜ
+- knowledge regress of i at ω ∈ Sₜ: R₁ = Kᵢ,ₜ(ω), and Rₖ₊₁ is Rₖ plus Kⱼ,ₜ(ω′) for every agent j and ω′ ∈ Rₖ. an event E is known to depth k ("i knows that everyone knows that …", k levels) iff Rₖ ⊆ E. the Rₖ grow until they equal Mₜ(ω)
+
+as a result the run reaches Aumann's agreement, in finite time:
+
+- stability: Sₜ only shrinks (Sₜ₊₁ ⊆ Sₜ) inside Ω, so it *reaches* a limit S_∞ := ⋂ₜ Sₜ at round T := min { t : Sₜ = S_∞ } (≈ T = 1 + max { t : Sₜ₊₁ ≠ Sₜ }, one past the last removal)  
+at T every agent is constant: ∀ i ∃ cᵢ : q_{i,T}(ω) = cᵢ  ∀ ω ∈ S_∞  
+i's cells partition S_∞, so that per-cell constant averages back to the whole: cᵢ = E[f(ω) | S_∞] = (Σ_{ω ∈ S_∞} p(ω)·f(ω)) / p(S_∞). this carries no i, so all cᵢ coincide and the agents agree
+- at most |Ω| − 1 announcements remove something, and a full round of n no-removals certifies stability, so T ≤ n·|Ω| (finite)
+
+### targets
+
+let the target be a vector f = ⟨f₁, …, fₖ⟩ : Ω → ℚᵏ — several questions about the same worlds, converging together.  
+each coordinate fⱼ is a random variable, so per coordinate everything above is unchanged: the posterior qᵢ,ₜ(ω) is a vector ⟨E[f₁ | Kᵢ,ₜ(ω)], …, E[fₖ | Kᵢ,ₜ(ω)]⟩, computed in one pass that shares the single denominator p(Kᵢ,ₜ(ω)).
+
+the coordinates are coupled only through the one shared public Sₜ. the speaker announces its whole vector v = qsₜ,t(ω*) at once, and a world is ruled out on a mismatch in any coordinate:
+
+Sₜ₊₁ = { ω ∈ Sₜ : qsₜ,t(ω) = v }   ( = { ω ∈ Sₜ : qsₜ,t(ω)ⱼ = vⱼ ∀ j ∈ {1, …, k} } )
+
+*so narrowing Sₜ from one coordinate sharpens the others.* the run is stable when every agent's whole vector is constant on Sₜ.
+
+each coordinate fⱼ has its interpretation, depending on the assignment ω ↦ fⱼ(ω) — the question its values encode, god's to set and shift. these interpretations are a presentation layer over the same model. examples:
+
+| kind      | codomain              | interpretation                                               |
+| --------- | --------------------- | ------------------------------------------------------------ |
+| indicator | {0, 1}                | probability of an event A, the static theorem's case f = 1_A |
+| level     | [0, 1]                | a graded level, e.g. a safety level or a score               |
+| signed    | straddling 0          | an expected gain / loss about zero                           |
+| magnitude | [0, hi], hi > 1       | a quantity                                                   |
+| none      | arbitrary subset of ℚ | expectation of f                                             |
+
+### world relations
+
+each agent's partition Pᵢ is the S5 special case of a modal accessibility relation Rᵢ ⊆ Ω × Ω, read the modal way: ω Rᵢ ω′ means "at ω, agent i considers ω′ possible". "ω′ ∈ Pᵢ(ω)" is "ω Rᵢ ω′" when Rᵢ is an equivalence — reflexive, symmetric and transitive. 
+
+generally an agent is given a relation (a list of (ω, ω′) pairs) in place of Pᵢ, obtaining *some* of these properties:
+
+| frame property | modal axiom | reads as                                       | what it gives                                                                   |
+| -------------- | ----------- | ---------------------------------------------- | ------------------------------------------------------------------------------- |
+| reflexive      | T: Kφ→φ     | if i know φ, then φ is true                     | knowledge is true; ω ∈ Rᵢ(ω), so the posterior conditions on a set containing ω |
+| transitive     | 4: Kφ→KKφ   | if i know φ, i know that i know it              | positive introspection                                                          |
+| euclidean      | 5: ¬Kφ→K¬Kφ | if i don't know φ, i know that i don't          | negative introspection                                                          |
+| symmetric      | B: φ→K¬K¬φ  | if φ is true, i know i consider it possible     | the link graph is undirected; the meet is a partition                           |
+| serial         | D: Kφ→¬K¬φ  | if i know φ, i don't also know ¬φ               | every world has a successor, so the posterior denominator is never empty        |
+
+the engine derives a *frame class* from each agent's relation: 
+
+- S5 = T+4+5+B (a partition, or any equivalence relation, the classical core),
+- S4 = T+4,
+- KD45 = D+4+5, 
+- or general K = none.
+
+the model reads Rᵢ as before, with the successor set Rᵢ(ω) = { ω′ : ω Rᵢ ω′ } (i's info cell at ω: at ω, agent i considers ω′ possible) in place of Pᵢ(ω):
+
+- posterior qᵢ,ₜ(ω) = E[f | Rᵢ(ω) ∩ Sₜ], and an announcement rules out the worlds where the speaker's value differs
+- the union ⋃ᵢ Rᵢ: links ω to ω′ when *some* agent considers ω′ possible at ω.  
+its reflexive-transitive closure (⋃ᵢ Rᵢ)* is *the common knowledge*;  
+Mₜ(ω) is ω's forward cone under it
+- belief about other agent j: the composition (Rᵢ ∘ Rⱼ)(ω) = ⋃_{ω′ ∈ Rᵢ(ω)} Rⱼ(ω′) — for each world ω′ that i considers possible, a candidate for j's info cell Rⱼ(ω′)
+
+an empty Rᵢ(ω) ∩ Sₜ gives agent i no posterior at ω:
+- at another world it mismatches i's announced value and is ruled out; 
+- at ω* itself i has nothing to announce and stays silent (an empty announcement that removes nothing)
+
+*only S5 guarantees Aumann's agreement and GP's convergence.* relaxing one frame property drops an axiom and kills one guarantee  
+without reflexivity knowledge can be false; without transitivity or euclideanness the speaker need not know its own posterior, so the announcement is god-reported; Aumann agreement and GP convergence are no longer guaranteed, so each segment is re-checked to still end in agreement
+
+each Rᵢ is a directed graph on Ω — a Kripke frame
+
+### ground shifts [in progress]
+
+add a ground shift as a meta-step between runs: once a run terminates it rewrites the shared model (Ω, p, every Pᵢ, f) and starts a new *segment*, a fresh dynamics run with t reset to 0
+
+each segment is an ordinary run on a dynamic model, so it still ends in agreement, possibly on a new value. one shift may group several edits into a single segment: the engine stays per-edit (apply one edit, carry Sₜ, run) and the web layer folds the earlier edits through the engine's model transform so they land together
+
+carrying current Sₜ across a shift is a belief update: the world itself changed (Katsuno and Mendelzon). a drop declares one of two *carry modes*, god's choice of what kind of change happened:
+
+- vanish: the world was destroyed, so its mass renormalizes proportionally over the survivors — plain conditioning, a sound public announcement within gp
+- absorb: the world morphed into its nearest counterpart under a metric d over f, so its mass flows there instead — a lossy update beyond gp, so each segment is re-checked to still end in agreement
+
+the carry policy for Sₜ then depends on the shift:
+
+- drop a world (not ω*): removes the world from Ω and every Pᵢ, drops its f value (f is not renormalized), and carries Sₜ minus that world. vanish renormalizes p over the remaining worlds in proportion to their mass (preserving ratios); absorb sends the dropped mass to its nearest surviving counterpart(s) under d, split equally across ties, so which survivors take it up — and the agreed value — depends on f
+- add a world: appends a new world at mass m ∈ (0, 1), scales existing weights by 1 − m to preserve their ratios (reverse bayesianism), gives the new world an f vector, places it in each agent's partition (joining an existing cell or forming a singleton), and injects it into the carried Sₜ
+- reprice the shared prior p: replaces p with a new common prior over the same Ω and resets Sₜ = Ω (earlier removals were level sets under the old p and are not sound under the new one)
+
+## architecture
+
+two sides across a json boundary: a pure rust engine (`engine/`) computes the dynamics and compiles to webassembly; a react app (`web/`) renders the trace and never recomputes the model.
+
+- exact rationals, no floats; fractions cross the boundary as strings like "1/3"
+- the web app loads the engine once and calls it once per model, then just picks which round to show
