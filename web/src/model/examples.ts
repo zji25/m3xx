@@ -257,8 +257,7 @@ export const EXAMPLE_VECTOR_THREE = def({
 
 // a four-coordinate target f = (f₁, f₂, f₃, f₄): an indicator f₁ = 1_A and
 // three graded scores. five worlds, two agents with overlapping windows and
-// ω* = 3 converge over Sₜ 5 → {3, 4} → {3}; too many coordinates for a cube, so
-// the joint view reads them as parallel coordinates
+// ω* = 3 converge over Sₜ 5 → {3, 4} → {3}
 export const EXAMPLE_VECTOR_FOUR = def({
   worlds: ['1', '2', '3', '4', '5'],
   prior: ['1/5', '1/5', '1/5', '1/5', '1/5'],

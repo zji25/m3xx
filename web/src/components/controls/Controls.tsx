@@ -10,7 +10,6 @@ import { washStepped, washTint } from '../../tint'
 import { agentsSeenBy, godOnly, povOf } from '../../pov'
 import { Reserve } from '../Reserve'
 import { ConvergenceFunnel } from './convergence/ConvergenceFunnel'
-import { JointView } from './convergence/JointView'
 import { RoundControls } from './convergence/RoundControls'
 import { RawDump } from './RawDump'
 import { ShiftConsole, type ShiftKind } from './ShiftConsole'
@@ -44,10 +43,9 @@ export interface ShiftConsole {
 }
 
 // the right column: the round rail beside one posterior-by-round chart per
-// coordinate fⱼ (the vector's joint view below reads all k together), the
-// ground-shift console at a terminal state, the mode switch, and the raw
-// engine dump. focusing an agent narrows the charts to its own line and hides
-// the god-only blocks, each keeping its space so nothing reflows
+// coordinate fⱼ, the ground-shift console at a terminal state, the mode switch,
+// and the raw engine dump. focusing an agent narrows the charts to its own line
+// and hides the god-only blocks, each keeping its space so nothing reflows
 export function Controls(props: {
   rounds: Round[]
   roundIndex: number
@@ -94,7 +92,6 @@ export function Controls(props: {
   } = props
 
   const { coords } = targetProfile
-  const isVector = coords.length > 1
 
   const pov = povOf(focus)
   const drawnAgents = agentsSeenBy(pov, model.partitions.length)
@@ -170,17 +167,6 @@ export function Controls(props: {
             </div>
           )
         })}
-        {isVector && (
-          <div style={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
-            <div style={{ height: coordLabelHeight }} />
-            <JointView
-              rounds={rounds}
-              roundIndex={roundIndex}
-              coords={coords}
-              agents={drawnAgents}
-            />
-          </div>
-        )}
       </div>
 
       {/* the ground-shift console: authored only at a segment's terminal stable
