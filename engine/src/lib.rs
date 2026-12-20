@@ -19,7 +19,7 @@ pub use metric::{dist, nearest, nearest_links};
 pub use model::{Model, ModelInput};
 pub use ratio::Q;
 pub use session::{Engine, StateInput};
-pub use shift::{apply, carry, Carry, Shift};
+pub use shift::{apply, carry, Flow, Shift};
 pub use trace::{Announcement, FrameInfo, Round, Trace};
 
 /// validates the model, runs the dynamics to the end, and returns the full

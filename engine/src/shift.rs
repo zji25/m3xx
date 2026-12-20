@@ -15,35 +15,39 @@ use crate::model::ModelInput;
 use crate::ratio::Q;
 use crate::session::StateInput;
 
-/// how a drop redistributes the dropped world's mass: vanish evaporates it and
-/// renormalizes survivors proportionally (preserving ratios); absorb moves it
-/// to the dropped world's nearest survivor(s) by d over f. a km update choice,
+/// how an update edit moves mass:
+/// - spread: redistributes proportionally, preserving ratios (plain
+///   conditioning)
+/// - morph: moves mass between the edited world and its nearest
+///   counterpart(s) by d over f (winslett update)
+///
 /// part of god's declaration of what kind of change happened
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum Carry {
+pub enum Flow {
     #[default]
-    Vanish,
-    Absorb,
+    Spread,
+    Morph,
 }
 
 /// one ground shift: plain data `web` can author and send as json
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Shift {
-    /// drop a world (not ω*); mass redistributes per `carry`
+    /// drop a world (not ω*); mass redistributes per `flow`
     DropWorld {
         label: String,
         #[serde(default)]
-        carry: Carry,
+        flow: Flow,
     },
     /// replace the shared p: (label, weight) pairs covering every world once
     Reprice { prior: Vec<(String, Q)> },
-    /// add a world at mass `mass` in (0, 1), scaling the rest by (1 − mass)
-    /// (ratios preserved)
+    /// add a world at mass `mass` in (0, 1); mass is drawn per `flow`
     AddWorld {
         label: String,
         mass: Q,
+        #[serde(default)]
+        flow: Flow,
         /// `target` is the new world's f vector, which must match the model's
         /// arity
         target: Vec<Q>,
@@ -60,29 +64,50 @@ pub enum Shift {
 /// are raised here
 pub fn apply(input: &ModelInput, shift: &Shift) -> Result<ModelInput, ModelError> {
     match shift {
-        Shift::DropWorld { label, carry } => drop_world(input, label, *carry),
+        Shift::DropWorld { label, flow } => drop_world(input, label, *flow),
         Shift::Reprice { prior } => reprice(input, prior),
         Shift::AddWorld {
             label,
             mass,
+            flow,
             target,
             join,
-        } => add_world(input, label, mass, target, join),
+        } => add_world(input, label, mass, *flow, target, join),
     }
 }
 
-/// the starting Sₜ for the next segment, carried from the previous terminal Sₜ
-/// per the locked per-shift policy. `next` is the shifted model. round resets
-/// to 0: each segment is its own run. every branch keeps ω* (a terminal Sₜ
-/// holds it), so the next `run_from` can't hit `TrueWorldMissing`
-pub fn carry(shift: &Shift, prev_public_set: &[String], next: &ModelInput) -> StateInput {
+/// the starting Sₜ for the next segment, derived from the km class of the
+/// edit: revise (reprice) resets to Ω, update (drop, add) carries. `prev` is
+/// the pre-shift model (its f locates a morph drop's counterpart), `next` the
+/// shifted one. round resets to 0: each segment is its own run. every branch
+/// keeps ω* (a terminal Sₜ holds it), so the next `run_from` can't hit
+/// `TrueWorldMissing`
+pub fn carry(
+    shift: &Shift,
+    prev: &ModelInput,
+    prev_public_set: &[String],
+    next: &ModelInput,
+) -> StateInput {
     let public_set = match shift {
         // only shrinks Sₜ, like an "ω is impossible" announcement
-        Shift::DropWorld { label, .. } => prev_public_set
-            .iter()
-            .filter(|w| w.as_str() != label)
-            .cloned()
-            .collect(),
+        Shift::DropWorld { label, flow } => {
+            let mut set: Vec<String> = prev_public_set
+                .iter()
+                .filter(|w| w.as_str() != label)
+                .cloned()
+                .collect();
+            // the heal: a morph drop of a still-live world sends its mass to
+            // its nearest survivor(s), so their information follows — they
+            // return to Sₜ even where an announcement had ruled them out
+            if *flow == Flow::Morph && prev_public_set.iter().any(|w| w == label) {
+                for winner in morph_drop_winners(prev, label) {
+                    if !set.contains(&winner) {
+                        set.push(winner);
+                    }
+                }
+            }
+            set
+        }
         // old removals aren't justified under the new p; reset to Ω
         Shift::Reprice { .. } => next.worlds.clone(),
         // awareness grew: inject the new world so the meet can reconnect
@@ -98,9 +123,31 @@ pub fn carry(shift: &Shift, prev_public_set: &[String], next: &ModelInput) -> St
     }
 }
 
-/// remove `label` and apply `carry` to the surviving prior; drop any cell it
+/// the survivor(s) nearest `label` by d over f, in the same order `drop_world`
+/// chooses its morph winners, so the healed Sₜ re-admits exactly the worlds
+/// the dropped mass moved to. empty if `label` is not in `prev`
+fn morph_drop_winners(prev: &ModelInput, label: &str) -> Vec<String> {
+    let dropped = match prev.worlds.iter().position(|w| w == label) {
+        Some(i) => i,
+        None => return Vec::new(),
+    };
+    let mut survivors: Vec<String> = Vec::new();
+    let mut survivor_targets: Vec<Vec<Q>> = Vec::new();
+    for (w, t) in prev.worlds.iter().zip(&prev.target) {
+        if w != label {
+            survivors.push(w.clone());
+            survivor_targets.push(t.clone());
+        }
+    }
+    nearest(&prev.target[dropped], &survivor_targets)
+        .into_iter()
+        .map(|i| survivors[i].clone())
+        .collect()
+}
+
+/// remove `label` and apply `flow` to the surviving prior; drop any cell it
 /// emptied, and leave survivors' f untouched (not renormalized)
-fn drop_world(input: &ModelInput, label: &str, carry: Carry) -> Result<ModelInput, ModelError> {
+fn drop_world(input: &ModelInput, label: &str, flow: Flow) -> Result<ModelInput, ModelError> {
     let dropped = match input.worlds.iter().position(|w| w == label) {
         Some(i) => i,
         None => {
@@ -126,17 +173,17 @@ fn drop_world(input: &ModelInput, label: &str, carry: Carry) -> Result<ModelInpu
         target.push(t.clone());
     }
     let dropped_weight = &input.prior[dropped].0;
-    let prior = match carry {
+    let prior = match flow {
         // kept sum is positive — every weight is, and ω* survives — so the
         // division is defined
-        Carry::Vanish => {
+        Flow::Spread => {
             let kept_sum: BigRational =
                 weights.iter().fold(BigRational::zero(), |acc, w| acc + w);
             weights.iter().map(|w| Q(w / &kept_sum)).collect()
         }
         // split the dropped mass equally across tied winners; kept sum +
         // dropped mass = 1 already, so no renormalize
-        Carry::Absorb => {
+        Flow::Morph => {
             let winners = nearest(&input.target[dropped], &target);
             let share = dropped_weight / BigRational::from_integer(BigInt::from(winners.len()));
             for &i in &winners {
@@ -214,11 +261,15 @@ fn reprice(input: &ModelInput, prior: &[(String, Q)]) -> Result<ModelInput, Mode
     })
 }
 
-/// append `label` at `mass`, scale the rest by (1 − mass), place it per `join`
+/// append `label` at `mass`, draw that mass per `flow`, place it per `join`.
+/// spread scales the rest by (1 − mass), preserving ratios; morph takes the
+/// mass off the new world's nearest existing counterpart(s) by d over f,
+/// leaving every other weight untouched
 fn add_world(
     input: &ModelInput,
     label: &str,
     mass: &Q,
+    flow: Flow,
     target: &[Q],
     join: &[Option<String>],
 ) -> Result<ModelInput, ModelError> {
@@ -234,14 +285,33 @@ fn add_world(
             got: join.len(),
         });
     }
-    let scale = BigRational::one() - &mass.0;
     let mut worlds = input.worlds.clone();
     worlds.push(label.to_string());
-    let mut prior: Vec<Q> = input
-        .prior
-        .iter()
-        .map(|weight| Q(&weight.0 * &scale))
-        .collect();
+    let mut prior: Vec<Q> = match flow {
+        Flow::Spread => {
+            let scale = BigRational::one() - &mass.0;
+            input.prior.iter().map(|weight| Q(&weight.0 * &scale)).collect()
+        }
+        // split the draw equally across tied winners; one left non-positive
+        // cannot spare its share
+        Flow::Morph => {
+            let mut weights: Vec<BigRational> =
+                input.prior.iter().map(|w| w.0.clone()).collect();
+            let winners = nearest(target, &input.target);
+            let share = &mass.0 / BigRational::from_integer(BigInt::from(winners.len()));
+            for &i in &winners {
+                if share >= weights[i] {
+                    return Err(ModelError::MassExceedsCounterpart {
+                        world: input.worlds[i].clone(),
+                        share: Q(share.clone()).to_string(),
+                        weight: input.prior[i].to_string(),
+                    });
+                }
+                weights[i] -= &share;
+            }
+            weights.into_iter().map(Q).collect()
+        }
+    };
     prior.push(mass.clone());
     let mut targets = input.target.clone();
     targets.push(target.to_vec());

@@ -39,6 +39,12 @@ pub enum ModelError {
     CannotDropTrueWorld(String),
     #[error("new world mass {0} must be strictly between 0 and 1")]
     MassOutOfRange(String),
+    #[error("the new world needs {share} from nearest world {world}, which only has {weight}")]
+    MassExceedsCounterpart {
+        world: String,
+        share: String,
+        weight: String,
+    },
     #[error("join has {got} entries for {expected} agents")]
     JoinLength { expected: usize, got: usize },
 }

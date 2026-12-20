@@ -2,7 +2,7 @@
 //! the classical core; off S5 agreement is not guaranteed and is re-checked
 
 use m3xx_engine::{
-    apply, run, Engine, FrameClass, Model, ModelError, ModelInput, Round, Shift, StateInput, Q,
+    apply, run, Engine, Flow, FrameClass, Model, ModelError, ModelInput, Round, Shift, StateInput, Q,
 };
 
 fn model(json: &str) -> ModelInput {
@@ -389,7 +389,7 @@ fn dropping_a_world_removes_its_relation_pairs() {
         &model(MIXED),
         &Shift::DropWorld {
             label: s("3"),
-            carry: Default::default(),
+            flow: Default::default(),
         },
     )
     .unwrap();
@@ -407,6 +407,7 @@ fn adding_a_twin_copies_the_members_links_in_a_relation() {
         &Shift::AddWorld {
             label: s("4"),
             mass: "1/2".parse().unwrap(),
+            flow: Flow::Spread,
             target: vec!["0".parse().unwrap()],
             join: vec![Some(s("3")), Some(s("2"))],
         },
@@ -428,6 +429,7 @@ fn adding_a_singleton_links_the_new_world_only_to_itself() {
         &Shift::AddWorld {
             label: s("4"),
             mass: "1/2".parse().unwrap(),
+            flow: Flow::Spread,
             target: vec!["0".parse().unwrap()],
             join: vec![None, None],
         },
@@ -443,10 +445,10 @@ fn a_shifted_relation_model_still_runs() {
     let (next, rounds): (ModelInput, Vec<Round>) = engine
         .resume_shifted(
             &labels(&["1", "2", "3"]),
-            &Shift::DropWorld {
+            &[Shift::DropWorld {
                 label: s("3"),
-                carry: Default::default(),
-            },
+                flow: Default::default(),
+            }],
         )
         .unwrap();
     assert_eq!(next.worlds, labels(&["1", "2"]));

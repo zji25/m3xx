@@ -146,18 +146,23 @@ each Rᵢ is a directed graph on Ω — a Kripke frame
 
 add a ground shift as a meta-step between runs: once a run terminates it rewrites the shared model (Ω, p, every Pᵢ, f) and starts a new *segment*, a fresh dynamics run with t reset to 0
 
-each segment is an ordinary run on a dynamic model, so it still ends in agreement, possibly on a new value. one shift may group several edits into a single segment: the engine stays per-edit (apply one edit, carry Sₜ, run) and the web layer folds the earlier edits through the engine's model transform so they land together
+each segment is an ordinary run on a dynamic model, so it still ends in agreement, possibly on a new value. a shift is one *edit*, or several grouped into a single segment: the engine applies them in order — apply one edit, carry Sₜ, repeat — then runs the dynamics once on the result
 
-carrying current Sₜ across a shift is a belief update: the world itself changed (Katsuno and Mendelzon). a drop declares one of two *carry modes*, god's choice of what kind of change happened:
+carrying current Sₜ across a shift is a belief update in the sense of Katsuno and Mendelzon, and the edit fixes which kind:
 
-- vanish: the world was destroyed, so its mass renormalizes proportionally over the survivors — plain conditioning, a sound public announcement within gp
-- absorb: the world morphed into its nearest counterpart under a metric d over f, so its mass flows there instead — a lossy update beyond gp, so each segment is re-checked to still end in agreement
+- reprice the shared p is a *revision*: the worlds are fixed and god restates the shared belief about them. a revision can overturn a certainty, so earlier removals — level sets under the old p — are not sound under the new one, and Sₜ resets to Ω
+- drop and add a world are *updates*: the world itself changed, so Sₜ carries across, minus the dropped world or plus the added one
 
-the carry policy for Sₜ then depends on the shift:
+an update edit also declares a *flow*, god's choice of what kind of change happened:
 
-- drop a world (not ω*): removes the world from Ω and every Pᵢ, drops its f value (f is not renormalized), and carries Sₜ minus that world. vanish renormalizes p over the remaining worlds in proportion to their mass (preserving ratios); absorb sends the dropped mass to its nearest surviving counterpart(s) under d, split equally across ties, so which survivors take it up — and the agreed value — depends on f
-- add a world: appends a new world at mass m ∈ (0, 1), scales existing weights by 1 − m to preserve their ratios (reverse bayesianism), gives the new world an f vector, places it in each agent's partition (joining an existing cell or forming a singleton), and injects it into the carried Sₜ
-- reprice the shared prior p: replaces p with a new common prior over the same Ω and resets Sₜ = Ω (earlier removals were level sets under the old p and are not sound under the new one)
+- spread: mass redistributes proportionally over the other worlds, preserving their ratios — plain conditioning within gp. a drop renormalizes p over the survivors; an add scales the existing weights by 1 − m
+- morph: mass follows the single nearest counterpart under a metric d over f — a lossy update beyond gp, so each segment is re-checked to still end in agreement. a drop sends the dropped mass to its nearest surviving counterpart(s), split equally across ties; an add splits the new world's mass off its nearest existing world(s). which worlds take up the mass — and the agreed value — depends on f
+
+the three edits in full:
+
+- drop a world (not ω*): removes the world from Ω and every Pᵢ, drops its f value (f is not renormalized), and carries Sₜ minus that world. under morph, if the dropped world was still live its nearest counterpart returns to Sₜ even where an earlier announcement had ruled it out, since the mass moved there
+- add a world: appends a new world at mass m ∈ (0, 1), gives it an f vector, places it in each agent's partition (joining an existing cell or forming a singleton), and injects it into the carried Sₜ. under spread existing weights scale by 1 − m to preserve their ratios (reverse bayesianism); under morph the new mass is taken off the nearest existing world(s)
+- reprice the shared prior p: replaces p with a new common prior over the same Ω and resets Sₜ = Ω
 
 ## architecture
 

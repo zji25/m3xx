@@ -88,17 +88,18 @@ impl WasmEngine {
         Ok(serde_json::to_string(&self.inner.run_from(&state, first_speaker)?)?)
     }
 
-    /// resume after a shift; prev set is a json array of labels (the terminal
-    /// Sₜ). returns `{ model, rounds, agreed }`
+    /// resume after a batch of shifts; prev set is a json array of labels (the
+    /// terminal Sₜ), shifts a json array of edits run as one segment. returns
+    /// `{ model, rounds, agreed }`
     #[wasm_bindgen(js_name = resumeShifted)]
     pub fn resume_shifted(
         &self,
         prev_public_set_json: &str,
-        shift_json: &str,
+        shifts_json: &str,
     ) -> Result<String, JsError> {
         let prev_public_set: Vec<String> = serde_json::from_str(prev_public_set_json)?;
-        let shift: Shift = serde_json::from_str(shift_json)?;
-        let (model, rounds) = self.inner.resume_shifted(&prev_public_set, &shift)?;
+        let shifts: Vec<Shift> = serde_json::from_str(shifts_json)?;
+        let (model, rounds) = self.inner.resume_shifted(&prev_public_set, &shifts)?;
         let agreed = rounds.last().is_some_and(trace::agreed);
         let frames = session::Engine::new(&model)?.frames();
         Ok(serde_json::to_string(&Resumed {

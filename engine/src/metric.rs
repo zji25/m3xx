@@ -16,7 +16,7 @@ pub fn dist(a: &[Q], b: &[Q]) -> Q {
 }
 
 /// for each target, the indices of its nearest counterpart(s) among the
-/// *others*: the counterpart graph an absorb drop follows, the survivor it
+/// *others*: the counterpart graph a morph drop follows, the survivor it
 /// sends mass to. empty only for a single target
 pub fn nearest_links(targets: &[Vec<Q>]) -> Vec<Vec<usize>> {
     (0..targets.len())

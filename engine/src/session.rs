@@ -90,17 +90,28 @@ impl Engine {
             .collect())
     }
 
-    /// apply a ground shift and run the next segment. returns the shifted
-    /// model (web renders it) and the segment's rounds, starting with round 0
-    /// on the carried Sₜ
+    /// apply a batch of ground shifts as one segment and run it. each edit is
+    /// applied and its carry folded in turn, so the grouping and the carry
+    /// (including a morph drop's heal) live here, not in the caller. returns
+    /// the final shifted model (web renders it) and the segment's rounds,
+    /// starting with round 0 on the carried Sₜ
     pub fn resume_shifted(
         &self,
         prev_public_set: &[String],
-        shift: &Shift,
+        shifts: &[Shift],
     ) -> Result<(ModelInput, Vec<Round>), ShiftError> {
-        let next = shift::apply(&self.model.to_input(), shift)?;
-        let engine = Engine::new(&next)?;
-        let start = shift::carry(shift, prev_public_set, &next);
+        let mut model = self.model.to_input();
+        let mut public_set = prev_public_set.to_vec();
+        for shift in shifts {
+            let next = shift::apply(&model, shift)?;
+            public_set = shift::carry(shift, &model, &public_set, &next).public_set;
+            model = next;
+        }
+        let engine = Engine::new(&model)?;
+        let start = StateInput {
+            round: 0,
+            public_set,
+        };
         let start_state = engine.state(&start)?;
         let mut rounds = vec![trace::build_round(
             &engine.model,
@@ -110,7 +121,7 @@ impl Engine {
             },
         )];
         rounds.extend(engine.run_from(&start, 0)?);
-        Ok((next, rounds))
+        Ok((model, rounds))
     }
 
     fn check_agent(&self, agent: usize) -> Result<(), StepError> {
