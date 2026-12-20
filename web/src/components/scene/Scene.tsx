@@ -2,7 +2,7 @@ import type { ModelInput, TargetProfile } from '../../model/model'
 import type { Segment } from '../../model/shift'
 import type { Round } from '../../model/trace'
 import { WorldView } from './world-view/WorldView'
-import { leftW, type PriorEdit } from './world-view/layout'
+import { leftW } from './world-view/layout'
 import { Conversation } from './Conversation'
 
 // the scene, top to bottom: the stage, then the conversation log
@@ -19,7 +19,6 @@ export function Scene(props: {
   focus: number | null
   depth: number
   coord: number
-  shiftEdit: PriorEdit
   onToggleFocus: (a: number) => void
   onSetDepth: (d: number) => void
   onSelectCoord: (c: number) => void
@@ -28,7 +27,7 @@ export function Scene(props: {
 }) {
   const { frameWidth, segments, segmentIndex, model, targetProfile, safety, round, currentIndex } =
     props
-  const { focus, depth, coord, shiftEdit } = props
+  const { focus, depth, coord } = props
   const { onToggleFocus, onSetDepth, onSelectCoord, onResetShiftsFrom, onRevertAll } = props
 
   return (
@@ -40,7 +39,6 @@ export function Scene(props: {
         coord={coord}
         focus={focus}
         depth={depth}
-        shiftEdit={shiftEdit}
         onToggleFocus={onToggleFocus}
         onSetDepth={onSetDepth}
         onSelectCoord={onSelectCoord}

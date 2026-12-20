@@ -1,7 +1,7 @@
 import { type ModelInput, type TargetProfile } from '../../../model/model'
 import { type Round } from '../../../model/trace'
 import { useNumberKeys } from '../../../lib/useKeys'
-import { buildLayout, type PriorEdit } from './layout'
+import { buildLayout } from './layout'
 import { focusRegress } from './regress'
 import { AgentHeader } from './AgentHeader'
 import { WorldStage } from './WorldStage'
@@ -22,13 +22,11 @@ export function WorldView(props: {
   // link restores the same view
   focus: number | null
   depth: number
-  shiftEdit?: PriorEdit
   onToggleFocus: (a: number) => void
   onSetDepth: (d: number) => void
   onSelectCoord: (c: number) => void
 }) {
   const { model, round, targetProfile, coord, focus, depth } = props
-  const { shiftEdit = null } = props
   const { onToggleFocus, onSetDepth, onSelectCoord } = props
   const numAgents = model.partitions.length
 
@@ -56,7 +54,6 @@ export function WorldView(props: {
         focus={focus}
         layout={layout}
         regress={regress}
-        shiftEdit={shiftEdit}
       />
       <DepthControl
         focus={focus}

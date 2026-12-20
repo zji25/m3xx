@@ -3,7 +3,7 @@ import { cellOf, type ModelInput, type TargetProfile } from '../../../model/mode
 import { parseQ, sub, type Round } from '../../../model/trace'
 import { tintHue, tintWeight } from '../../../tint'
 import { FONT } from '../../../styles'
-import { colW, colX, gap, rowGap, struck, vPad, type Layout, type PriorEdit } from './layout'
+import { colW, colX, gap, rowGap, struck, vPad, type Layout } from './layout'
 import { type FocusRegress } from './regress'
 
 // the world stage: the prior gutter p(ω), the ω labels, and each partition as
@@ -20,10 +20,8 @@ export function WorldStage(props: {
   focus: number | null
   layout: Layout
   regress: FocusRegress | null
-  shiftEdit?: PriorEdit
 }) {
   const { model, round, targetProfile, focus, layout, regress } = props
-  const { shiftEdit = null } = props
   const { numAgents, worldY, top, svgW, svgHeight, fX } = layout
   const arity = targetProfile.coords.length
   const inS = new Set(round.public_set)
@@ -196,8 +194,8 @@ export function WorldStage(props: {
           })}
         </>
       )}
-      {/* the common prior p(ω), or its reprice inputs mid-edit */}
-      {layout.priorGutter(shiftEdit)}
+      {/* the common prior p(ω) */}
+      {layout.priorGutter()}
       {layout.worldLabels(
         (w) => (inM(w) ? ink : inkMuted),
         (w) => w + (focus === null && w === model.true_world ? '*' : ''),

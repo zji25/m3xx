@@ -36,6 +36,8 @@ const coordLabelHeight = 18
 export interface ShiftConsole {
   kind: ShiftKind | null
   onSelectKind: (kind: ShiftKind | null) => void
+  reprice: string[]
+  onChangeReprice: (index: number, value: string) => void
   onResetReprice: () => void
   onApply: () => void
   error: string | null

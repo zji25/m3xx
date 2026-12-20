@@ -11,7 +11,7 @@ import { ExamplePicker } from '../components/ExamplePicker'
 import { bottomSpace } from '../styles'
 import { Scene } from '../components/scene/Scene'
 import type { ShiftKind } from '../components/controls/ShiftPanel'
-import { leftW, stageWidth, type PriorEdit } from '../components/scene/world-view/layout'
+import { leftW, stageWidth } from '../components/scene/world-view/layout'
 import { Controls, controlsPad } from '../components/controls/Controls'
 import {
   parseRunState,
@@ -50,6 +50,7 @@ function ScrollColumn(props: { style?: CSSProperties; children: ReactNode }) {
 interface ShiftDraft {
   model: ModelInput
   kind: ShiftKind | null
+  // one exact p(ω) per world, typed in god's view and submitted verbatim
   reprice: string[]
   error: string | null
 }
@@ -324,35 +325,14 @@ export function RunPage(props: {
   // author the reprice shift; drops and adds are authored in the drop chart and
   // applied on their own
   const applyDraft = () => {
-    let shifts: Shift[] = []
-    if (draft.kind === 'reprice') {
-      shifts = [
-        {
-          kind: 'reprice',
-          prior: model.worlds.map((w, i) => [w, (draft.reprice[i] ?? '').trim()]),
-        },
-      ]
-    }
-    if (shifts.length === 0) return
-    const err = applyShift(shifts)
+    if (draft.kind !== 'reprice') return
+    const prior: [string, string][] = model.worlds.map((w, i) => [
+      w,
+      (draft.reprice[i] ?? '').trim(),
+    ])
+    const err = applyShift([{ kind: 'reprice', prior }])
     setRawDraft(err ? { ...draft, error: err } : null)
   }
-
-  // the reprice edit drives the p(ω) inputs in the prior gutter
-  const shiftEdit: PriorEdit =
-    canShift && draft.kind === 'reprice'
-      ? {
-          kind: 'reprice',
-          values: draft.reprice,
-          onChange: (i, val) =>
-            setRawDraft({
-              ...draft,
-              reprice: draft.reprice.map((v, idx) => (idx === i ? val : v)),
-              error: null,
-            }),
-          onApply: applyDraft,
-        }
-      : null
 
   // sized to the current scene's agent
   const frameWidth = stageWidth(model.partitions.length) + leftW
@@ -382,7 +362,6 @@ export function RunPage(props: {
           focus={state.agent}
           depth={state.depth}
           coord={state.coord}
-          shiftEdit={shiftEdit}
           onToggleFocus={toggleFocus}
           onSetDepth={setDepth}
           onSelectCoord={selectCoord}
@@ -417,6 +396,13 @@ export function RunPage(props: {
           shiftConsole={{
             kind: draft.kind,
             onSelectKind: selectShiftKind,
+            reprice: draft.reprice,
+            onChangeReprice: (i, val) =>
+              setRawDraft({
+                ...draft,
+                reprice: draft.reprice.map((v, idx) => (idx === i ? val : v)),
+                error: null,
+              }),
             onResetReprice: () => setRawDraft({ ...draft, reprice: [...model.prior], error: null }),
             onApply: applyDraft,
             error: draft.error,

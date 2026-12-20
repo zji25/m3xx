@@ -1,20 +1,9 @@
 import { type CSSProperties, type ReactNode } from 'react'
 
-import { accent, agentColor, ink, inkMuted, line, surface } from '../../../lib/colors'
+import { agentColor, ink, inkMuted, line } from '../../../lib/colors'
 import { cellOf, type ModelInput, type TargetProfile } from '../../../model/model'
 import { parseQ, type Round } from '../../../model/trace'
 import { FONT } from '../../../styles'
-
-// the prior reprice edit: per-world p(ω) inputs in place of the gutter values,
-// a ground shift authored in god's omniscient view
-export type PriorEdit =
-  | {
-      kind: 'reprice'
-      values: string[]
-      onChange: (index: number, value: string) => void
-      onApply: () => void
-    }
-  | null
 
 // stage geometry: the left region (prior gutter + ω labels) then one
 // fixed-width column per agent, separated by a `gap` gutter. leftW is where the
@@ -351,70 +340,19 @@ export function buildLayout(
       </text>
     ))
 
-  // prior gutter: the exact p(ω) beside a grayscale weight block, brighter =
-  // more probable (normalised to the heaviest world). p is the common prior,
-  // within every agent's reach. while repricing it becomes per-world inputs
-  const priorGutter = (edit: PriorEdit = null) => {
-    if (edit?.kind === 'reprice') {
-      return model.worlds.map((w, i) => (
-        <foreignObject
-          key={`reprice-${w}`}
-          x={2}
-          y={worldY.get(w)! - 10}
-          width={priorW - 6}
-          height={20}
-        >
-          <input
-            type="text"
-            aria-label={`prior for world ${w}`}
-            value={edit.values[i] ?? ''}
-            onChange={(e) => edit.onChange(i, e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') edit.onApply()
-            }}
-            style={{
-              width: '100%',
-              height: '18px',
-              boxSizing: 'border-box',
-              background: surface,
-              color: ink,
-              border: `1px solid ${accent}`,
-              fontSize: `${FONT.tiny}px`,
-              textAlign: 'right',
-              padding: '0 3px',
-              fontFamily: 'inherit',
-            }}
-          />
-        </foreignObject>
-      ))
-    }
-    const weights = model.prior.map(parseQ)
-    const maxWeight = Math.max(...weights)
-    const shade = (i: number) => (maxWeight > 0 ? 0.12 + 0.76 * (weights[i] / maxWeight) : 0)
-    return model.worlds.map((w, i) => (
-      <g key={`prior-${w}`}>
-        <text
-          x={priorW - 16 - 4}
-          y={worldY.get(w)! + 3}
-          textAnchor="end"
-          fontSize={FONT.tiny}
-          fill={inkMuted}
-        >
-          {model.prior[i]}
-        </text>
-        <rect
-          x={priorW - 16}
-          y={worldY.get(w)! - 9}
-          width={12}
-          height={18}
-          fill={ink}
-          fillOpacity={shade(i)}
-          stroke={ink}
-          strokeOpacity={0.25}
-        />
-      </g>
+  const priorGutter = () =>
+    model.worlds.map((w, i) => (
+      <text
+        key={`prior-${w}`}
+        x={priorGlyphX}
+        y={worldY.get(w)! + 3}
+        textAnchor="middle"
+        fontSize={FONT.tiny}
+        fill={inkMuted}
+      >
+        {model.prior[i]}
+      </text>
     ))
-  }
 
   // border around just the agent columns, past the left region
   const columnsBorder = () => (

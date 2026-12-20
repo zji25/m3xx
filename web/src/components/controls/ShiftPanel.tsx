@@ -147,6 +147,8 @@ export function ShiftPanel(props: {
   available: boolean
   kind: ShiftKind | null
   onSelectKind: (kind: ShiftKind | null) => void
+  reprice: string[]
+  onChangeReprice: (index: number, value: string) => void
   onResetReprice: () => void
   onApply: () => void
   error: string | null
@@ -162,6 +164,8 @@ export function ShiftPanel(props: {
     available,
     kind,
     onSelectKind,
+    reprice,
+    onChangeReprice,
     onResetReprice,
     onApply,
     error,
@@ -692,14 +696,12 @@ export function ShiftPanel(props: {
         <div style={{ marginTop: '6px', fontSize: `${FONT.tiny}px`, color: errorInk }}>{dropError}</div>
       )}
 
-      {/* reprice body: edit p(ω) in god's view, then apply over the shared
+      {/* reprice body: a typed exact p(ω) per world, applied over the shared
           prior, resetting Sₜ = Ω */}
       {kind === 'reprice' && (
         <div style={shiftSection}>
           <div style={shiftRow}>
-            <span style={shiftHint}>
-              edit p(&omega;) in god&apos;s view — exact rationals summing to 1
-            </span>
+            <span style={shiftHint}>type an exact p(&omega;) per world — they must sum to 1</span>
             <span style={{ display: 'inline-flex', gap: '4px', marginLeft: 'auto' }}>
               <button type="button" onClick={onResetReprice} style={addButton}>
                 reset
@@ -709,7 +711,30 @@ export function ShiftPanel(props: {
               </button>
             </span>
           </div>
-          <div style={shiftHint}>p stays shared across agents; resets Sₜ = &Omega;</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            {model.worlds.map((w, i) => (
+              <label
+                key={w}
+                style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: `${FONT.tiny}px` }}
+              >
+                <span style={{ width: '20px', textAlign: 'right', color: w === trueWorld ? ink : inkDim }}>
+                  {w}
+                  {w === trueWorld ? '*' : ''}
+                </span>
+                <input
+                  type="text"
+                  aria-label={`prior for world ${w}`}
+                  value={reprice[i] ?? ''}
+                  onChange={(e) => onChangeReprice(i, e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') onApply()
+                  }}
+                  style={{ ...addInput, width: '60px', textAlign: 'right' }}
+                />
+              </label>
+            ))}
+          </div>
+          <div style={shiftHint}>p is shared across agents and resets Sₜ = &Omega;</div>
         </div>
       )}
 
