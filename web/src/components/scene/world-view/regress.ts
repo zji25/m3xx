@@ -16,9 +16,9 @@ export type RegressStep = {
 // regress out from ω*, derived from the depth labels. worlds with a null
 // depth (outside Mₜ) are skipped. a depth-1 world is a root — the focused
 // agent's own info cell Pi(ω*) ∩ Sₜ — with no parent. any deeper world hangs
-// off one world a single depth less it reaches under some agent's Rᵢ,
-// restricted to the public set Sₜ; that agent is viaAgent. deterministic:
-// takes the first such parent, scanning agents then worlds in order
+// off a world a single depth less whose Rᵢ reaches it, so a one-way chain hangs
+// off its predecessor; that agent is viaAgent. deterministic: the first such
+// parent, scanning agents then worlds in order
 export function regressChain(
   model: ModelInput,
   frames: FrameInfo[],
@@ -37,11 +37,14 @@ export function regressChain(
     let parent: string | null = null
     let viaAgent: number | null = null
     for (let j = 0; j < model.partitions.length && parent === null; j++) {
-      const linked = successorsOf(frames, model.worlds, j, w).find(
-        (v) => v !== w && inS.has(v) && depthAt.get(v) === d - 1,
+      const p = model.worlds.find(
+        (p) =>
+          inS.has(p) &&
+          depthAt.get(p) === d - 1 &&
+          successorsOf(frames, model.worlds, j, p).includes(w),
       )
-      if (linked !== undefined) {
-        parent = linked
+      if (p !== undefined) {
+        parent = p
         viaAgent = j
       }
     }
@@ -113,20 +116,26 @@ export function focusRegress(
   }, new Map<number, Set<number>>())
   const reached = reachedAt(model.worlds, depths, k)
 
-  // the depth at which agent `agent`'s cell at `world` is opened by the regress
-  // — the lens depth its links first belong to. the focused agent's own info
-  // cell Pᵢ(ω*) ∩ Sₜ opens at depth 1; every other cell opens one past the
-  // shallowest of its reached worlds, the world the bfs first steps in from.
-  // so agent j's links inside i's info cell only light at depth 2, the "j
-  // knows" step, not at depth 1. a cell with no reached world is never opened
+  // the depth at which agent `agent`'s outgoing links at `world` first belong
+  // in the lens. an S5 cell opens one past its shallowest reached world, with
+  // the focused agent's own info cell Pᵢ(ω*) ∩ Sₜ at depth 1, so another
+  // agent's links across it light at depth 2 ("j knows"). a general relation Rᵢ
+  // is one-way, so `world` opens its links only once the regress reaches it;
+  // the focus still seeds its info cell from ω*, and a world off the cone never
+  // opens
   const cellDepthOf = (agent: number, world: string): number => {
-    let min = Infinity
-    for (const v of successorsOf(frames, model.worlds, agent, world)) {
-      const d = depthOf(v)
-      if (d !== null && d < min) min = d
+    if (frames[agent].class === 'S5') {
+      let min = Infinity
+      for (const v of successorsOf(frames, model.worlds, agent, world)) {
+        const d = depthOf(v)
+        if (d !== null && d < min) min = d
+      }
+      if (min === Infinity) return Infinity
+      return agent === focus && min === 1 ? 1 : min + 1
     }
-    if (min === Infinity) return Infinity
-    return agent === focus && min === 1 ? 1 : min + 1
+    if (agent === focus && world === model.true_world) return 1
+    const d = depthOf(world)
+    return d === null ? Infinity : d + 1
   }
 
   return { depths, depthOf, maxDepth, k, chain, viaAgent, linkersByDepth, reached, cellDepthOf }

@@ -3,7 +3,7 @@ import { type CSSProperties, type ReactNode } from 'react'
 import { agentColor, ink, inkMuted, line } from '../../../lib/colors'
 import { cellOf, type ModelInput } from '../../../model/model'
 import { type TargetProfile } from '../../../model/target'
-import { parseQ, type Round } from '../../../model/trace'
+import { parseQ, type FrameInfo, type Round } from '../../../model/trace'
 import { FONT } from '../../../styles'
 
 // stage geometry: the left region (prior gutter + ω labels) then one
@@ -78,6 +78,9 @@ export type Layout = ReturnType<typeof buildLayout>
 
 export function buildLayout(
   model: ModelInput,
+  // each agent's relation Rᵢ as a frame: an S5 agent draws partition cells, an
+  // agent off S5 draws its column per world off Rᵢ
+  frames: FrameInfo[],
   round: Round,
   targetProfile: TargetProfile,
   // the coordinate of f: Ω → ℚᵏ the scene draws in depth
@@ -85,6 +88,7 @@ export function buildLayout(
 ) {
   const numAgents = model.partitions.length
   const agents = model.partitions.map((_, a) => a)
+  const isS5 = (agent: number) => frames[agent].class === 'S5'
   const coordProfile = targetProfile.coords[coord]
   const arity = targetProfile.coords.length
   // every world's value f(ω) rides the gutter: a scalar takes the single
@@ -150,6 +154,19 @@ export function buildLayout(
     const q = round.cell_posteriors?.[agent]?.[cellIdx]?.[coord] ?? null
     return q === null ? 0 : 0.05 + 0.3 * fNorm(parseQ(q))
   }
+
+  // tint for the row of an off-S5 `agent` holding `w`: 0 when Rᵢ(w) ∩ Sₜ is
+  // empty (the agent is silent at w), else the per-world posterior
+  // E[f | Rᵢ(w) ∩ Sₜ]
+  const worldTint = (agent: number, w: string) => {
+    const q = round.world_posteriors?.[agent]?.[model.worlds.indexOf(w)]?.[coord] ?? null
+    return q === null ? 0 : 0.05 + 0.3 * fNorm(parseQ(q))
+  }
+
+  // the tint a column paints per row: an S5 agent reads it off the partition
+  // cell holding w, an agent given a relation Rᵢ reads it per world
+  const posteriorTint = (agent: number, w: string) =>
+    isS5(agent) ? cellTint(agent, w) : worldTint(agent, w)
 
   // contiguous runs of rows sharing a cell, per agent. a non-contiguous cell
   // splits into separate runs, like the event-A bracketing, so each run is one
@@ -219,7 +236,7 @@ export function buildLayout(
   // alpha from `opacity` (the posterior tint by default)
   const cellBackgrounds = (
     fill: (agent: number, w: string) => string,
-    opacity: (agent: number, w: string) => number = cellTint,
+    opacity: (agent: number, w: string) => number = posteriorTint,
   ) =>
     agents.map((agent) =>
       model.worlds.map((w, i) => (

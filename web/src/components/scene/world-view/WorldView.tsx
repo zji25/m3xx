@@ -35,7 +35,7 @@ export function WorldView(props: {
   // number keys 1..n focus an agent, toggling off when it is already focused
   useNumberKeys(numAgents, onToggleFocus)
 
-  const layout = buildLayout(model, round, targetProfile, coord)
+  const layout = buildLayout(model, frames, round, targetProfile, coord)
   const regress = focus === null ? null : focusRegress(model, frames, round, focus, depth)
 
   return (

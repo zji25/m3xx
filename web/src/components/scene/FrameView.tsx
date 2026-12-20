@@ -100,15 +100,14 @@ export function FrameView(props: {
   })
 
   // whether a link lights: in the omniscient view when both worlds are in Sₜ,
-  // under the lens when both are in Mₜ and the regress has opened the edge's
-  // cell by depth k — so at depth 1 only the focused agent's info cell, not
-  // another agent's links across it
+  // under the lens when the link reaches a world in Mₜ and the regress has
+  // opened the link's source by depth k — at depth 1 only the focused agent's
+  // info cell. keying on the source lets a one-way link out of ω* into the info
+  // cell light even when the directed cone leaves ω* out
   const linkLit = (e: FrameEdge): boolean =>
     regress === null
       ? inS.has(e.from) && inS.has(e.to)
-      : regress.depthOf(e.from) !== null &&
-        regress.depthOf(e.to) !== null &&
-        regress.cellDepthOf(e.agent, e.from) <= regress.k
+      : regress.depthOf(e.to) !== null && regress.cellDepthOf(e.agent, e.from) <= regress.k
 
   // one link per agent per pair, agent-coloured; an undirected pair is a plain
   // line, a one-way link Rᵢ carries an arrowhead toward `to`. links over one
