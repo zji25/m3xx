@@ -5,6 +5,8 @@
 
 use std::collections::{BTreeSet, VecDeque};
 
+use std::collections::HashMap;
+
 use num_rational::BigRational;
 use num_traits::Zero;
 
@@ -45,26 +47,32 @@ pub fn round_robin(previous_speaker: usize, num_agents: usize) -> usize {
     (previous_speaker + 1) % num_agents
 }
 
-/// qi(ω) = E[f | Pi(ω) ∩ Sₜ], the whole vector (one coordinate per fⱼ).
-/// for a coordinate fⱼ = 1_A that coordinate is the probability
-/// p(A | Pi(ω) ∩ Sₜ). `world` must be in Sₜ, so the denominator is never zero.
+/// qi(ω) = E[f | Rᵢ(ω) ∩ Sₜ], the whole vector (one coordinate per fⱼ). for
+/// a partition agent Rᵢ(ω) is the cell Pᵢ(ω), and for a coordinate fⱼ = 1_A
+/// that coordinate is the probability p(A | Pi(ω) ∩ Sₜ). `world` must be in
+/// Sₜ. a partition agent always has a posterior there, since ω ∈ Pᵢ(ω); a
+/// relation agent has none (`None`) when Rᵢ(ω) ∩ Sₜ is empty.
 /// note: aumann's static posterior conditions on Pi(ω) alone, with no Sₜ.
 /// intersecting with Sₜ is intentional and is what makes this the dynamic
 /// (announce-and-revise) version: Sₜ is public, so each agent conditions on
-/// its own cell AND on everything the announcements have ruled out
-pub fn posterior(model: &Model, state: &State, agent: usize, world: usize) -> Vec<BigRational> {
+/// its own information AND on everything the announcements have ruled out
+pub fn posterior(
+    model: &Model,
+    state: &State,
+    agent: usize,
+    world: usize,
+) -> Option<Vec<BigRational>> {
     debug_assert!(state.public_set.contains(&world));
-    cell_posterior(model, state, model.cell(agent, world))
-        .expect("a world in Sₜ keeps its cell non-empty")
+    conditional(model, state, model.successors(agent, world))
 }
 
-/// E[f | cell ∩ Sₜ] per coordinate = (Σ p·fⱼ) / (Σ p) over cell ∩ Sₜ, in one
-/// pass: the k numerators share the one denominator p(cell ∩ Sₜ). `None` when
-/// the cell misses Sₜ
-fn cell_posterior(model: &Model, state: &State, cell: &[usize]) -> Option<Vec<BigRational>> {
+/// E[f | worlds ∩ Sₜ] per coordinate = (Σ p·fⱼ) / (Σ p) over worlds ∩ Sₜ, in
+/// one pass: the k numerators share the one denominator p(worlds ∩ Sₜ). `None`
+/// when the set misses Sₜ
+fn conditional(model: &Model, state: &State, worlds: &[usize]) -> Option<Vec<BigRational>> {
     let mut weighted = vec![BigRational::zero(); model.arity()];
     let mut total = BigRational::zero();
-    for &w in cell.iter().filter(|w| state.public_set.contains(w)) {
+    for &w in worlds.iter().filter(|w| state.public_set.contains(w)) {
         total += &model.prior[w];
         for (sum, f) in weighted.iter_mut().zip(&model.target[w]) {
             *sum += &model.prior[w] * f;
@@ -73,28 +81,50 @@ fn cell_posterior(model: &Model, state: &State, cell: &[usize]) -> Option<Vec<Bi
     (!total.is_zero()).then(|| weighted.into_iter().map(|sum| sum / &total).collect())
 }
 
-/// posterior of `agent` on each of its cells, indexed like
-/// `model.cells[agent]`, or `None` for cells with no world in Sₜ. computes
-/// each cell once, so `level_set` and `is_stable` should build on this
-/// instead of calling `posterior` per world
+/// qi(ω) of a partition `agent` on each of its cells, indexed like
+/// `model.cells[agent]`, or `None` for cells with no world in Sₜ. empty for a
+/// relation agent (has no cells); see `world_posteriors`
 pub fn cell_posteriors(
     model: &Model,
     state: &State,
     agent: usize,
 ) -> Vec<Option<Vec<BigRational>>> {
-    model.cells[agent]
-        .iter()
-        .map(|cell| cell_posterior(model, state, cell))
-        .collect()
+    match &model.cells[agent] {
+        Some(cells) => cells
+            .iter()
+            .map(|cell| conditional(model, state, cell))
+            .collect(),
+        None => Vec::new(),
+    }
 }
 
-/// `posteriors` must come from `cell_posteriors` for the same state and agent.
-/// keeps ω with q_agent(ω) = value as whole vectors, so a mismatch in any
-/// coordinate fⱼ rules ω out
-fn level_set_of(
+/// qi(ω) for every world, indexed by world: `None` for a world outside Sₜ and
+/// for one whose Rᵢ(ω) ∩ Sₜ is empty. worlds with the same successor set
+/// share one computation, so a partition's cell is computed once. `level_set`
+/// and `is_stable` build on this
+pub fn world_posteriors(
     model: &Model,
     state: &State,
     agent: usize,
+) -> Vec<Option<Vec<BigRational>>> {
+    let mut by_successors: HashMap<&[usize], Option<Vec<BigRational>>> = HashMap::new();
+    (0..model.num_worlds())
+        .map(|w| {
+            if !state.public_set.contains(&w) {
+                return None;
+            }
+            let worlds = model.successors(agent, w);
+            by_successors
+                .entry(worlds)
+                .or_insert_with(|| conditional(model, state, worlds))
+                .clone()
+        })
+        .collect()
+}
+
+fn level_set_of(
+    state: &State,
+    // must come from `world_posteriors` for the same state and agent
     posteriors: &[Option<Vec<BigRational>>],
     value: &[BigRational],
 ) -> BTreeSet<usize> {
@@ -102,7 +132,9 @@ fn level_set_of(
         .public_set
         .iter()
         .copied()
-        .filter(|&w| posteriors[model.cell_of[agent][w]].as_deref() == Some(value))
+        // keeps ω with q_agent(ω) = value as whole vectors, so a mismatch in
+        // any coordinate fⱼ, or no posterior at all, rules ω out
+        .filter(|&w| posteriors[w].as_deref() == Some(value))
         .collect()
 }
 
@@ -113,20 +145,25 @@ pub fn level_set(
     agent: usize,
     value: &[BigRational],
 ) -> BTreeSet<usize> {
-    let posteriors = cell_posteriors(model, state, agent);
-    level_set_of(model, state, agent, &posteriors, value)
+    level_set_of(state, &world_posteriors(model, state, agent), value)
 }
 
 /// what `agent` would publicly announce now (its posterior at the true world)
 /// and which worlds of Sₜ that would rule out, without applying it. Sₜ must
-/// contain the true world
+/// contain the true world.
+/// an agent with no posterior at ω* (Rᵢ(ω*) ∩ Sₜ empty) has nothing to
+/// announce: it stays silent, with an empty `value`, and removes nothing
 pub fn preview(model: &Model, state: &State, agent: usize) -> RawAnnouncement {
     debug_assert!(state.public_set.contains(&model.true_world));
-    let posteriors = cell_posteriors(model, state, agent);
-    let value = posteriors[model.cell_of[agent][model.true_world]]
-        .clone()
-        .expect("the true world is always in Sₜ");
-    let kept = level_set_of(model, state, agent, &posteriors, &value);
+    let posteriors = world_posteriors(model, state, agent);
+    let Some(value) = posteriors[model.true_world].clone() else {
+        return RawAnnouncement {
+            agent,
+            value: Vec::new(),
+            removed: BTreeSet::new(),
+        };
+    };
+    let kept = level_set_of(state, &posteriors, &value);
     RawAnnouncement {
         agent,
         value,
@@ -150,43 +187,33 @@ pub fn announce(model: &Model, state: &State, agent: usize) -> (State, RawAnnoun
     (next, announcement)
 }
 
-/// true when, for each agent separately, its posterior takes a single value
-/// on Sₜ, so no further announcement can remove anything. the agents' values
-/// may differ from each other
+/// true when no announcement by any agent would remove a world, so the state is
+/// a fixed point of the dynamics. for partitions this is each agent's posterior
+/// taking a single value on Sₜ; the agents' values may differ from each other.
+/// Sₜ must contain the true world
 pub fn is_stable(model: &Model, state: &State) -> bool {
-    (0..model.num_agents()).all(|agent| {
-        let posteriors = cell_posteriors(model, state, agent);
-        let mut values = posteriors.iter().flatten();
-        match values.next() {
-            Some(first) => values.all(|v| v == first),
-            None => true,
-        }
-    })
+    (0..model.num_agents()).all(|agent| preview(model, state, agent).removed.is_empty())
 }
 
-/// worlds of Sₜ connected to `world` through chains of "some agent can't tell
-/// these apart" (same cell, restricted to Sₜ). this is the meet cell of all
-/// the partitions within Sₜ
+/// the forward cone of `world` within Sₜ: every world ωₖ reached from `world`
+/// by a chain ω₀ = world, …, ωₖ where each step ωₗ₊₁ ∈ Rⱼ(ωₗ) ∩ Sₜ for some
+/// agent j. `world` is always in its own cone
+/// the cone is the reflexive-transitive closure of ⋃ⱼ Rⱼ read from `world`. for
+/// partitions "ωₗ₊₁ ∈ Rⱼ(ωₗ)" is "some agent can't tell them apart", the cone
+/// is symmetric, and it is the meet cell of all the partitions within Sₜ. off
+/// S5 the links are one-way and it is the directed cone, no longer a partition
+/// cell
 pub fn common_knowledge_component(
     model: &Model,
     state: &State,
     world: usize,
 ) -> BTreeSet<usize> {
     debug_assert!(state.public_set.contains(&world));
-    let mut expanded: Vec<Vec<bool>> = model
-        .cells
-        .iter()
-        .map(|partition| vec![false; partition.len()])
-        .collect();
     let mut component = BTreeSet::from([world]);
     let mut frontier = vec![world];
     while let Some(w) = frontier.pop() {
         for agent in 0..model.num_agents() {
-            let cell = model.cell_of[agent][w];
-            if std::mem::replace(&mut expanded[agent][cell], true) {
-                continue;
-            }
-            for &v in &model.cells[agent][cell] {
+            for &v in model.successors(agent, w) {
                 if state.public_set.contains(&v) && component.insert(v) {
                     frontier.push(v);
                 }
@@ -197,11 +224,13 @@ pub fn common_knowledge_component(
 }
 
 /// the knowledge regress of `agent` at `world`: the depth at which each world
-/// enters it, indexed by world. depth 1 is Pi(ω) ∩ Sₜ, and depth k + 1 adds
-/// every agent's cell, within Sₜ, of each world at depth k. an event is known
-/// to depth k ("i knows that everyone knows that …", k levels) iff it holds
-/// every world of depth ≤ k. the reached worlds are exactly
-/// `common_knowledge_component`; all others get `None`
+/// enters it, indexed by world. depth 1 is Rᵢ(ω) ∩ Sₜ, and depth k + 1 adds
+/// every agent's successors, within Sₜ, of each world at depth k. an event is
+/// known to depth k ("i knows that everyone knows that …", k levels) iff it
+/// holds at every world of depth ≤ k. the reached worlds are
+/// `common_knowledge_component` for partitions; off S5 they are the cone
+/// beyond one step from `world`, which misses `world` itself unless a chain
+/// leads back to it. all others get `None`
 pub fn knowledge_depths(
     model: &Model,
     state: &State,
@@ -209,12 +238,6 @@ pub fn knowledge_depths(
     world: usize,
 ) -> Vec<Option<usize>> {
     let mut depth = vec![None; model.num_worlds()];
-    let mut expanded: Vec<Vec<bool>> = model
-        .cells
-        .iter()
-        .map(|partition| vec![false; partition.len()])
-        .collect();
-    expanded[agent][model.cell_of[agent][world]] = true;
     let mut queue = VecDeque::new();
     for w in info_cell(model, state, agent, world) {
         depth[w] = Some(1);
@@ -223,11 +246,7 @@ pub fn knowledge_depths(
     while let Some(w) = queue.pop_front() {
         let next = depth[w].expect("queued worlds have a depth") + 1;
         for j in 0..model.num_agents() {
-            let cell = model.cell_of[j][w];
-            if std::mem::replace(&mut expanded[j][cell], true) {
-                continue;
-            }
-            for &v in &model.cells[j][cell] {
+            for &v in model.successors(j, w) {
                 if state.public_set.contains(&v) && depth[v].is_none() {
                     depth[v] = Some(next);
                     queue.push_back(v);
@@ -238,26 +257,29 @@ pub fn knowledge_depths(
     depth
 }
 
-/// Pi(ω) ∩ Sₜ: `agent`'s information cell at `world` restricted to the public
-/// set — the worlds it still considers possible. `world` must be in Sₜ, so
-/// the result always contains `world` and is never empty.
+/// Rᵢ(ω) ∩ Sₜ: `agent`'s successor set at `world` restricted to the public
+/// set — the worlds it still considers possible. `world` must be in Sₜ. for a
+/// partition agent this is the cell, which always contains `world`; for a
+/// relation agent it can be empty and need not contain `world`.
 /// the ∩ Sₜ is the same dynamic convention as `posterior`: Sₜ is public, so
-/// `agent` reads its cell within it, not as the static Pi
+/// `agent` reads its information within it, not as the static Rᵢ
 pub fn info_cell(model: &Model, state: &State, agent: usize, world: usize) -> BTreeSet<usize> {
     debug_assert!(state.public_set.contains(&world));
     model
-        .cell(agent, world)
+        .successors(agent, world)
         .iter()
         .copied()
         .filter(|w| state.public_set.contains(w))
         .collect()
 }
 
-/// the distinct cells of j that agent i considers possible at `world`: take
-/// i's own `info_cell`, group it by j's cell, and give each group as j's
-/// `info_cell`. one entry when i knows which cell j is in, several when i
-/// can't tell them apart — i's belief about j's information. `world` must be
-/// in Sₜ, so every cell is nonempty; i == j gives just i's own cell
+/// the distinct information sets of j that agent i considers possible at
+/// `world`: for each world in i's own `info_cell`, j's `info_cell` there, with
+/// repeats dropped, in order of first appearance. the image under the
+/// composition Rᵢ ∘ Rⱼ, i's belief about j's information. one entry when i
+/// knows what j knows, several when i can't tell. `world` must be in Sₜ; i == j
+/// gives just i's own cell for a partition. off S5 an entry can be empty (j
+/// has no possible world there)
 pub fn belief_cells(
     model: &Model,
     state: &State,
@@ -265,14 +287,12 @@ pub fn belief_cells(
     j: usize,
     world: usize,
 ) -> Vec<BTreeSet<usize>> {
-    let mut seen = vec![false; model.cells[j].len()];
-    let mut out = Vec::new();
+    let mut out: Vec<BTreeSet<usize>> = Vec::new();
     for w in info_cell(model, state, i, world) {
-        let j_cell = model.cell_of[j][w];
-        if std::mem::replace(&mut seen[j_cell], true) {
-            continue;
+        let set = info_cell(model, state, j, w);
+        if !out.contains(&set) {
+            out.push(set);
         }
-        out.push(info_cell(model, state, j, w));
     }
     out
 }

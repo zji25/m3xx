@@ -23,6 +23,15 @@ pub struct ModelInput {
     /// one partition per agent; each partition is a list of cells; each cell
     /// is a list of world labels
     pub partitions: Vec<Vec<Vec<String>>>,
+    /// optional per-agent accessibility relations Rᵢ, the general-K layer
+    /// beneath the partitions. entry i is `Some(pairs)` where each pair
+    /// (ω, ω′) reads "at ω, agent i considers ω′ possible", or `None` to keep
+    /// agent i's partition. an agent given a relation ignores its entry in
+    /// `partitions` (give it `[]`); a missing trailing entry is `None`.
+    /// the relation need not be reflexive, symmetric, transitive or serial,
+    /// so off S5 the papers' guarantees are not assumed (see `Frame`)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub relations: Vec<Option<Vec<(String, String)>>>,
     /// the target f: Ω → ℚᵏ, one vector per world in `worlds` order, every
     /// vector the same length k ≥ 1 (k = 1 is the scalar f: Ω → ℚ). agents
     /// announce the conditional expectation of f coordinate by coordinate;
@@ -39,10 +48,13 @@ pub struct ModelInput {
 pub struct Model {
     pub labels: Vec<String>,
     pub prior: Vec<BigRational>,
-    /// `cells[agent][cell]` = the worlds in that cell
-    pub cells: Vec<Vec<Vec<usize>>>,
-    /// `cell_of[agent][world]` = index into `cells[agent]`
-    pub cell_of: Vec<Vec<usize>>,
+    /// `cells[agent]` = the cells of a partition agent, in input order (the
+    /// order the trace's `cell_posteriors` follows); `None` for an agent
+    /// given a relation
+    pub cells: Vec<Option<Vec<Vec<usize>>>>,
+    /// `successors[agent][world]` = Rᵢ(ω) for every agent, sorted and
+    /// distinct. a partition agent's successors are its cell
+    pub successors: Vec<Vec<Vec<usize>>>,
     /// f(ω) per world, `target[world][coord]`; every vector has length
     /// `arity()`
     pub target: Vec<Vec<BigRational>>,
@@ -57,7 +69,9 @@ impl Model {
     /// length 0; target vectors of unequal length; fewer than
     /// `MIN_AGENTS` partitions; unknown labels in partitions or true world;
     /// empty cells; a world listed more than once in one agent's partition
-    /// (same or different cells); a world in no cell of some agent
+    /// (same or different cells); a world in no cell of some agent; more
+    /// relations than agents; a relation naming an unknown world. the
+    /// partition checks skip agents given a relation
     pub fn from_input(input: &ModelInput) -> Result<Self, ModelError> {
         if input.worlds.is_empty() {
             return Err(ModelError::NoWorlds);
@@ -135,11 +149,15 @@ impl Model {
                     world: label.clone(),
                 })
         };
+        let is_relation = |agent: usize| matches!(input.relations.get(agent), Some(Some(_)));
         let cells = input
             .partitions
             .iter()
             .enumerate()
             .map(|(agent, partition)| {
+                if is_relation(agent) {
+                    return Ok(None);
+                }
                 let place = format!("partition of agent {agent}");
                 partition
                     .iter()
@@ -149,32 +167,39 @@ impl Model {
                             .collect::<Result<Vec<usize>, _>>()
                     })
                     .collect::<Result<Vec<_>, _>>()
+                    .map(Some)
             })
             .collect::<Result<Vec<_>, _>>()?;
         let true_world = lookup("true world", &input.true_world)?;
 
         for (agent, partition) in cells.iter().enumerate() {
-            if partition.iter().any(|cell| cell.is_empty()) {
+            if partition.iter().flatten().any(|cell| cell.is_empty()) {
                 return Err(ModelError::EmptyCell { agent });
             }
         }
 
-        let mut cell_of = vec![vec![usize::MAX; n]; input.partitions.len()];
+        // `owners[agent][world]` = index of the cell holding `world`, for each
+        // partition agent
+        let mut owners: Vec<Option<Vec<usize>>> = vec![None; input.partitions.len()];
         for (agent, partition) in cells.iter().enumerate() {
+            let Some(partition) = partition else { continue };
+            let mut owner = vec![usize::MAX; n];
             for (c, cell) in partition.iter().enumerate() {
                 for &world in cell {
-                    if cell_of[agent][world] != usize::MAX {
+                    if owner[world] != usize::MAX {
                         return Err(ModelError::OverlappingCells {
                             agent,
                             world: input.worlds[world].clone(),
                         });
                     }
-                    cell_of[agent][world] = c;
+                    owner[world] = c;
                 }
             }
+            owners[agent] = Some(owner);
         }
-        for (agent, of) in cell_of.iter().enumerate() {
-            if let Some(world) = of.iter().position(|&c| c == usize::MAX) {
+        for (agent, owner) in owners.iter().enumerate() {
+            let Some(owner) = owner else { continue };
+            if let Some(world) = owner.iter().position(|&c| c == usize::MAX) {
                 return Err(ModelError::UncoveredWorld {
                     agent,
                     world: input.worlds[world].clone(),
@@ -182,11 +207,40 @@ impl Model {
             }
         }
 
+        if input.relations.len() > input.partitions.len() {
+            return Err(ModelError::RelationCount {
+                agents: input.partitions.len(),
+                got: input.relations.len(),
+            });
+        }
+        let successors = cells
+            .iter()
+            .enumerate()
+            .map(|(agent, partition)| match partition {
+                Some(partition) => Ok(cell_successors(partition, n)),
+                None => {
+                    let place = format!("relation of agent {agent}");
+                    let pairs = input.relations[agent]
+                        .as_ref()
+                        .expect("an agent without cells has a relation");
+                    let mut successors = vec![Vec::new(); n];
+                    for (from, to) in pairs {
+                        successors[lookup(&place, from)?].push(lookup(&place, to)?);
+                    }
+                    for targets in &mut successors {
+                        targets.sort_unstable();
+                        targets.dedup();
+                    }
+                    Ok(successors)
+                }
+            })
+            .collect::<Result<Vec<_>, ModelError>>()?;
+
         Ok(Model {
             labels: input.worlds.clone(),
             prior: input.prior.iter().map(|q| q.0.clone()).collect(),
             cells,
-            cell_of,
+            successors,
             target: input
                 .target
                 .iter()
@@ -201,7 +255,7 @@ impl Model {
     }
 
     pub fn num_agents(&self) -> usize {
-        self.cells.len()
+        self.successors.len()
     }
 
     /// k ≥ 1, the number of coordinates of f: Ω → ℚᵏ
@@ -209,9 +263,13 @@ impl Model {
         self.target[0].len()
     }
 
-    /// the full cell of `agent` containing `world`, ignoring announcements
-    pub fn cell(&self, agent: usize, world: usize) -> &[usize] {
-        &self.cells[agent][self.cell_of[agent][world]]
+    /// Rᵢ(ω), the worlds `agent` considers possible at `world`, ignoring
+    /// announcements: the cell Pᵢ(ω) for a partition agent, which always
+    /// contains `world`. for a relation agent it may be empty and need not
+    /// contain `world`. the successor set (invented name) is what the
+    /// posterior conditions on, once cut down to Sₜ
+    pub fn successors(&self, agent: usize, world: usize) -> &[usize] {
+        &self.successors[agent][world]
     }
 
     pub fn labels_of<'a>(&self, worlds: impl IntoIterator<Item = &'a usize>) -> Vec<String> {
@@ -220,14 +278,28 @@ impl Model {
 
     /// the label-based input this model was built from; a shift applies to it
     pub fn to_input(&self) -> ModelInput {
+        let any_relation = self.cells.iter().any(Option::is_none);
         ModelInput {
             worlds: self.labels.clone(),
             prior: self.prior.iter().map(|w| Q(w.clone())).collect(),
             partitions: self
                 .cells
                 .iter()
-                .map(|partition| partition.iter().map(|cell| self.labels_of(cell)).collect())
+                .map(|cells| {
+                    cells.as_ref().map_or_else(Vec::new, |cells| {
+                        cells.iter().map(|cell| self.labels_of(cell)).collect()
+                    })
+                })
                 .collect(),
+            relations: if any_relation {
+                self.cells
+                    .iter()
+                    .enumerate()
+                    .map(|(agent, cells)| cells.is_none().then(|| self.pairs_of(agent)))
+                    .collect()
+            } else {
+                Vec::new()
+            },
             target: self
                 .target
                 .iter()
@@ -236,4 +308,30 @@ impl Model {
             true_world: self.labels[self.true_world].clone(),
         }
     }
+
+    /// `agent`'s successor sets as (ω, ω′) label pairs, in world order
+    fn pairs_of(&self, agent: usize) -> Vec<(String, String)> {
+        self.successors[agent]
+            .iter()
+            .enumerate()
+            .flat_map(|(from, targets)| {
+                targets
+                    .iter()
+                    .map(move |&to| (self.labels[from].clone(), self.labels[to].clone()))
+            })
+            .collect()
+    }
+}
+
+/// the successor set of each world under a partition: its own cell, sorted
+fn cell_successors(partition: &[Vec<usize>], n: usize) -> Vec<Vec<usize>> {
+    let mut successors = vec![Vec::new(); n];
+    for cell in partition {
+        let mut sorted = cell.clone();
+        sorted.sort_unstable();
+        for &world in cell {
+            successors[world] = sorted.clone();
+        }
+    }
+    successors
 }

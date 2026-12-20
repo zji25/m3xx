@@ -11,7 +11,7 @@ use crate::engine::{self, State, Step};
 use crate::error::{ModelError, ShiftError, StepError};
 use crate::model::{Model, ModelInput};
 use crate::shift::{self, Shift};
-use crate::trace::{self, Round, Trace};
+use crate::trace::{self, FrameInfo, Round, Trace};
 
 /// the part of a round needed to continue from it. a serialized `Round`
 /// deserializes into this directly, since extra fields are ignored
@@ -43,6 +43,11 @@ impl Engine {
 
     pub fn model(&self) -> &Model {
         &self.model
+    }
+
+    /// each agent's frame properties and class, in agent order
+    pub fn frames(&self) -> Vec<FrameInfo> {
+        trace::frames(&self.model)
     }
 
     /// default mode: the whole run from round 0, agents alternating

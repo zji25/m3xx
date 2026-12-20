@@ -2,6 +2,7 @@
 
 pub mod engine;
 pub mod error;
+pub mod frame;
 pub mod metric;
 pub mod model;
 pub mod ratio;
@@ -13,12 +14,13 @@ pub mod trace;
 mod wasm;
 
 pub use error::{ModelError, ShiftError, StepError};
+pub use frame::{Frame, FrameClass};
 pub use metric::{dist, nearest, nearest_links};
 pub use model::{Model, ModelInput};
 pub use ratio::Q;
 pub use session::{Engine, StateInput};
 pub use shift::{apply, carry, Carry, Shift};
-pub use trace::{Announcement, Round, Trace};
+pub use trace::{Announcement, FrameInfo, Round, Trace};
 
 /// validates the model, runs the dynamics to the end, and returns the full
 /// trace

@@ -50,6 +50,7 @@ fn model_strategy() -> impl Strategy<Value = ModelInput> {
                     .into_iter()
                     .take(num_agents)
                     .collect(),
+                relations: vec![],
                 target,
                 true_world: labels[true_world].clone(),
             }

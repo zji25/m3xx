@@ -41,6 +41,7 @@ fn rejects_no_worlds() {
         worlds: vec![],
         prior: vec![],
         partitions: vec![vec![], vec![]],
+        relations: vec![],
         target: vec![],
         true_world: s("1"),
     };

@@ -48,7 +48,9 @@ pub enum Shift {
         /// arity
         target: Vec<Q>,
         /// `join[agent]` is Some(member) to share that member's cell, or None
-        /// for a new singleton; one entry per agent
+        /// for a new singleton; one entry per agent. for an agent given a
+        /// relation, Some(member) makes the new world a twin of member in Rᵢ
+        /// and None links it only to itself
         join: Vec<Option<String>>,
     },
 }
@@ -157,10 +159,24 @@ fn drop_world(input: &ModelInput, label: &str, carry: Carry) -> Result<ModelInpu
                 .collect()
         })
         .collect();
+    let relations = input
+        .relations
+        .iter()
+        .map(|relation| {
+            relation.as_ref().map(|pairs| {
+                pairs
+                    .iter()
+                    .filter(|(from, to)| from != label && to != label)
+                    .cloned()
+                    .collect()
+            })
+        })
+        .collect();
     Ok(ModelInput {
         worlds,
         prior,
         partitions,
+        relations,
         target,
         true_world: input.true_world.clone(),
     })
@@ -229,19 +245,77 @@ fn add_world(
     prior.push(mass.clone());
     let mut targets = input.target.clone();
     targets.push(target.to_vec());
+    let is_relation = |agent: usize| matches!(input.relations.get(agent), Some(Some(_)));
     let partitions = input
         .partitions
         .iter()
         .zip(join)
-        .map(|(partition, member)| place_world(partition, label, member))
+        .enumerate()
+        .map(|(agent, (partition, member))| {
+            if is_relation(agent) {
+                Ok(partition.clone())
+            } else {
+                place_world(partition, label, member)
+            }
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let relations = input
+        .relations
+        .iter()
+        .zip(join)
+        .map(|(relation, member)| {
+            relation
+                .as_ref()
+                .map(|pairs| relate_world(&input.worlds, pairs, label, member))
+                .transpose()
+        })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(ModelInput {
         worlds,
         prior,
         partitions,
+        relations,
         target: targets,
         true_world: input.true_world.clone(),
     })
+}
+
+/// place `label` in one agent's relation: a twin of `member`, linked to and
+/// from exactly what `member` is (and to `member` and itself when `member`
+/// is linked to itself), or only to itself for a new singleton
+fn relate_world(
+    worlds: &[String],
+    pairs: &[(String, String)],
+    label: &str,
+    member: &Option<String>,
+) -> Result<Vec<(String, String)>, ModelError> {
+    let mut pairs = pairs.to_vec();
+    let own = (label.to_string(), label.to_string());
+    match member {
+        None => pairs.push(own),
+        Some(member) => {
+            if !worlds.contains(member) {
+                return Err(ModelError::UnknownWorld {
+                    place: "join".to_string(),
+                    world: member.clone(),
+                });
+            }
+            let twin = |w: &String| if w == member { label.to_string() } else { w.clone() };
+            let added: Vec<(String, String)> = pairs
+                .iter()
+                .filter(|(from, to)| from == member || to == member)
+                .flat_map(|(from, to)| {
+                    let mut out = vec![(twin(from), to.clone()), (from.clone(), twin(to))];
+                    if from == member && to == member {
+                        out.push((label.to_string(), label.to_string()));
+                    }
+                    out
+                })
+                .collect();
+            pairs.extend(added);
+        }
+    }
+    Ok(pairs)
 }
 
 /// place `label` in one agent's partition: `member`'s cell, or a singleton

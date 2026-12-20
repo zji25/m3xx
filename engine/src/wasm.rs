@@ -7,7 +7,7 @@ use crate::metric::nearest_links;
 use crate::model::ModelInput;
 use crate::session::{self, StateInput};
 use crate::shift::{self, Shift};
-use crate::trace::Round;
+use crate::trace::{self, FrameInfo, Round};
 
 #[wasm_bindgen]
 pub fn run_json(model_json: &str) -> Result<String, JsError> {
@@ -44,6 +44,7 @@ struct Resumed {
     model: ModelInput,
     rounds: Vec<Round>,
     agreed: bool,
+    frames: Vec<FrameInfo>,
 }
 
 /// holds the validated model only. the ui keeps the history and passes the
@@ -66,6 +67,10 @@ impl WasmEngine {
 
     pub fn run(&self) -> Result<String, JsError> {
         Ok(serde_json::to_string(&self.inner.run())?)
+    }
+
+    pub fn frames(&self) -> Result<String, JsError> {
+        Ok(serde_json::to_string(&self.inner.frames())?)
     }
 
     pub fn initial(&self) -> Result<String, JsError> {
@@ -94,13 +99,13 @@ impl WasmEngine {
         let prev_public_set: Vec<String> = serde_json::from_str(prev_public_set_json)?;
         let shift: Shift = serde_json::from_str(shift_json)?;
         let (model, rounds) = self.inner.resume_shifted(&prev_public_set, &shift)?;
-        let agreed = rounds
-            .last()
-            .is_some_and(|r| r.posteriors.windows(2).all(|p| p[0] == p[1]));
+        let agreed = rounds.last().is_some_and(trace::agreed);
+        let frames = session::Engine::new(&model)?.frames();
         Ok(serde_json::to_string(&Resumed {
             model,
             rounds,
             agreed,
+            frames,
         })?)
     }
 }

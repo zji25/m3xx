@@ -32,6 +32,8 @@ pub enum ModelError {
     OverlappingCells { agent: usize, world: String },
     #[error("agent {agent}: world {world} is in no cell")]
     UncoveredWorld { agent: usize, world: String },
+    #[error("{got} relations for {agents} agents")]
+    RelationCount { agents: usize, got: usize },
     // raised only by ground shifts (`shift::apply`)
     #[error("cannot drop the true world {0}")]
     CannotDropTrueWorld(String),
