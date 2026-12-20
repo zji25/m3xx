@@ -103,6 +103,8 @@ export function viaAgentOf(chain: RegressStep[]): Map<string, number | null> {
 //   - linkersByDepth: the distinct linking agents at each depth (the "via …"
 //                    note under the everyone chips)
 //   - reached:       the worlds lit at the current lens depth k
+//   - cellDepthOf:   the depth at which an agent's cell is opened, so a graph
+//                    view lights its links only once the regress steps in
 export type FocusRegress = ReturnType<typeof focusRegress>
 
 export function focusRegress(
@@ -127,7 +129,23 @@ export function focusRegress(
   }, new Map<number, Set<number>>())
   const reached = reachedAt(model.worlds, depths, k)
 
-  return { depths, depthOf, maxDepth, k, chain, viaAgent, linkersByDepth, reached }
+  // the depth at which agent `agent`'s cell at `world` is opened by the regress
+  // — the lens depth its links first belong to. the focused agent's own info
+  // cell Pᵢ(ω*) ∩ Sₜ opens at depth 1; every other cell opens one past the
+  // shallowest of its reached worlds, the world the bfs first steps in from.
+  // so agent j's links inside i's info cell only light at depth 2, the "j
+  // knows" step, not at depth 1. a cell with no reached world is never opened
+  const cellDepthOf = (agent: number, world: string): number => {
+    let min = Infinity
+    for (const v of cellOf(model, agent, world)) {
+      const d = depthOf(v)
+      if (d !== null && d < min) min = d
+    }
+    if (min === Infinity) return Infinity
+    return agent === focus && min === 1 ? 1 : min + 1
+  }
+
+  return { depths, depthOf, maxDepth, k, chain, viaAgent, linkersByDepth, reached, cellDepthOf }
 }
 
 // one depth's piece of the nested-knowledge sentence, so the view can sit each

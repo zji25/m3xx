@@ -3,8 +3,6 @@ import type { CoordDecl, TargetProfile } from '../../model/target'
 import type { Segment } from '../../model/shift'
 import type { Round } from '../../model/trace'
 import { partitionToFrame } from '../../model/frame'
-import { godOnly, povOf } from '../../pov'
-import { Reserve } from '../Reserve'
 import { FrameView } from './FrameView'
 import { WorldView } from './world-view/WorldView'
 import { leftW } from './world-view/layout'
@@ -35,20 +33,18 @@ export function Scene(props: {
   const { focus, depth, coord } = props
   const { onToggleFocus, onSetDepth, onSelectCoord, onResetShiftsFrom, onRevertAll } = props
 
-  const pov = povOf(focus)
-
   return (
     <div style={{ width: frameWidth }}>
-      <Reserve pov={pov} seenBy={godOnly}>
-        <FrameView
-          model={model}
-          edges={partitionToFrame(model)}
-          round={round}
-          targetProfile={targetProfile}
-          coord={coord}
-          width={frameWidth}
-        />
-      </Reserve>
+      <FrameView
+        model={model}
+        edges={partitionToFrame(model)}
+        round={round}
+        targetProfile={targetProfile}
+        coord={coord}
+        focus={focus}
+        depth={depth}
+        width={frameWidth}
+      />
 
       <WorldView
         model={model}
