@@ -6,7 +6,7 @@ import { FONT } from '../styles'
 // the shared world-graph grammar: worlds drawn as nodes, the links between them
 // drawn as lines. the Kripke frame view (links = the accessibility relation Rᵢ,
 // constant radius, read-only) and the ground-shift chart (links = each world's
-// nearest counterpart under d over f, radius ∝ √p(ω), drag to absorb) are both
+// nearest counterpart under d over f, radius ∝ √p(ω), drag to morph) are both
 // this grammar over a different relation. both place worlds in layers out from
 // ω* with `layeredLayout`; the relation-specific drawing and interaction stay
 // with each view. nodes arrive already laid out; links name their endpoints by
@@ -26,7 +26,7 @@ export interface GraphNode {
   // overall opacity, for an eased fade in / out; 1 when the caller does not
   // animate
   alpha?: number
-  // stroke overrides the ω* / plain default, e.g. a hovered absorb target
+  // stroke overrides the ω* / plain default, e.g. a hovered morph target
   stroke?: string
   strokeWidth?: number
   strokeOpacity?: number

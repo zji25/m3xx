@@ -1,7 +1,7 @@
 import { event, ink, inkMuted } from '../../lib/colors'
 import { type ModelInput } from '../../model/model'
 import { axisTicks, coordLabel, type TargetProfile } from '../../model/target'
-import type { Carry } from '../../model/shift'
+import type { Flow } from '../../model/shift'
 import type { FrameInfo, Round } from '../../model/trace'
 import type { RoundAxis } from '../../runState'
 import type { EngineCall } from '../../model/useEngine'
@@ -63,9 +63,9 @@ export function Controls(props: {
   canShift: boolean
   // each world's nearest counterpart labels, for the drop chart's links
   neighbors: string[][] | null
-  onDropWorld: (label: string, carry: Carry) => string | null
+  onDropWorld: (label: string, flow: Flow) => string | null
   addLabel: string
-  onAddWorld: (mass: string, target: string[], join: (string | null)[]) => string | null
+  onAddWorld: (mass: string, target: string[], join: (string | null)[], flow: Flow) => string | null
   shiftConsole: ShiftConsole
   // the focused agent, or null for god's omniscient view
   focus: number | null

@@ -4,22 +4,23 @@
 import type { ModelInput } from './model'
 import type { FrameInfo, Q, Round } from './trace'
 
-// how a drop redistributes the dropped world's mass: vanish evaporates it and
-// renormalizes survivors proportionally (preserving ratios); absorb moves it to
-// the dropped world's nearest counterpart(s) by d over f. god's declaration of
-// what change happened
-export type Carry = 'vanish' | 'absorb'
+// how an update edit (drop, add) moves mass. spread redistributes
+// proportionally, preserving ratios — plain conditioning, within gp; morph
+// moves it between the edited world and its nearest counterpart(s) by d over f
+// — winslett's lossy update, beyond gp. god's declaration of what kind of
+// change happened
+export type Flow = 'spread' | 'morph'
 
 // one ground shift the user authors; p stays common across all three
 export type Shift =
-  // drop a world (not ω*); mass redistributes per carry
-  | { kind: 'dropWorld'; label: string; carry: Carry }
+  // drop a world (not ω*); its mass moves per flow
+  | { kind: 'dropWorld'; label: string; flow: Flow }
   // replace the shared p: (label, weight) pairs covering every world once
   | { kind: 'reprice'; prior: [string, Q][] }
-  // add a world at mass in (0, 1), scaling the rest by (1 − mass). target is
-  // the new world's f vector, matching the model's arity. join[agent] is a
-  // member label to share that cell, or null for a new singleton
-  | { kind: 'addWorld'; label: string; mass: Q; target: Q[]; join: (string | null)[] }
+  // add a world at mass in (0, 1); its mass is drawn per flow. target is the
+  // new world's f vector, matching the model's arity. join[agent] is a member
+  // label to share that cell, or null for a new singleton
+  | { kind: 'addWorld'; label: string; mass: Q; flow: Flow; target: Q[]; join: (string | null)[] }
 
 // one run segment: the model it ran on, the ground shift that produced it (the
 // batch of edits applied in one go, empty for the opening segment), its rounds,
@@ -33,37 +34,46 @@ export interface Segment {
   frames: FrameInfo[]
 }
 
-// the carry's effect on p, in words
-function carryPhrase(carry: Carry): string {
-  return carry === 'absorb' ? 'absorb into nearest f' : 'renormalize p'
+// a drop flow's effect on p, in words
+function dropFlowPhrase(flow: Flow): string {
+  return flow === 'morph' ? 'mass → nearest by f' : 'renormalize survivors'
 }
 
-// one edit, worded for the conversation log
+// an add flow's source for the new mass, in words
+function addFlowPhrase(flow: Flow): string {
+  return flow === 'morph' ? 'split off nearest by f' : 'scale the rest by 1 − ω'
+}
+
+// one edit, worded in km terms: its revise/update class, what that does to Sₜ,
+// and the flow's effect on p. drop and add are updates (Sₜ carries); reprice is
+// a revise (Sₜ resets to Ω)
 export function describeShift(shift: Shift): string {
   if (shift.kind === 'dropWorld') {
-    return `drop world ${shift.label} (${carryPhrase(shift.carry)}, carry Sₜ)`
+    // under morph the dropped mass's nearest counterpart returns to Sₜ
+    const heal = shift.flow === 'morph' ? ', nearest returns' : ''
+    return `drop world ${shift.label} · update, Sₜ carries (−${shift.label}${heal}; ${dropFlowPhrase(shift.flow)})`
   }
   if (shift.kind === 'reprice') {
     const weights = shift.prior.map(([w, q]) => `${w}: ${q}`).join(', ')
-    return `reprice shared p (${weights}; reset Sₜ = Ω)`
+    return `reprice shared p (${weights}) · revise, Sₜ resets to Ω`
   }
-  return `add world ${shift.label} at mass ${shift.mass} (inject into Sₜ)`
+  return `add world ${shift.label} at mass ${shift.mass} · update, Sₜ gains ${shift.label} (${addFlowPhrase(shift.flow)})`
 }
 
-// a whole ground shift: several drops sharing one carry collapse to one "drop
+// a whole ground shift: several drops sharing one flow collapse to one "drop
 // worlds …"; any other mix joins its edits
 export function describeShifts(shifts: Shift[]): string {
-  const drops = shifts.filter((s) => s.kind === 'dropWorld') as Extract<
-    Shift,
-    { kind: 'dropWorld' }
-  >[]
+  const drops = shifts.filter(
+    (s): s is Extract<Shift, { kind: 'dropWorld' }> => s.kind === 'dropWorld',
+  )
   if (
     drops.length === shifts.length &&
     shifts.length > 1 &&
-    drops.every((s) => s.carry === drops[0].carry)
+    drops.every((s) => s.flow === drops[0].flow)
   ) {
     const labels = drops.map((s) => s.label).join(', ')
-    return `drop worlds ${labels} (${carryPhrase(drops[0].carry)}, carry Sₜ)`
+    const heal = drops[0].flow === 'morph' ? ', nearest returns' : ''
+    return `drop worlds ${labels} · update, Sₜ carries (−{${labels}}${heal}; ${dropFlowPhrase(drops[0].flow)})`
   }
   return shifts.map(describeShift).join('; ')
 }

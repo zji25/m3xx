@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react'
 import { accent, errorInk, ink, inkDim, inkFaint, inkMuted, line, surface, withAlpha } from '../../lib/colors'
 import { asSet, type ModelInput } from '../../model/model'
 import { type TargetProfile } from '../../model/target'
-import type { Carry } from '../../model/shift'
+import type { Flow } from '../../model/shift'
 import { parseQ, sub } from '../../model/trace'
 import { FONT, panelBox, selectedControl, shiftHintSize } from '../../styles'
 import { framesToEdges, layersFromTrue } from '../../model/frame'
@@ -54,7 +54,7 @@ const shiftRow: CSSProperties = {
 const shiftHint: CSSProperties = { fontSize: `${shiftHintSize}px`, color: inkMuted }
 
 // worlds as circles linked to their nearest counterparts by d over f.
-// vanish, absorb, or add a world; ω* can only be absorbed into
+// spread, morph, or add a world; ω* can only be morphed into
 const HEIGHT = 230
 
 // circle radius clamps, so a near-zero world stays big enough to grab and a
@@ -66,7 +66,7 @@ const R_MAX = 28
 const R_GAMMA = 1.6
 
 // gesture thresholds: a small move is still a click; a larger one is a drag;
-// circles must overlap this far for a drop to count as an absorb
+// circles must overlap this far for a drag to count as a morph
 const MOVE_THRESHOLD = 7
 const TOUCH_PAD = 2
 
@@ -99,14 +99,15 @@ interface Gesture {
   moved: boolean
 }
 
-// a world being authored: anchor, preview spot, mass w, f, and per agent
-// whether it joins one of their cells or stands alone
+// a world being authored: anchor, preview spot, mass w, f, the flow drawing
+// that mass, and per agent whether it joins one of their cells or stands alone
 interface AddDraft {
   px: number
   py: number
   cx: number
   cy: number
   mass: string
+  flow: Flow
   target: string[]
   join: (string | null)[]
 }
@@ -125,7 +126,7 @@ interface LinkView {
   from: string
   to: string
   alpha: number
-  // the dragged world's own links glow; the one over its absorb target glows most
+  // the dragged world's own links glow; the one over its morph target glows most
   dragged: boolean
   active: boolean
 }
@@ -134,22 +135,23 @@ const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax -
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
 // ground-shift editor, authored at a segment's terminal stable round (awareness
-// / reverse bayesianism). worlds vanish, absorb or are added on the chart; the
-// reprice mode and its apply sit in the corner. the frame rings accent while a
-// shift is available
+// / reverse bayesianism). on a drop the flow is the gesture: a click spreads, a
+// drag onto a nearest counterpart morphs; on an add it is a toggle in the add
+// popup. the reprice mode and its apply sit in the corner. the frame rings
+// accent while a shift is available
 export function ShiftConsole(props: {
   model: ModelInput
   frames: FrameInfo[]
   width: number
   // one label list per world, in `model.worlds` order
   neighbors: string[][]
-  onDrop: (label: string, carry: Carry) => string | null
+  onDrop: (label: string, flow: Flow) => string | null
   // how each fⱼ is entered when adding a world
   targetProfile: TargetProfile
   addLabel: string
-  // add a world at mass w and f, joining the given cell per agent (null is a
-  // singleton)
-  onAdd: (mass: string, target: string[], join: (string | null)[]) => string | null
+  // add a world at mass w and f with the given flow, joining the given cell per
+  // agent (null is a singleton)
+  onAdd: (mass: string, target: string[], join: (string | null)[], flow: Flow) => string | null
   available: boolean
   kind: ShiftKind | null
   onSelectKind: (kind: ShiftKind | null) => void
@@ -189,7 +191,7 @@ export function ShiftConsole(props: {
   const inputsRef = useRef({ trueWorld, onDrop })
   const [view, setView] = useState<{ nodes: NodeView[]; links: LinkView[] }>({ nodes: [], links: [] })
   const [dropError, setDropError] = useState<string | null>(null)
-  // the vanish menu for the right-clicked world
+  // the spread menu for the right-clicked world
   const [menu, setMenu] = useState<{ label: string; x: number; y: number } | null>(null)
   const [add, setAdd] = useState<AddDraft | null>(null)
   const [addError, setAddError] = useState<string | null>(null)
@@ -366,11 +368,11 @@ export function ShiftConsole(props: {
     ensureLoop()
   }, [model, frames, neighbors, W, ensureLoop])
 
-  const commit = useCallback((label: string, carry: Carry) => {
+  const commit = useCallback((label: string, flow: Flow) => {
     if (committedRef.current) return
     committedRef.current = true
     gestureRef.current = null
-    const err = inputsRef.current.onDrop(label, carry)
+    const err = inputsRef.current.onDrop(label, flow)
     if (err) {
       setDropError(err)
       committedRef.current = false
@@ -401,9 +403,11 @@ export function ShiftConsole(props: {
   const setJoin = (a: number, v: string | null) =>
     setAdd((d) => (d ? { ...d, join: d.join.map((j, i) => (i === a ? v : j)) } : d))
 
+  const setFlow = (flow: Flow) => setAdd((d) => (d ? { ...d, flow } : d))
+
   const commitAdd = () => {
     if (!add) return
-    const err = onAdd(add.mass.trim(), add.target.map((t) => t.trim()), add.join)
+    const err = onAdd(add.mass.trim(), add.target.map((t) => t.trim()), add.join, add.flow)
     if (err) setAddError(err)
     else {
       setAdd(null)
@@ -411,7 +415,7 @@ export function ShiftConsole(props: {
     }
   }
 
-  // ω* has no vanish
+  // ω* cannot be dropped, so it has no spread menu
   const onContextMenu = (label: string) => (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -422,8 +426,8 @@ export function ShiftConsole(props: {
     setMenu({ label, x: e.clientX - rect.left, y: e.clientY - rect.top })
   }
 
-  // a new world starts at mass 1/5, each fⱼ at its range's low, a singleton to
-  // every agent
+  // a new world starts at mass 1/5, spread (born from everyone), each fⱼ at its
+  // range's low, a singleton to every agent
   const onAddContextMenu = (e: React.MouseEvent) => {
     e.preventDefault()
     setMenu(null)
@@ -435,6 +439,7 @@ export function ShiftConsole(props: {
       cx: ((e.clientX - svgRect.left) * W) / svgRect.width,
       cy: ((e.clientY - svgRect.top) * HEIGHT) / svgRect.height,
       mass: '1/5',
+      flow: 'spread',
       target: targetProfile.coords.map((c) => c.range.loLabel),
       join: model.partitions.map(() => null),
     })
@@ -467,10 +472,10 @@ export function ShiftConsole(props: {
     if (!g || e.pointerId !== g.pointerId) return
     svgRef.current?.releasePointerCapture(e.pointerId)
     gestureRef.current = null
-    // only a drag can absorb
+    // only a drag onto a counterpart can morph
     if (!g.moved) return
     const target = neighborUnder(nodesRef.current, adjacencyRef.current, g.label)
-    if (target) commit(g.label, 'absorb')
+    if (target) commit(g.label, 'morph')
     // a miss eases the circle back to its resting spot
     ensureLoop()
   }
@@ -493,9 +498,15 @@ export function ShiftConsole(props: {
         ground shift
       </div>
       <div style={{ fontSize: `${FONT.tiny}px`, color: inkDim, marginBottom: '6px' }}>
-        right-click a world to vanish (p renormalizes over the rest); drag it onto its nearest by f
-        to merge (its mass flows there); right-click empty space to add a world. &omega;* cannot
-        be dropped
+        right-click a world to spread (p renormalizes over the survivors); drag it onto its nearest
+        by f to morph (its mass flows there, S&#7596; follows); right-click empty space to add a
+        world. &omega;* cannot be dropped
+      </div>
+      {/* the km class and its Sₜ consequence, so the carry reads off the edit
+          rather than the gesture that made it */}
+      <div style={{ fontSize: `${FONT.tiny}px`, color: inkFaint, marginBottom: '6px' }}>
+        drop, add &middot; update, S&#7596; carries &nbsp;|&nbsp; reprice &middot; revise, S&#7596;
+        resets to &Omega;
       </div>
       <WorldGraph
         svgRef={svgRef}
@@ -570,7 +581,7 @@ export function ShiftConsole(props: {
           <button
             type="button"
             onClick={() => {
-              commit(menu.label, 'vanish')
+              commit(menu.label, 'spread')
               setMenu(null)
             }}
             style={{
@@ -584,7 +595,7 @@ export function ShiftConsole(props: {
               fontSize: `${FONT.tiny}px`,
             }}
           >
-            vanish
+            spread
           </button>
         </Popup>
       )}
@@ -604,6 +615,23 @@ export function ShiftConsole(props: {
           }}
         >
           <div style={{ color: ink }}>add world {addLabel}</div>
+          {/* flow for the add: spread scales the rest by 1 − ω (born from
+              everyone); morph splits the mass off its nearest by f */}
+          <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ color: inkDim }}>flow</span>
+            <span style={{ display: 'inline-flex', gap: '4px' }}>
+              {(['spread', 'morph'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setFlow(f)}
+                  style={{ ...addButton, ...(add.flow === f ? selectedControl('center') : {}) }}
+                >
+                  {f}
+                </button>
+              ))}
+            </span>
+          </label>
           <div style={{ display: 'flex', gap: '16px' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -703,6 +731,7 @@ export function ShiftConsole(props: {
           prior, resetting Sₜ = Ω */}
       {kind === 'reprice' && (
         <div style={shiftSection}>
+          <div style={{ ...shiftHint, color: inkDim }}>revise &middot; S&#7596; resets to &Omega;</div>
           <div style={shiftRow}>
             <span style={shiftHint}>type an exact p(&omega;) per world — they must sum to 1</span>
             <span style={{ display: 'inline-flex', gap: '4px', marginLeft: 'auto' }}>
@@ -737,7 +766,7 @@ export function ShiftConsole(props: {
               </label>
             ))}
           </div>
-          <div style={shiftHint}>p is shared across agents and resets Sₜ = &Omega;</div>
+          <div style={shiftHint}>p is shared across agents; old removals go unjustified, so Sₜ resets to &Omega;</div>
         </div>
       )}
 

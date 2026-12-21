@@ -4,7 +4,7 @@ import { buildTargetProfile } from '../model/target'
 import { EXAMPLES, exampleById } from '../model/examples'
 import { errorInk, line, surface, surfaceRaised } from '../lib/colors'
 import type { ModelInput } from '../model/model'
-import { nextWorldLabel, type Carry, type Segment, type Shift } from '../model/shift'
+import { nextWorldLabel, type Flow, type Segment, type Shift } from '../model/shift'
 import type { Navigate } from '../lib/useRoute'
 import { useEngine, useTrace, type EngineCall } from '../model/useEngine'
 import { ExamplePicker } from '../components/ExamplePicker'
@@ -226,10 +226,10 @@ export function RunPage(props: {
 
   // drop a single world from the drop chart: append its segment and land on
   // that segment's terminal round, so the chart stays live for the next drop
-  const dropWorld = (label: string, carry: Carry): string | null => {
+  const dropWorld = (label: string, flow: Flow): string | null => {
     if (!engine) return 'engine not ready'
     try {
-      const batch: Shift[] = [{ kind: 'dropWorld', label, carry }]
+      const batch: Shift[] = [{ kind: 'dropWorld', label, flow }]
       const resumed = engine.resumeShifted(segment.model, round.public_set, batch)
       const nextSegment: Segment = {
         model: resumed.model,
@@ -281,6 +281,7 @@ export function RunPage(props: {
     mass: string,
     target: string[],
     join: (string | null)[],
+    flow: Flow,
   ): string | null => {
     if (!engine) return 'engine not ready'
     try {
@@ -289,6 +290,7 @@ export function RunPage(props: {
           kind: 'addWorld',
           label: addedLabel,
           mass,
+          flow,
           target,
           join,
         },

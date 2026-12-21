@@ -103,27 +103,10 @@ const api: EngineApi = {
     return JSON.parse(neighborsWasm(JSON.stringify(model))) as string[][]
   },
   resumeShifted(model, prevPublicSet, shifts) {
-    // a ground shift groups several edits into one segment, and the grouping
-    // lives here, not in the engine: fold the earlier edits through the pure
-    // `applyShift` transform, then let the engine apply the last edit and run
-    // the segment (building round 0 on the carried Sₜ). the ui only batches
-    // drops, whose carried Sₜ is the set minus the dropped world; a reprice or
-    // add has model-level carry, so it isn't grouped yet
-    const prefix = shifts.slice(0, -1)
-    const last = shifts[shifts.length - 1]
-    let midModel = model
-    let midSet = prevPublicSet
-    for (const edit of prefix) {
-      if (edit.kind !== 'dropWorld') {
-        throw new Error('batching a reprice or add is not supported yet')
-      }
-      midModel = JSON.parse(
-        applyShiftWasm(JSON.stringify(midModel), JSON.stringify(edit)),
-      ) as ModelInput
-      midSet = midSet.filter((w) => w !== edit.label)
-    }
-    return withEngine(midModel, (engine) => {
-      const response = engine.resumeShifted(JSON.stringify(midSet), JSON.stringify(last))
+    // a ground shift groups several edits into one segment; the grouping and
+    // the carry of Sₜ live in the engine, so the whole batch runs on `model`
+    return withEngine(model, (engine) => {
+      const response = engine.resumeShifted(JSON.stringify(prevPublicSet), JSON.stringify(shifts))
       const parsed = JSON.parse(response) as Omit<ShiftResult, 'call'>
       return { ...parsed, call: { fn: 'resumeShifted', response } }
     })
