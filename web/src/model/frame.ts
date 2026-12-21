@@ -35,8 +35,10 @@ export function framesToEdges(frames: FrameInfo[], worlds: string[]): FrameEdge[
           edges.push({ from, to, agent, directed: false })
           continue
         }
-        const reverse = holds[order.get(to)!].has(from)
-        if (reverse && order.get(to)! < i) continue
+        const toIndex = order.get(to)
+        if (toIndex === undefined) continue
+        const reverse = holds[toIndex].has(from)
+        if (reverse && toIndex < i) continue
         edges.push({ from, to, agent, directed: !reverse })
       }
     })
@@ -71,8 +73,8 @@ export function unionAdjacency(worlds: string[], edges: FrameEdge[]): Map<string
 
 // each world's distance from ω* along the union relation, as layers out from
 // ω* at layer 0. a world no chain of links reaches sits one past the farthest
-// reached layer, so the omniscient view still places it. this is the regress
-// read over Ω instead of Sₜ, so it is stable across rounds within a segment
+// reached layer, so the omniscient view still places it. this reads the meet
+// over Ω rather than Sₜ, so it is stable across rounds within a segment
 export function layersFromTrue(
   worlds: string[],
   trueWorld: string,

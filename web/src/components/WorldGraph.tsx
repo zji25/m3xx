@@ -3,15 +3,6 @@ import type { ReactNode, Ref, SVGProps } from 'react'
 import { accent, ink, line } from '../lib/colors'
 import { FONT } from '../styles'
 
-// the shared world-graph grammar: worlds drawn as nodes, the links between them
-// drawn as lines. the Kripke frame view (links = the accessibility relation Rᵢ,
-// constant radius, read-only) and the ground-shift chart (links = each world's
-// nearest counterpart under d over f, radius ∝ √p(ω), drag to morph) are both
-// this grammar over a different relation. both place worlds in layers out from
-// ω* with `layeredLayout`; the relation-specific drawing and interaction stay
-// with each view. nodes arrive already laid out; links name their endpoints by
-// label and are resolved against the nodes
-
 // one laid-out world
 export interface GraphNode {
   label: string
@@ -46,45 +37,14 @@ export interface GraphLink {
   fan?: { index: number; count: number }
 }
 
-// spacing for a layered layout: node radius, the gap between layers and between
-// rows, and the box padding, all in the caller's units
-export interface LayeredGeometry {
-  nodeR: number
-  layerGap: number
-  rowGap: number
-  padX: number
-  padY: number
-}
-
-// worlds placed left-to-right in layers (e.g. distance from ω*), stacking
-// within a layer in the given order and centring each layer on the tallest.
-// returns each world's centre and the natural box the layout fills, which a
-// caller scales and centres into its own slot
-export function layeredLayout(
-  worlds: string[],
-  layer: Map<string, number>,
-  geom: LayeredGeometry,
-): { pos: Map<string, { x: number; y: number }>; width: number; height: number } {
-  const { nodeR, layerGap, rowGap, padX, padY } = geom
-  const byLayer = new Map<number, string[]>()
-  worlds.forEach((w) => {
-    const l = layer.get(w)!
-    byLayer.set(l, [...(byLayer.get(l) ?? []), w])
-  })
-  const layers = [...byLayer.keys()].sort((a, b) => a - b)
-  const maxRows = Math.max(...[...byLayer.values()].map((ws) => ws.length))
-  const width = padX * 2 + (layers.length - 1) * layerGap + nodeR * 2
-  const height = padY * 2 + (maxRows - 1) * rowGap + nodeR * 2
-  const pos = new Map<string, { x: number; y: number }>()
-  layers.forEach((l, li) => {
-    const ws = byLayer.get(l)!
-    const x = padX + nodeR + li * layerGap
-    const y0 = padY + nodeR + ((maxRows - ws.length) * rowGap) / 2
-    ws.forEach((w, wi) => pos.set(w, { x, y: y0 + wi * rowGap }))
-  })
-  return { pos, width, height }
-}
-
+// the shared world-graph grammar: worlds drawn as nodes, the links between them
+// drawn as lines. the Kripke frame view (links = the accessibility relation Rᵢ,
+// constant radius, read-only) and the ground-shift chart (links = each world's
+// nearest counterpart under d over f, radius ∝ √p(ω), drag to morph) are both
+// this grammar over a different relation. both place worlds in layers out from
+// ω* with `layeredLayout`; the relation-specific drawing and interaction stay
+// with each view. nodes arrive already laid out; links name their endpoints by
+// label and are resolved against the nodes
 export function WorldGraph(props: {
   width: number
   height: number

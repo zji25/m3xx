@@ -216,7 +216,9 @@ export function Conversation(props: {
               gap: '6px',
             }}
           >
-            <div style={{ flex: 1 }}>ground shift: {describeShifts(shifts)}</div>
+            <div style={{ flex: 1 }}>
+              ground shift: {describeShifts(shifts, prevSeg?.rounds.at(-1)?.public_set ?? [])}
+            </div>
             <button
               type="button"
               onClick={() => onResetShiftsFrom(segIdx)}

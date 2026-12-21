@@ -6,7 +6,7 @@ import { errorInk, line, surface, surfaceRaised } from '../lib/colors'
 import type { ModelInput } from '../model/model'
 import { nextWorldLabel, type Flow, type Segment, type Shift } from '../model/shift'
 import type { Navigate } from '../lib/useRoute'
-import { useEngine, useTrace, type EngineCall } from '../model/useEngine'
+import { useEngine, useTrace, type EngineCall, type ShiftResult } from '../model/useEngine'
 import { ExamplePicker } from '../components/ExamplePicker'
 import { bottomSpace } from '../styles'
 import { Scene } from '../components/scene/Scene'
@@ -64,6 +64,26 @@ function emptyDraft(model: ModelInput): ShiftDraft {
   }
 }
 
+// the run segment a resumed ground shift produced: the engine's result paired
+// with the batch of edits that caused it
+function toSegment(resumed: ShiftResult, batch: Shift[]): Segment {
+  return {
+    model: resumed.model,
+    shifts: batch,
+    rounds: resumed.rounds,
+    agreed: resumed.agreed,
+    frames: resumed.frames,
+  }
+}
+
+// the built segment chain and the engine calls behind each segment, with the
+// error that cut a shift chain short, if any
+interface Built {
+  segments: Segment[]
+  calls: EngineCall[][]
+  error: string | null
+}
+
 // one run of the announce-and-revise dynamics, extended by ground shifts into
 // a sequence of segments. segment 0 runs via `run_json`; each shift appends a
 // segment via `resumeShifted`
@@ -99,10 +119,16 @@ export function RunPage(props: {
     [shiftLog, example.id],
   )
 
-  // rebuild the segment chain from segment 0 plus each authored ground shift
-  const built = useMemo<{ segments: Segment[]; calls: EngineCall[][] } | null>(() => {
+  // a commit stashes its already-run chain here, keyed by the shifts it covers
+  const [committed, setCommitted] = useState<{ shifts: Shift[][]; value: Built } | null>(null)
+
+  // rebuild the segment chain from segment 0 plus each authored ground shift.
+  // a fresh load replays every shift through the engine; a commit hands its
+  // already-run chain in here, so no batch runs twice
+  const built = useMemo<Built | null>(() => {
     if (!trace) return null
     if (activeShifts.length > 0 && !engine) return null
+    if (committed?.shifts === activeShifts) return committed.value
     const segments: Segment[] = [
       {
         model: example.model,
@@ -113,31 +139,44 @@ export function RunPage(props: {
       },
     ]
     const calls: EngineCall[][] = [baseCalls]
+    let error: string | null = null
     if (engine) {
       for (const batch of activeShifts) {
         const prev = segments[segments.length - 1]
         const prevLast = prev.rounds[prev.rounds.length - 1]
         try {
           const resumed = engine.resumeShifted(prev.model, prevLast.public_set, batch)
-          segments.push({
-            model: resumed.model,
-            shifts: batch,
-            rounds: resumed.rounds,
-            agreed: resumed.agreed,
-            frames: resumed.frames,
-          })
+          segments.push(toSegment(resumed, batch))
           calls.push([resumed.call])
-        } catch {
+        } catch (e) {
+          error = String(e)
           break
         }
       }
     }
-    return { segments, calls }
-  }, [trace, baseCalls, engine, example.model, activeShifts])
+    return { segments, calls, error }
+  }, [trace, baseCalls, engine, example.model, activeShifts, committed])
 
   // the run view this page shows, null only until the segments are ready
   const state = built ? parseRunState(sourceParams, built.segments) : null
   const routeParams = state ? toRouteParams(state) : null
+
+  // the model a ground shift could edit from here: the terminal, stable round
+  // of the last segment, or null when no shift is offered
+  const shiftModel = useMemo(() => {
+    if (!engine || !built || !state) return null
+    const seg = built.segments[state.seg]
+    const atLastSegment = state.seg === built.segments.length - 1
+    const atSegmentEnd = state.round === seg.rounds.length - 1
+    return atLastSegment && atSegmentEnd && seg.rounds[state.round].stable ? seg.model : null
+  }, [engine, built, state])
+
+  // the counterpart links the drop chart draws, recomputed only when the model
+  // a shift could edit changes
+  const neighbors = useMemo(
+    () => (engine && shiftModel ? engine.neighbors(shiftModel) : null),
+    [engine, shiftModel],
+  )
 
   // a resumed view becomes shareable again
   useEffect(() => {
@@ -149,7 +188,7 @@ export function RunPage(props: {
     if (state) saveRunState(state)
   }, [state])
 
-  const error = traceError ?? engineError
+  const error = traceError ?? engineError ?? built?.error
   if (error) return <pre style={{ color: errorInk }}>{error}</pre>
   if (!built || !state) return <div>loading&hellip;</div>
 
@@ -157,11 +196,7 @@ export function RunPage(props: {
   const segment = segments[state.seg]
   const targetProfile = buildTargetProfile(segment.model, example.coords)
   const round = segment.rounds[state.round]
-  const isLastSegment = state.seg === segments.length - 1
-  const atSegmentEnd = state.round === segment.rounds.length - 1
-  const canShift = !!engine && isLastSegment && atSegmentEnd && round.stable
-  // the counterpart links the drop chart draws, only when it is shown
-  const neighbors = canShift && engine ? engine.neighbors(segment.model) : null
+  const canShift = shiftModel !== null
 
   // flatten segments onto one continuous round axis for the rail and charts
   const axis = roundAxis(segments.map((s) => s.rounds.length))
@@ -200,59 +235,36 @@ export function RunPage(props: {
     navigate('/', toRouteParams(withCoord(state, c, segment.model)), { replace: true })
   }
 
-  // validate and append the segment this ground shift produces, then jump to
-  // its round 0
-  const applyShift = (batch: Shift[]): string | null => {
+  // validate and append the segment a ground-shift batch produces, then jump
+  // into it: a reprice lands on round 0 (Sₜ resets to Ω), a drop or add on the
+  // new terminal round so the chart stays live for the next edit. the engine
+  // runs here once and hands the chain to `built` through `committed`
+  const commitShift = (batch: Shift[], land: 'first' | 'terminal'): string | null => {
     if (!engine) return 'engine not ready'
+    let resumed: ShiftResult
     try {
-      const resumed = engine.resumeShifted(segment.model, round.public_set, batch)
-      const nextSegment: Segment = {
-        model: resumed.model,
-        shifts: batch,
-        rounds: resumed.rounds,
-        agreed: resumed.agreed,
-        frames: resumed.frames,
-      }
-      const nextSegments = [...segments, nextSegment]
-      const nextShifts = [...activeShifts, batch]
-      saveShifts(example.id, nextShifts)
-      setShiftLog({ ex: example.id, shifts: nextShifts })
-      navigate('/', toRouteParams(withSegment(state, segments.length, nextSegments, 0)))
-      return null
+      resumed = engine.resumeShifted(segment.model, round.public_set, batch)
     } catch (e) {
       return String(e)
     }
+    const nextSegment = toSegment(resumed, batch)
+    const nextSegments = [...segments, nextSegment]
+    const nextCalls = [...calls, [resumed.call]]
+    const nextShifts = [...activeShifts, batch]
+    setCommitted({
+      shifts: nextShifts,
+      value: { segments: nextSegments, calls: nextCalls, error: null },
+    })
+    saveShifts(example.id, nextShifts)
+    setShiftLog({ ex: example.id, shifts: nextShifts })
+    const landingRound = land === 'terminal' ? nextSegment.rounds.length - 1 : 0
+    navigate('/', toRouteParams(withSegment(state, segments.length, nextSegments, landingRound)))
+    return null
   }
 
-  // drop a single world from the drop chart: append its segment and land on
-  // that segment's terminal round, so the chart stays live for the next drop
-  const dropWorld = (label: string, flow: Flow): string | null => {
-    if (!engine) return 'engine not ready'
-    try {
-      const batch: Shift[] = [{ kind: 'dropWorld', label, flow }]
-      const resumed = engine.resumeShifted(segment.model, round.public_set, batch)
-      const nextSegment: Segment = {
-        model: resumed.model,
-        shifts: batch,
-        rounds: resumed.rounds,
-        agreed: resumed.agreed,
-        frames: resumed.frames,
-      }
-      const nextSegments = [...segments, nextSegment]
-      const nextShifts = [...activeShifts, batch]
-      saveShifts(example.id, nextShifts)
-      setShiftLog({ ex: example.id, shifts: nextShifts })
-      navigate(
-        '/',
-        toRouteParams(
-          withSegment(state, segments.length, nextSegments, nextSegment.rounds.length - 1),
-        ),
-      )
-      return null
-    } catch (e) {
-      return String(e)
-    }
-  }
+  // drop a single world from the drop chart, staying on its terminal round
+  const dropWorld = (label: string, flow: Flow): string | null =>
+    commitShift([{ kind: 'dropWorld', label, flow }], 'terminal')
 
   // undo the shift that produced segment `seg` and every shift after it, so the
   // run falls back to segment `seg - 1`. `seg = 1` drops all shifts
@@ -282,42 +294,11 @@ export function RunPage(props: {
     target: string[],
     join: (string | null)[],
     flow: Flow,
-  ): string | null => {
-    if (!engine) return 'engine not ready'
-    try {
-      const batch: Shift[] = [
-        {
-          kind: 'addWorld',
-          label: addedLabel,
-          mass,
-          flow,
-          target,
-          join,
-        },
-      ]
-      const resumed = engine.resumeShifted(model, round.public_set, batch)
-      const nextSegment: Segment = {
-        model: resumed.model,
-        shifts: batch,
-        rounds: resumed.rounds,
-        agreed: resumed.agreed,
-        frames: resumed.frames,
-      }
-      const nextSegments = [...segments, nextSegment]
-      const nextShifts = [...activeShifts, batch]
-      saveShifts(example.id, nextShifts)
-      setShiftLog({ ex: example.id, shifts: nextShifts })
-      navigate(
-        '/',
-        toRouteParams(
-          withSegment(state, segments.length, nextSegments, nextSegment.rounds.length - 1),
-        ),
-      )
-      return null
-    } catch (e) {
-      return String(e)
-    }
-  }
+  ): string | null =>
+    commitShift(
+      [{ kind: 'addWorld', label: addedLabel, mass, flow, target, join }],
+      'terminal',
+    )
 
   // a draft belongs to one model and only lives while at a terminal state
   const draft =
@@ -337,7 +318,7 @@ export function RunPage(props: {
       w,
       (draft.reprice[i] ?? '').trim(),
     ])
-    const err = applyShift([{ kind: 'reprice', prior }])
+    const err = commitShift([{ kind: 'reprice', prior }], 'first')
     setRawDraft(err ? { ...draft, error: err } : null)
   }
 

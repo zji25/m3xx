@@ -2,13 +2,12 @@ import { useEffect, useState } from 'react'
 
 import init, {
   Engine,
-  applyShift as applyShiftWasm,
   neighbors as neighborsWasm,
   run_json,
 } from '../wasm/engine'
 import type { ModelInput } from './model'
 import type { Shift } from './shift'
-import type { FrameInfo, Round, StateInput, Trace } from './trace'
+import type { FrameInfo, Round, Trace } from './trace'
 
 // one engine call as made by the ui: the exported function name and the raw
 // json it returned
@@ -60,15 +59,9 @@ export interface ShiftResult {
   call: EngineCall
 }
 
-// the engine entry points a segmented run needs. each call builds a fresh
+// the engine entry points a segmented run needs. `resumeShifted` binds a fresh
 // `Engine`, since one `Engine` wraps one immutable model
 export interface EngineApi {
-  // round 0 on `model`
-  initial(model: ModelInput): Round
-  // round-robin from `state`, starting with `firstSpeaker`; only the new rounds
-  runFrom(model: ModelInput, state: StateInput, firstSpeaker: number): Round[]
-  // the model `shift` produces from `model`
-  applyShift(model: ModelInput, shift: Shift): ModelInput
   // each world's nearest counterpart(s) by d over f, in `worlds` order
   neighbors(model: ModelInput): string[][]
   // run the single segment a ground shift produces, carrying the terminal Sₜ
@@ -87,18 +80,6 @@ function withEngine<T>(model: ModelInput, call: (engine: Engine) => T): T {
 }
 
 const api: EngineApi = {
-  initial(model) {
-    return withEngine(model, (engine) => JSON.parse(engine.initial()) as Round)
-  },
-  runFrom(model, state, firstSpeaker) {
-    return withEngine(
-      model,
-      (engine) => JSON.parse(engine.runFrom(JSON.stringify(state), firstSpeaker)) as Round[],
-    )
-  },
-  applyShift(model, shift) {
-    return JSON.parse(applyShiftWasm(JSON.stringify(model), JSON.stringify(shift))) as ModelInput
-  },
   neighbors(model) {
     return JSON.parse(neighborsWasm(JSON.stringify(model))) as string[][]
   },

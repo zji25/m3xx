@@ -510,7 +510,7 @@ fn carry_drop(prev: &str, flow: Flow, live: &[&str]) -> StateInput {
 }
 
 #[test]
-fn morph_drop_heals_a_ruled_out_counterpart_back_into_the_set() {
+fn morph_drop_revives_a_ruled_out_counterpart_back_into_the_set() {
     let start = carry_drop(SPACED, Flow::Morph, &["1", "3"]);
     assert_eq!(start.public_set, set(&["1", "2"]));
 }
@@ -522,7 +522,7 @@ fn spread_drop_leaves_a_ruled_out_counterpart_out() {
 }
 
 #[test]
-fn morph_drop_of_a_dead_world_does_not_heal() {
+fn morph_drop_of_a_dead_world_does_not_revive() {
     let start = carry_drop(SPACED, Flow::Morph, &["1"]);
     assert_eq!(start.public_set, set(&["1"]));
 }
@@ -545,7 +545,7 @@ const TIED: &str = r#"{
 }"#;
 
 #[test]
-fn morph_drop_heals_tied_survivors_back_into_the_set() {
+fn morph_drop_revives_tied_survivors_back_into_the_set() {
     let shift = Shift::DropWorld { label: s("4"), flow: Flow::Morph };
     let next = apply(&model(TIED), &shift).unwrap();
     assert_eq!(next.prior, prior(&["1/4", "3/8", "3/8"]));
@@ -554,7 +554,7 @@ fn morph_drop_heals_tied_survivors_back_into_the_set() {
 }
 
 #[test]
-fn morph_drop_resume_heals_and_still_agrees() {
+fn morph_drop_resume_revives_and_still_agrees() {
     let engine = m3xx_engine::Engine::new(&model(SPACED)).unwrap();
     let (_, rounds) = engine
         .resume_shifted(

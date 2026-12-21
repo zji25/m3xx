@@ -5,7 +5,8 @@ import { type TargetProfile } from '../../model/target'
 import { parseQ, sub, type FrameInfo, type Round } from '../../model/trace'
 import { gutterTint } from '../../tint'
 import { FONT } from '../../styles'
-import { WorldGraph, layeredLayout, type GraphLink, type GraphNode } from '../WorldGraph'
+import { WorldGraph, type GraphLink, type GraphNode } from '../WorldGraph'
+import { layeredLayout } from '../../lib/graph-layout'
 import { focusRegress } from './world-view/regress'
 
 // the world-relation view: the Kripke picture of a round. worlds are nodes,

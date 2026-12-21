@@ -96,9 +96,9 @@ pub fn carry(
                 .filter(|w| w.as_str() != label)
                 .cloned()
                 .collect();
-            // the heal: a morph drop of a still-live world sends its mass to
+            // the revive: a morph drop of a still-live world sends its mass to
             // its nearest survivor(s), so their information follows — they
-            // return to Sₜ even where an announcement had ruled them out
+            // rejoin Sₜ even where an announcement had ruled them out
             if *flow == Flow::Morph && prev_public_set.iter().any(|w| w == label) {
                 for winner in morph_drop_winners(prev, label) {
                     if !set.contains(&winner) {
@@ -124,7 +124,7 @@ pub fn carry(
 }
 
 /// the survivor(s) nearest `label` by d over f, in the same order `drop_world`
-/// chooses its morph winners, so the healed Sₜ re-admits exactly the worlds
+/// chooses its morph winners, so the revived Sₜ re-admits exactly the worlds
 /// the dropped mass moved to. empty if `label` is not in `prev`
 fn morph_drop_winners(prev: &ModelInput, label: &str) -> Vec<String> {
     let dropped = match prev.worlds.iter().position(|w| w == label) {

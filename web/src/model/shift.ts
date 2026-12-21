@@ -4,11 +4,10 @@
 import type { ModelInput } from './model'
 import type { FrameInfo, Q, Round } from './trace'
 
-// how an update edit (drop, add) moves mass. spread redistributes
-// proportionally, preserving ratios — plain conditioning, within gp; morph
-// moves it between the edited world and its nearest counterpart(s) by d over f
-// — winslett's lossy update, beyond gp. god's declaration of what kind of
-// change happened
+// how an update edit (drop, add) moves mass, god's declaration of what kind of
+// change happened. spread keeps ratios — plain conditioning, within gp; morph
+// sends it to the nearest counterpart(s) by d over f — winslett's lossy update,
+// beyond gp
 export type Flow = 'spread' | 'morph'
 
 // one ground shift the user authors; p stays common across all three
@@ -30,7 +29,7 @@ export interface Segment {
   shifts: Shift[]
   rounds: Round[]
   agreed: boolean
-  // each agent's relation Rᵢ on this segment's model, one per agent
+  // each agent's relation Rᵢ on this segment's model
   frames: FrameInfo[]
 }
 
@@ -39,19 +38,31 @@ function dropFlowPhrase(flow: Flow): string {
   return flow === 'morph' ? 'mass → nearest by f' : 'renormalize survivors'
 }
 
+// the caption for dropping `labels` under `flow` onto terminal Sₜ `publicSet`.
+// a morph drop revives its nearest counterpart into Sₜ, but only when a dropped
+// world was still live; one already ruled out has none to revive
+function dropCaption(labels: string[], flow: Flow, publicSet: string[]): string {
+  const list = labels.join(', ')
+  const removed = labels.length > 1 ? `{${list}}` : list
+  const noun = labels.length > 1 ? 'worlds' : 'world'
+  const revives = flow === 'morph' && labels.some((l) => publicSet.includes(l))
+  const revive = revives ? ', nearest ω rejoins Sₜ' : ''
+  const carries = `−${removed}${revive}; ${dropFlowPhrase(flow)}`
+  return `drop ${noun} ${list} · update, Sₜ carries (${carries})`
+}
+
 // an add flow's source for the new mass, in words
 function addFlowPhrase(flow: Flow): string {
-  return flow === 'morph' ? 'split off nearest by f' : 'scale the rest by 1 − ω'
+  return flow === 'morph' ? 'split off nearest by f' : 'scale the rest by 1 − m'
 }
 
 // one edit, worded in km terms: its revise/update class, what that does to Sₜ,
 // and the flow's effect on p. drop and add are updates (Sₜ carries); reprice is
-// a revise (Sₜ resets to Ω)
-export function describeShift(shift: Shift): string {
+// a revise (Sₜ resets to Ω). `publicSet` is the terminal Sₜ the shift lands on,
+// read to tell whether a morph drop revives a world
+export function describeShift(shift: Shift, publicSet: string[]): string {
   if (shift.kind === 'dropWorld') {
-    // under morph the dropped mass's nearest counterpart returns to Sₜ
-    const heal = shift.flow === 'morph' ? ', nearest returns' : ''
-    return `drop world ${shift.label} · update, Sₜ carries (−${shift.label}${heal}; ${dropFlowPhrase(shift.flow)})`
+    return dropCaption([shift.label], shift.flow, publicSet)
   }
   if (shift.kind === 'reprice') {
     const weights = shift.prior.map(([w, q]) => `${w}: ${q}`).join(', ')
@@ -60,9 +71,10 @@ export function describeShift(shift: Shift): string {
   return `add world ${shift.label} at mass ${shift.mass} · update, Sₜ gains ${shift.label} (${addFlowPhrase(shift.flow)})`
 }
 
-// a whole ground shift: several drops sharing one flow collapse to one "drop
-// worlds …"; any other mix joins its edits
-export function describeShifts(shifts: Shift[]): string {
+// a whole ground shift landing on terminal Sₜ `publicSet`: several drops
+// sharing one flow collapse to one "drop worlds …"; any other mix joins its
+// edits
+export function describeShifts(shifts: Shift[], publicSet: string[]): string {
   const drops = shifts.filter(
     (s): s is Extract<Shift, { kind: 'dropWorld' }> => s.kind === 'dropWorld',
   )
@@ -71,11 +83,9 @@ export function describeShifts(shifts: Shift[]): string {
     shifts.length > 1 &&
     drops.every((s) => s.flow === drops[0].flow)
   ) {
-    const labels = drops.map((s) => s.label).join(', ')
-    const heal = drops[0].flow === 'morph' ? ', nearest returns' : ''
-    return `drop worlds ${labels} · update, Sₜ carries (−{${labels}}${heal}; ${dropFlowPhrase(drops[0].flow)})`
+    return dropCaption(drops.map((s) => s.label), drops[0].flow, publicSet)
   }
-  return shifts.map(describeShift).join('; ')
+  return shifts.map((s) => describeShift(s, publicSet)).join('; ')
 }
 
 // the label for a newly added world. awareness only grows, so a world number

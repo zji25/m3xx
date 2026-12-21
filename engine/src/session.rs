@@ -92,7 +92,7 @@ impl Engine {
 
     /// apply a batch of ground shifts as one segment and run it. each edit is
     /// applied and its carry folded in turn, so the grouping and the carry
-    /// (including a morph drop's heal) live here, not in the caller. returns
+    /// (including a morph drop's revive) live here, not in the caller. returns
     /// the final shifted model (web renders it) and the segment's rounds,
     /// starting with round 0 on the carried Sₜ
     pub fn resume_shifted(

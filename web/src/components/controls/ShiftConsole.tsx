@@ -10,12 +10,13 @@ import { FONT, panelBox, selectedControl, shiftHintSize } from '../../styles'
 import { framesToEdges, layersFromTrue } from '../../model/frame'
 import type { FrameInfo } from '../../model/trace'
 import { Popup } from '../Popup'
-import { WorldGraph, layeredLayout } from '../WorldGraph'
+import { WorldGraph } from '../WorldGraph'
+import { layeredLayout } from '../../lib/graph-layout'
 
 // the panel authors reprice only; drops and adds are made on the chart itself
 export type ShiftKind = 'reprice'
 
-// exact rationals for w and each fⱼ
+// exact rationals for m and each fⱼ
 const addInput: CSSProperties = {
   background: surface,
   color: ink,
@@ -99,7 +100,7 @@ interface Gesture {
   moved: boolean
 }
 
-// a world being authored: anchor, preview spot, mass w, f, the flow drawing
+// a world being authored: anchor, preview spot, mass m, f, the flow drawing
 // that mass, and per agent whether it joins one of their cells or stands alone
 interface AddDraft {
   px: number
@@ -149,7 +150,7 @@ export function ShiftConsole(props: {
   // how each fⱼ is entered when adding a world
   targetProfile: TargetProfile
   addLabel: string
-  // add a world at mass w and f with the given flow, joining the given cell per
+  // add a world at mass m and f with the given flow, joining the given cell per
   // agent (null is a singleton)
   onAdd: (mass: string, target: string[], join: (string | null)[], flow: Flow) => string | null
   available: boolean
@@ -389,7 +390,7 @@ export function ShiftConsole(props: {
     }
   }, [W])
 
-  // the staged w, on the same area scale as the resting circles
+  // the staged m, on the same area scale as the resting circles
   const previewRadius = (mass: string) => {
     const m = parseQ(mass) || 0
     const priors = model.worlds.map((_, i) => parseQ(model.prior[i]))
@@ -615,7 +616,7 @@ export function ShiftConsole(props: {
           }}
         >
           <div style={{ color: ink }}>add world {addLabel}</div>
-          {/* flow for the add: spread scales the rest by 1 − ω (born from
+          {/* flow for the add: spread scales the rest by 1 − m (born from
               everyone); morph splits the mass off its nearest by f */}
           <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span style={{ color: inkDim }}>flow</span>
@@ -635,7 +636,7 @@ export function ShiftConsole(props: {
           <div style={{ display: 'flex', gap: '16px' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ color: inkDim }}>&omega;</span>
+                <span style={{ color: inkDim }}>m</span>
                 <input
                   type="text"
                   value={add.mass}
