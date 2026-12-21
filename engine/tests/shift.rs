@@ -146,6 +146,7 @@ fn morph_drop_terminates_in_agreement_keeping_the_true_world() {
         .unwrap();
     let last = rounds.last().expect("at least one round");
     assert!(last.stable);
+    assert!(last.posteriors.iter().all(|p| !p.is_empty()));
     assert!(last.posteriors.windows(2).all(|p| p[0] == p[1]));
     assert!(last.public_set.contains(&s("1")));
     assert!(!last.public_set.contains(&s("4")));
@@ -404,6 +405,60 @@ fn morph_add_rejects_a_counterpart_that_cannot_spare_its_share() {
     );
 }
 
+#[test]
+fn morph_add_terminates_in_agreement_keeping_the_true_world() {
+    let fine = r#"{
+        "worlds": ["1","2","3","4"],
+        "prior": ["1/4","1/4","1/4","1/4"],
+        "partitions": [
+            [["1","2"],["3","4"]],
+            [["1","3"],["2","4"]]
+        ],
+        "target": [["0"],["3"],["9"],["12"]],
+        "true_world": "1"
+    }"#;
+    let engine = m3xx_engine::Engine::new(&model(fine)).unwrap();
+    let (_, rounds) = engine
+        .resume_shifted(
+            &set(&["1", "2", "3", "4"]),
+            &[Shift::AddWorld {
+                label: s("5"),
+                mass: q("1/8"),
+                flow: Flow::Morph,
+                target: vec![q("10")],
+                join: vec![Some(s("3")), Some(s("3"))],
+            }],
+        )
+        .unwrap();
+    let last = rounds.last().expect("at least one round");
+    assert!(last.stable);
+    assert!(last.posteriors.iter().all(|p| !p.is_empty()));
+    assert!(last.posteriors.windows(2).all(|p| p[0] == p[1]));
+    assert!(last.public_set.contains(&s("1")));
+}
+
+#[test]
+fn morph_add_drifts_from_the_spread_baseline() {
+    let engine = m3xx_engine::Engine::new(&model(SPACED)).unwrap();
+    let agreed = |flow| {
+        let (_, rounds) = engine
+            .resume_shifted(
+                &set(&["1", "2", "3"]),
+                &[Shift::AddWorld {
+                    label: s("4"),
+                    mass: q("1/8"),
+                    flow,
+                    target: vec![q("10")],
+                    join: vec![Some(s("1")), Some(s("1"))],
+                }],
+            )
+            .unwrap();
+        rounds.last().unwrap().posteriors[0].clone()
+    };
+    assert_eq!(agreed(Flow::Spread), vec![q("31/8")]);
+    assert_eq!(agreed(Flow::Morph), vec![q("25/8")]);
+}
+
 fn set(xs: &[&str]) -> Vec<String> {
     xs.iter().map(|x| s(x)).collect()
 }
@@ -478,6 +533,26 @@ fn morph_drop_does_not_duplicate_a_still_live_counterpart() {
     assert_eq!(start.public_set, set(&["1", "2"]));
 }
 
+const TIED: &str = r#"{
+    "worlds": ["1","2","3","4"],
+    "prior": ["1/4","1/4","1/4","1/4"],
+    "partitions": [
+        [["1","2","3","4"]],
+        [["1","2","3","4"]]
+    ],
+    "target": [["0"],["5"],["15"],["10"]],
+    "true_world": "1"
+}"#;
+
+#[test]
+fn morph_drop_heals_tied_survivors_back_into_the_set() {
+    let shift = Shift::DropWorld { label: s("4"), flow: Flow::Morph };
+    let next = apply(&model(TIED), &shift).unwrap();
+    assert_eq!(next.prior, prior(&["1/4", "3/8", "3/8"]));
+    let start = carry(&shift, &model(TIED), &set(&["1", "4"]), &next);
+    assert_eq!(start.public_set, set(&["1", "2", "3"]));
+}
+
 #[test]
 fn morph_drop_resume_heals_and_still_agrees() {
     let engine = m3xx_engine::Engine::new(&model(SPACED)).unwrap();
@@ -490,6 +565,7 @@ fn morph_drop_resume_heals_and_still_agrees() {
     assert_eq!(rounds[0].public_set, set(&["1", "2"]));
     let last = rounds.last().expect("at least one round");
     assert!(last.stable);
+    assert!(last.posteriors.iter().all(|p| !p.is_empty()));
     assert!(last.posteriors.windows(2).all(|p| p[0] == p[1]));
     assert!(last.public_set.contains(&s("1")));
 }
@@ -548,6 +624,7 @@ fn resume_shifted_returns_the_new_model_and_an_agreeing_segment() {
     // the segment runs to a stable, agreed terminal round
     let last = rounds.last().expect("at least one round");
     assert!(last.stable);
+    assert!(last.posteriors.iter().all(|p| !p.is_empty()));
     assert!(last.posteriors.windows(2).all(|p| p[0] == p[1]));
     assert!(!last.public_set.contains(&s("4")));
 }
@@ -570,6 +647,7 @@ fn resume_shifted_folds_a_batch_of_drops_into_one_segment() {
     assert_eq!(rounds[0].public_set, set(&["1", "2"]));
     let last = rounds.last().expect("at least one round");
     assert!(last.stable);
+    assert!(last.posteriors.iter().all(|p| !p.is_empty()));
     assert!(last.posteriors.windows(2).all(|p| p[0] == p[1]));
     assert!(last.public_set.contains(&s("1")));
 }

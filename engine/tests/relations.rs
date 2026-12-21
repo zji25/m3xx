@@ -166,6 +166,28 @@ fn an_empty_relation_is_k() {
     assert_eq!(classes(&input), vec![FrameClass::K]);
 }
 
+#[test]
+fn labels_s5_when_reflexive_and_euclidean() {
+    let input = one_agent_relation(
+        r#"[["1","1"],["2","2"],["3","3"],["1","2"],["2","1"]]"#,
+    );
+    assert_eq!(classes(&input), vec![FrameClass::S5]);
+    let frame = Engine::new(&input).unwrap().frames()[0].frame;
+    assert!(frame.reflexive && frame.euclidean);
+    assert!(frame.symmetric && frame.transitive);
+}
+
+#[test]
+fn labels_k_when_reflexive_and_symmetric_but_intransitive() {
+    let input = one_agent_relation(
+        r#"[["1","1"],["2","2"],["3","3"],["1","2"],["2","1"],["2","3"],["3","2"]]"#,
+    );
+    assert_eq!(classes(&input), vec![FrameClass::K]);
+    let frame = Engine::new(&input).unwrap().frames()[0].frame;
+    assert!(frame.reflexive && frame.symmetric);
+    assert!(!frame.transitive && !frame.euclidean);
+}
+
 // off S5 the guarantees fail, and the run says so
 
 /// agent 1 only ever considers world 1 possible, so it is stuck on f(1) = 1
@@ -189,6 +211,27 @@ fn persistent_disagreement_is_allowed_off_s5() {
     assert_eq!(show(&last.posteriors[0]), ["1/2"]);
     assert_eq!(show(&last.posteriors[1]), ["1"]);
     assert_eq!(last.public_set, labels(&["1", "2"]));
+}
+
+const S4_AGREES: &str = r#"{
+    "worlds": ["1","2","3"],
+    "prior": ["1/3","1/3","1/3"],
+    "partitions": [[["1","2"],["3"]], []],
+    "relations": [null, [["1","1"],["2","2"],["3","3"],["2","1"]]],
+    "target": [["4"],["0"],["8"]],
+    "true_world": "1"
+}"#;
+
+#[test]
+fn an_s4_run_can_converge_to_equal_posteriors() {
+    let input = model(S4_AGREES);
+    assert_eq!(classes(&input)[1], FrameClass::S4);
+    let trace = run(&input).unwrap();
+    assert!(trace.agreed);
+    let last = trace.rounds.last().unwrap();
+    assert!(last.stable);
+    assert!(last.posteriors.iter().all(|p| !p.is_empty()));
+    assert_eq!(last.posteriors[0], last.posteriors[1]);
 }
 
 #[test]
