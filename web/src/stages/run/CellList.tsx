@@ -2,10 +2,12 @@ import { Fragment, type ReactNode } from 'react'
 
 import { heldAt, infoParts, posteriorOn, type InfoPart } from '../../model/frame'
 import type { ModelInput } from '../../model/model'
-import { sub, type FrameInfo, type Q, type Round } from '../../model/trace'
+import type { CoordProfile } from '../../model/target'
+import { sub, type FrameInfo, type Round } from '../../model/trace'
 import { ink, inkMuted } from '../../theme/colors'
 import { panelBox, struck } from '../../theme/styles'
 import { AgentSwatch } from '../../ui/AgentSwatch'
+import { Posterior } from '../../ui/Posterior'
 
 // one piece of an agent's information written out: a cell {ω, …}, or ω→Rᵢ(ω)
 // off S5, with ∅ where the agent considers nothing possible. worlds out of Sₜ
@@ -41,26 +43,6 @@ function PartLabel(props: {
   )
 }
 
-// a whole posterior vector, the coordinates other than the selected one muted,
-// or — where the agent has no posterior
-function Posterior(props: { value: Q[] | null; coord: number }) {
-  const { value, coord } = props
-  if (value === null) return <>—</>
-  if (value.length === 1) return <>{value[0]}</>
-  return (
-    <>
-      <span style={{ color: inkMuted }}>⟨</span>
-      {value.map((q, c) => (
-        <Fragment key={c}>
-          {c > 0 && <span style={{ color: inkMuted }}>,</span>}
-          <span style={{ color: c === coord ? undefined : inkMuted }}>{q}</span>
-        </Fragment>
-      ))}
-      <span style={{ color: inkMuted }}>⟩</span>
-    </>
-  )
-}
-
 // every agent's cells with its posterior in each, a row per agent. an
 // announcement keeps the worlds whose posterior matches it, so this is what
 // rules worlds out. the partitions are common knowledge: focus hides only which
@@ -71,10 +53,11 @@ export function CellList(props: {
   round: Round
   // the whole segment, so each slot fits its widest posterior from the start
   rounds: Round[]
+  coords: CoordProfile[]
   coord: number
   focus: number | null
 }) {
-  const { model, frames, round, rounds, coord, focus } = props
+  const { model, frames, round, rounds, coords, coord, focus } = props
   const publicSet = new Set(round.public_set)
   const inS = (w: string) => publicSet.has(w)
 
@@ -121,7 +104,12 @@ export function CellList(props: {
                         aria-hidden={r !== round}
                         style={{ gridArea: '1 / 1', visibility: r === round ? undefined : 'hidden' }}
                       >
-                        <Posterior value={posteriorOn(part, agent, r, model.worlds)} coord={coord} />
+                        <Posterior
+                          value={posteriorOn(part, agent, r, model.worlds)}
+                          coords={coords}
+                          selected={coord}
+                          tight
+                        />
                       </span>
                     ))}
                   </span>

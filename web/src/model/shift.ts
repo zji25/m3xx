@@ -2,7 +2,7 @@
 // model (Ω, p, every Pᵢ, f) between runs
 
 import type { ModelInput } from './model'
-import { formatVector, type FrameInfo, type Q, type Round } from './trace'
+import type { FrameInfo, Q, Round } from './trace'
 
 // how an update edit (drop, add) moves mass, god's declaration of what kind of
 // change happened. spread keeps ratios — plain conditioning, within gp; morph
@@ -35,13 +35,14 @@ export interface Segment {
   frames: FrameInfo[]
 }
 
-// how a segment ends, in words: the value agreed on, or that there is none
-export function describeOutcome({ rounds, agreed }: Segment): string {
+// how a segment ends: in words, with the value it settles on, or null where
+// the agents disagree
+export function outcomeOf({ rounds, agreed }: Segment): { words: string; value: Q[] | null } {
   const { posteriors } = rounds[rounds.length - 1]
-  if (posteriors.length === 1) return `stable at ${formatVector(posteriors[0])}`
+  if (posteriors.length === 1) return { words: 'stable at', value: posteriors[0] }
   return agreed
-    ? `agents agree on ${formatVector(posteriors[0])}`
-    : 'stable, but the agents disagree'
+    ? { words: 'agents agree on', value: posteriors[0] }
+    : { words: 'stable, but the agents disagree', value: null }
 }
 
 // where the next ground shift can start, in words

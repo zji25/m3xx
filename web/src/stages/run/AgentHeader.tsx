@@ -3,8 +3,10 @@ import { useState } from 'react'
 import { ink, inkMuted, line, surface } from '../../theme/colors'
 import { heldAxioms } from '../../model/frame'
 import { type ModelInput } from '../../model/model'
+import type { TargetProfile } from '../../model/target'
 import { sub, type FrameInfo, type Round } from '../../model/trace'
 import { FONT } from '../../theme/styles'
+import { valueInk } from '../../theme/tint'
 import { AgentSwatch } from '../../ui/AgentSwatch'
 import { SteadyLabel } from '../../ui/SteadyLabel'
 import { ownedBy, povOf } from '../../lens/pov'
@@ -58,37 +60,43 @@ export function AgentHeader(props: {
   model: ModelInput
   frames: FrameInfo[]
   round: Round
+  targetProfile: TargetProfile
   coord: number
   focus: number | null
 }) {
-  const { model, frames, round, coord, focus } = props
+  const { model, frames, round, targetProfile, coord, focus } = props
+  const inkOf = valueInk(targetProfile.coords[coord])
   const numAgents = model.partitions.length
   const agents = model.partitions.map((_, a) => a)
   const pov = povOf(focus)
 
   return (
     <div style={speakerColumns(numAgents)}>
-      {agents.map((a) => (
-        <div key={a} style={{ textAlign: 'center' }}>
-          <div
-            style={{
-              fontSize: `${FONT.label}px`,
-              fontWeight: focus === a ? 'bold' : 'normal',
-              color: focus === null || focus === a ? ink : inkMuted,
-            }}
-          >
-            <AgentSwatch agent={a} numAgents={numAgents} />
-            <SteadyLabel>agent {a + 1}</SteadyLabel>
-          </div>
-          <FrameTag frame={frames[a]} />
-          <Reserve pov={pov} seenBy={ownedBy(a)}>
-            <div style={{ fontSize: `${FONT.label}px` }}>
-              {/* one focused agent needs no index to tell its q apart */}
-              q{focus === null && sub(a + 1)} = {round.posteriors[a][coord] ?? '—'}
+      {agents.map((a) => {
+        const q = round.posteriors[a][coord]
+        return (
+          <div key={a} style={{ textAlign: 'center' }}>
+            <div
+              style={{
+                fontSize: `${FONT.label}px`,
+                fontWeight: focus === a ? 'bold' : 'normal',
+                color: focus === null || focus === a ? ink : inkMuted,
+              }}
+            >
+              <AgentSwatch agent={a} numAgents={numAgents} />
+              <SteadyLabel>agent {a + 1}</SteadyLabel>
             </div>
-          </Reserve>
-        </div>
-      ))}
+            <FrameTag frame={frames[a]} />
+            <Reserve pov={pov} seenBy={ownedBy(a)}>
+              <div style={{ fontSize: `${FONT.label}px` }}>
+                {/* one focused agent needs no index to tell its q apart */}
+                q{focus === null && sub(a + 1)} ={' '}
+                {q === undefined ? '—' : <span style={{ color: inkOf(q) }}>{q}</span>}
+              </div>
+            </Reserve>
+          </div>
+        )
+      })}
     </div>
   )
 }

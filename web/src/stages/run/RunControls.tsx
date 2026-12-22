@@ -145,6 +145,7 @@ export function RunControls(props: {
         frames={frames}
         round={round}
         rounds={segmentRounds}
+        coords={coords}
         coord={coord}
         focus={focus}
       />

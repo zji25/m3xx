@@ -379,6 +379,7 @@ export function RunPage(props: {
             segments={segments}
             seg={state.seg}
             round={state.round}
+            coords={targetProfile.coords}
             onStep={stage === 'shift' ? null : stepRound}
           />
         </>,

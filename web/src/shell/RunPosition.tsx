@@ -1,8 +1,11 @@
 import { ink, inkDim, line } from '../theme/colors'
 import { KEY, useArrowKeys } from '../lib/useKeys'
-import { describeOutcome, type Segment } from '../model/shift'
+import { outcomeOf, type Segment } from '../model/shift'
+import type { CoordProfile } from '../model/target'
+import { formatVector } from '../model/trace'
 import { FONT } from '../theme/styles'
 import { PairHint } from '../ui/KeyHint'
+import { Posterior } from '../ui/Posterior'
 import { topBarPad } from './TopBar'
 
 // a rule the full height of the bar
@@ -25,14 +28,14 @@ export function RunPosition(props: {
   segments: Segment[]
   seg: number
   round: number
+  coords: CoordProfile[]
   // moves along the rounds of every segment; null where the round is fixed
   onStep: ((delta: number) => void) | null
 }) {
-  const { segments, seg, round, onStep } = props
+  const { segments, seg, round, coords, onStep } = props
   const segment = segments[seg]
   const last = segment.rounds.length - 1
-  const outcome =
-    round === last && segment.rounds[last].stable ? describeOutcome(segment) : null
+  const outcome = round === last && segment.rounds[last].stable ? outcomeOf(segment) : null
 
   useArrowKeys(onStep ? { onUp: () => onStep(1), onDown: () => onStep(-1) } : {})
 
@@ -66,10 +69,13 @@ export function RunPosition(props: {
       <Divider />
       {outcome && (
         <span
-          title={outcome}
+          title={[outcome.words, outcome.value && formatVector(outcome.value)]
+            .filter(Boolean)
+            .join(' ')}
           style={{ color: ink, overflow: 'hidden', textOverflow: 'ellipsis' }}
         >
-          {outcome}
+          {outcome.words}{' '}
+          {outcome.value && <Posterior value={outcome.value} coords={coords} />}
         </span>
       )}
     </div>

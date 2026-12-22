@@ -1,4 +1,13 @@
-import { agentColor, ink, inkDim, inkFaint, inkMuted, outS, surfaceRaised } from '../theme/colors'
+import {
+  agentColor,
+  fWellBg,
+  ink,
+  inkDim,
+  inkFaint,
+  inkMuted,
+  outS,
+  surfaceRaised,
+} from '../theme/colors'
 import {
   cellsOfFrame,
   framesToEdges,
@@ -13,7 +22,7 @@ import { readRound } from '../model/reading'
 import type { FocusRegress } from '../model/regress'
 import { type TargetProfile } from '../model/target'
 import { parseQ, sub, type FrameInfo, type Round } from '../model/trace'
-import { fTint } from '../theme/tint'
+import { fTint, valueInk } from '../theme/tint'
 import { FONT } from '../theme/styles'
 import { WorldGraph, type GraphLink, type GraphNode } from './WorldGraph'
 import { groupedLayout } from '../lib/graph-layout'
@@ -236,9 +245,10 @@ function FrameGraph(props: FrameViewProps & Size) {
             y: at ? at.y + nodeR + labelSize * 0.8 : regions[i].labelY,
             alive: heldAt(part).some(inS),
             lit: regions[i]?.lit ?? true,
-            value: posteriorOn(part, focus, round, model.worlds)?.[coord] ?? '—',
+            value: posteriorOn(part, focus, round, model.worlds)?.[coord] ?? null,
           }
         })
+  const inkOf = valueInk(targetProfile.coords[coord])
 
   const caption = [
     `ring = M${sub(round.round)}`,
@@ -305,12 +315,13 @@ function FrameGraph(props: FrameViewProps & Size) {
               y={y + labelSize / 3}
               textAnchor="middle"
               fontSize={labelSize}
-              fill={!alive ? inkMuted : lit ? ink : inkDim}
-              stroke={surfaceRaised}
+              fill={value !== null ? inkOf(value) : alive ? ink : inkMuted}
+              fillOpacity={lit ? 1 : 0.75}
+              stroke={fWellBg}
               strokeWidth={4}
               paintOrder="stroke"
             >
-              {value}
+              {value ?? '—'}
             </text>
           ))}
           <text x={0} y={height - 8} fontSize={FONT.small} fill={inkMuted} xmlSpace="preserve">

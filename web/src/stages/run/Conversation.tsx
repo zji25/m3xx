@@ -1,13 +1,16 @@
+import { Fragment, type ReactNode } from 'react'
+
 import { asSet } from '../../model/model'
 import { successorsOf } from '../../model/frame'
 import { buildTargetProfile, targetClause, type CoordDecl } from '../../model/target'
 import { event, inkMuted, shiftAccent } from '../../theme/colors'
-import { describeOutcome, describeShifts, type Segment } from '../../model/shift'
-import { formatVector, sameVector, sub, type Round } from '../../model/trace'
+import { describeShifts, outcomeOf, type Segment } from '../../model/shift'
+import { formatVector, sameVector, sub, type Q, type Round } from '../../model/trace'
 import { logDetailSize, panelBox } from '../../theme/styles'
 import { ownedBy, povOf } from '../../lens/pov'
 import { Reserve } from '../../lens/Reserve'
 import { AgentSwatch } from '../../ui/AgentSwatch'
+import { Posterior } from '../../ui/Posterior'
 import { PosteriorFormula } from './PosteriorFormula'
 import { speakerColumns } from './columns'
 
@@ -33,6 +36,7 @@ export function Conversation(props: {
   const renderSegment = (seg: Segment, segIdx: number) => {
     const { model, rounds, agreed, shifts } = seg
     const targetProfile = buildTargetProfile(model, coords)
+    const posterior = (q: Q[]) => <Posterior value={q} coords={targetProfile.coords} />
     // a ground shift can reshape f (a drop or add changes its event A or value
     // set); a reprice leaves it as it was. show f's clause when it differs from
     // the previous segment's, and just note it unchanged otherwise
@@ -50,19 +54,28 @@ export function Conversation(props: {
     // why an announcement rules its worlds out: in each removed world the
     // speaker's estimate vector differs from what it announced on some
     // coordinate, grouped by that estimate
-    const ruleOutReason = (r: Round, prev: Round | undefined): string => {
+    const ruleOutReason = (r: Round, prev: Round | undefined): ReactNode => {
       const a = r.announcement!
       if (a.value.length === 0) return `R${sub(a.agent + 1)}(ω*) ∩ Sₜ is empty: nothing to announce`
       if (a.removed.length === 0) return 'nothing new — same estimate across Sₜ'
       if (!prev) return `rules out ${asSet(a.removed)}`
-      const byValue = new Map<string, string[]>()
+      const byValue = new Map<string, { q: Q[] | null; ws: string[] }>()
       a.removed.forEach((w) => {
         const q = prev.world_posteriors[a.agent][model.worlds.indexOf(w)]
-        const key = q ? `estimate ${formatVector(q)}` : 'no estimate'
-        byValue.set(key, [...(byValue.get(key) ?? []), w])
+        const key = formatVector(q ?? [])
+        byValue.set(key, { q, ws: [...(byValue.get(key)?.ws ?? []), w] })
       })
-      const parts = [...byValue].map(([q, ws]) => `${asSet(ws)} (${q} there)`)
-      return `rules out ${parts.join('; ')}`
+      return (
+        <>
+          rules out{' '}
+          {[...byValue].map(([key, { q, ws }], i) => (
+            <Fragment key={key}>
+              {i > 0 && '; '}
+              {asSet(ws)} ({q ? <>estimate {posterior(q)}</> : 'no estimate'} there)
+            </Fragment>
+          ))}
+        </>
+      )
     }
 
     // the listeners who revise after an announcement: each non-speaker whose
@@ -77,25 +90,29 @@ export function Conversation(props: {
         .filter((j) => j !== speaker && !sameVector(prev.posteriors[j], r.posteriors[j]))
         .map((j) => ({
           agent: j,
-          from: formatVector(prev.posteriors[j]),
-          to: formatVector(r.posteriors[j]),
+          from: posterior(prev.posteriors[j]),
+          to: posterior(r.posteriors[j]),
         }))
     }
+
+    const outcome = outcomeOf(seg)
 
     return (
       <div key={segIdx} style={segIdx < segmentIndex ? { marginTop: '8px' } : undefined}>
         {atEnd && last?.stable && (
           <div style={{ fontStyle: 'italic' }}>
-            <div>{describeOutcome(seg)}</div>
+            <div>
+              {outcome.words} {outcome.value && posterior(outcome.value)}
+            </div>
             {(numAgents === 1 || agreed) && (
               <div style={tiny}>
-                {formatVector(last.posteriors[0])} = E[<span style={{ color: event }}>f</span> | Sₜ]
+                {posterior(last.posteriors[0])} = E[<span style={{ color: event }}>f</span> | Sₜ]
                 on Sₜ = {asSet(last.public_set)}
               </div>
             )}
             {numAgents > 1 && agreed && (
               <div style={tiny}>
-                everyone knows {formatVector(last.posteriors[0])}, and knows the others know it —
+                everyone knows {posterior(last.posteriors[0])}, and knows the others know it —
                 common knowledge
               </div>
             )}
@@ -112,7 +129,7 @@ export function Conversation(props: {
                 <div>
                   <AgentSwatch agent={a.agent} numAgents={numAgents} />
                   agent {a.agent + 1}{' '}
-                  {a.value.length === 0 ? 'stays silent' : `announces ${formatVector(a.value)}`}
+                  {a.value.length === 0 ? 'stays silent' : <>announces {posterior(a.value)}</>}
                 </div>
                 <div style={tiny}>{ruleOutReason(r, prev)}</div>
                 {a.removed.length > 0 && <div style={tiny}>Sₜ narrows to {asSet(r.public_set)}</div>}
@@ -150,7 +167,7 @@ export function Conversation(props: {
             <Reserve key={a} pov={pov} seenBy={ownedBy(a)}>
               <div style={tiny}>
                 agent {a + 1} sees {asSet(successorsOf(seg.frames, model.worlds, a, model.true_world))}{' '}
-                → estimate {formatVector(round0.posteriors[a])}
+                → estimate {posterior(round0.posteriors[a])}
               </div>
             </Reserve>
           ))}

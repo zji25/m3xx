@@ -1,20 +1,17 @@
 import type { CSSProperties } from 'react'
 
-import { event, fWellBg, ink, inkMuted, surfaceRaised } from '../theme/colors'
+import { event, fWellBg, ink, inkMuted } from '../theme/colors'
 import type { ModelInput } from '../model/model'
 import type { TargetProfile } from '../model/target'
-import { parseQ, type Round } from '../model/trace'
+import type { Round } from '../model/trace'
 import { panelBox, struck } from '../theme/styles'
-import { fTint } from '../theme/tint'
+import { valueInk } from '../theme/tint'
 import { CoordButton } from './CoordButton'
 
 const cellStyle: CSSProperties = { padding: '1px 18px 1px 0', textAlign: 'left', whiteSpace: 'nowrap' }
 const headStyle: CSSProperties = { ...cellStyle, paddingBottom: '4px', fontWeight: 'normal', color: inkMuted }
 const targetColumn: CSSProperties = { paddingLeft: '8px', paddingRight: '8px', textAlign: 'center' }
 const targetCell: CSSProperties = { ...cellStyle, ...targetColumn }
-
-// the least strength a value is inked at, so a 0 stays readable
-const inkFloor = 0.5
 
 // p(ω) and f(ω) for every world, worlds out of Sₜ struck through. the heads of
 // a vector f pick the coordinate fⱼ the views show
@@ -29,7 +26,7 @@ export function TargetTable(props: {
   const { model, round, targetProfile, coord, focus, onSelectCoord } = props
   const { coords } = targetProfile
   const inS = new Set(round.public_set)
-  const tints = coords.map(({ hue, range }) => fTint(hue, range, surfaceRaised, inkFloor))
+  const inks = coords.map(valueInk)
 
   return (
     <div style={{ ...panelBox, boxSizing: 'border-box', minWidth: 'min-content', padding: '5px 10px' }}>
@@ -61,8 +58,7 @@ export function TargetTable(props: {
               </th>
               <td style={cellStyle}>{model.prior[i]}</td>
               {model.target[i].map((value, c) => (
-                // inked in the hue of this world's graph node under fⱼ
-                <td key={c} style={{ ...targetCell, background: fWellBg, color: tints[c](parseQ(value)) }}>
+                <td key={c} style={{ ...targetCell, background: fWellBg, color: inks[c](value) }}>
                   <span style={struck(inS.has(w))}>{value}</span>
                 </td>
               ))}

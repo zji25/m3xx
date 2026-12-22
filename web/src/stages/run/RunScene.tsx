@@ -51,7 +51,14 @@ export function RunScene(props: {
         }}
       >
         <div style={{ padding: `0 ${panelInset}px 8px` }}>
-          <AgentHeader model={model} frames={frames} round={round} coord={coord} focus={focus} />
+          <AgentHeader
+            model={model}
+            frames={frames}
+            round={round}
+            targetProfile={targetProfile}
+            coord={coord}
+            focus={focus}
+          />
         </div>
         <Conversation
           segments={segments}
