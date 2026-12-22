@@ -18,8 +18,8 @@ use crate::session::StateInput;
 /// how an update edit moves mass:
 /// - spread: redistributes proportionally, preserving ratios (plain
 ///   conditioning)
-/// - morph: moves mass between the edited world and its nearest
-///   counterpart(s) by d over f (winslett update)
+/// - morph: moves mass between the edited world and a counterpart by d over f —
+///   the nearest, or for a drop a chosen one (winslett update)
 ///
 /// part of god's declaration of what kind of change happened
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,6 +39,10 @@ pub enum Shift {
         label: String,
         #[serde(default)]
         flow: Flow,
+        /// for a morph drop, the counterpart its mass goes to — the survivor
+        /// the drag chose. none falls back to the nearest by d over f
+        #[serde(default)]
+        toward: Option<String>,
     },
     /// replace the shared p: (label, weight) pairs covering every world once
     Reprice { prior: Vec<(String, Q)> },
@@ -64,7 +68,9 @@ pub enum Shift {
 /// are raised here
 pub fn apply(input: &ModelInput, shift: &Shift) -> Result<ModelInput, ModelError> {
     match shift {
-        Shift::DropWorld { label, flow } => drop_world(input, label, *flow),
+        Shift::DropWorld { label, flow, toward } => {
+            drop_world(input, label, *flow, toward.as_deref())
+        }
         Shift::Reprice { prior } => reprice(input, prior),
         Shift::AddWorld {
             label,
@@ -90,17 +96,21 @@ pub fn carry(
 ) -> StateInput {
     let public_set = match shift {
         // only shrinks Sₜ, like an "ω is impossible" announcement
-        Shift::DropWorld { label, flow } => {
+        Shift::DropWorld { label, flow, toward } => {
             let mut set: Vec<String> = prev_public_set
                 .iter()
                 .filter(|w| w.as_str() != label)
                 .cloned()
                 .collect();
             // the revive: a morph drop of a still-live world sends its mass to
-            // its nearest survivor(s), so their information follows — they
+            // the survivor(s) it moved to, so their information follows — they
             // rejoin Sₜ even where an announcement had ruled them out
             if *flow == Flow::Morph && prev_public_set.iter().any(|w| w == label) {
-                for winner in morph_drop_winners(prev, label) {
+                let winners = match toward {
+                    Some(w) => vec![w.clone()],
+                    None => morph_drop_winners(prev, label),
+                };
+                for winner in winners {
                     if !set.contains(&winner) {
                         set.push(winner);
                     }
@@ -124,8 +134,8 @@ pub fn carry(
 }
 
 /// the survivor(s) nearest `label` by d over f, in the same order `drop_world`
-/// chooses its morph winners, so the revived Sₜ re-admits exactly the worlds
-/// the dropped mass moved to. empty if `label` is not in `prev`
+/// chooses its morph winners with no chosen target, so the revived Sₜ re-admits
+/// exactly the worlds that drop sends mass to. empty if `label` is not in `prev`
 fn morph_drop_winners(prev: &ModelInput, label: &str) -> Vec<String> {
     let dropped = match prev.worlds.iter().position(|w| w == label) {
         Some(i) => i,
@@ -146,8 +156,15 @@ fn morph_drop_winners(prev: &ModelInput, label: &str) -> Vec<String> {
 }
 
 /// remove `label` and apply `flow` to the surviving prior; drop any cell it
-/// emptied, and leave survivors' f untouched (not renormalized)
-fn drop_world(input: &ModelInput, label: &str, flow: Flow) -> Result<ModelInput, ModelError> {
+/// emptied, and leave survivors' f untouched (not renormalized). a morph drop
+/// sends its mass to `toward` when given, else to the nearest survivor(s) by d
+/// over f
+fn drop_world(
+    input: &ModelInput,
+    label: &str,
+    flow: Flow,
+    toward: Option<&str>,
+) -> Result<ModelInput, ModelError> {
     let dropped = match input.worlds.iter().position(|w| w == label) {
         Some(i) => i,
         None => {
@@ -184,7 +201,15 @@ fn drop_world(input: &ModelInput, label: &str, flow: Flow) -> Result<ModelInput,
         // split the dropped mass equally across tied winners; kept sum +
         // dropped mass = 1 already, so no renormalize
         Flow::Morph => {
-            let winners = nearest(&input.target[dropped], &target);
+            let winners = match toward {
+                Some(chosen) => vec![worlds.iter().position(|w| w == chosen).ok_or_else(
+                    || ModelError::UnknownWorld {
+                        place: "morph target".to_string(),
+                        world: chosen.to_string(),
+                    },
+                )?],
+                None => nearest(&input.target[dropped], &target),
+            };
             let share = dropped_weight / BigRational::from_integer(BigInt::from(winners.len()));
             for &i in &winners {
                 weights[i] += &share;

@@ -33,7 +33,7 @@ const BASE: &str = r#"{
 
 #[test]
 fn drop_world_renormalizes_and_still_validates() {
-    let out = apply(&model(BASE), &Shift::DropWorld { label: s("4"), flow: Flow::Spread }).unwrap();
+    let out = apply(&model(BASE), &Shift::DropWorld { label: s("4"), flow: Flow::Spread, toward: None }).unwrap();
     assert_eq!(out.worlds, vec![s("1"), s("2"), s("3")]);
     assert_eq!(out.prior, prior(&["1/3", "1/3", "1/3"]));
     assert_eq!(
@@ -63,7 +63,7 @@ fn drop_world_removes_emptied_cells() {
                 "true_world": "1"
             }"#,
         ),
-        &Shift::DropWorld { label: s("3"), flow: Flow::Spread },
+        &Shift::DropWorld { label: s("3"), flow: Flow::Spread, toward: None },
     )
     .unwrap();
     assert_eq!(out.worlds, vec![s("1"), s("2")]);
@@ -77,13 +77,13 @@ fn drop_world_removes_emptied_cells() {
 
 #[test]
 fn drop_world_rejects_the_true_world() {
-    let err = apply(&model(BASE), &Shift::DropWorld { label: s("1"), flow: Flow::Spread }).unwrap_err();
+    let err = apply(&model(BASE), &Shift::DropWorld { label: s("1"), flow: Flow::Spread, toward: None }).unwrap_err();
     assert_eq!(err, ModelError::CannotDropTrueWorld(s("1")));
 }
 
 #[test]
 fn drop_world_rejects_unknown_label() {
-    let err = apply(&model(BASE), &Shift::DropWorld { label: s("9"), flow: Flow::Spread }).unwrap_err();
+    let err = apply(&model(BASE), &Shift::DropWorld { label: s("9"), flow: Flow::Spread, toward: None }).unwrap_err();
     assert!(matches!(err, ModelError::UnknownWorld { world, .. } if world == "9"));
 }
 
@@ -91,7 +91,7 @@ fn drop_world_rejects_unknown_label() {
 fn morph_drop_moves_mass_to_the_nearest_survivor() {
     let out = apply(
         &model(BASE),
-        &Shift::DropWorld { label: s("4"), flow: Flow::Morph },
+        &Shift::DropWorld { label: s("4"), flow: Flow::Morph, toward: None },
     )
     .unwrap();
     assert_eq!(out.worlds, vec![s("1"), s("2"), s("3")]);
@@ -115,7 +115,7 @@ fn morph_drop_splits_mass_across_ties() {
                 "true_world": "1"
             }"#,
         ),
-        &Shift::DropWorld { label: s("3"), flow: Flow::Morph },
+        &Shift::DropWorld { label: s("3"), flow: Flow::Morph, toward: None },
     )
     .unwrap();
     assert_eq!(out.worlds, vec![s("1"), s("2")]);
@@ -124,10 +124,52 @@ fn morph_drop_splits_mass_across_ties() {
 }
 
 #[test]
+fn morph_drop_sends_all_mass_to_the_chosen_target_over_a_tie() {
+    let out = apply(
+        &model(TIED),
+        &Shift::DropWorld { label: s("4"), flow: Flow::Morph, toward: Some(s("2")) },
+    )
+    .unwrap();
+    assert_eq!(out.worlds, vec![s("1"), s("2"), s("3")]);
+    assert_eq!(out.prior, prior(&["1/4", "1/2", "1/4"]));
+    assert!(Model::from_input(&out).is_ok());
+}
+
+#[test]
+fn morph_drop_chosen_target_can_differ_from_the_nearest() {
+    let out = apply(
+        &model(TIED),
+        &Shift::DropWorld { label: s("4"), flow: Flow::Morph, toward: Some(s("1")) },
+    )
+    .unwrap();
+    assert_eq!(out.prior, prior(&["1/2", "1/4", "1/4"]));
+}
+
+#[test]
+fn morph_drop_rejects_an_unknown_target() {
+    let err = apply(
+        &model(TIED),
+        &Shift::DropWorld { label: s("4"), flow: Flow::Morph, toward: Some(s("9")) },
+    )
+    .unwrap_err();
+    assert!(matches!(err, ModelError::UnknownWorld { world, .. } if world == "9"));
+}
+
+#[test]
+fn morph_drop_rejects_the_dropped_world_as_its_own_target() {
+    let err = apply(
+        &model(TIED),
+        &Shift::DropWorld { label: s("4"), flow: Flow::Morph, toward: Some(s("4")) },
+    )
+    .unwrap_err();
+    assert!(matches!(err, ModelError::UnknownWorld { world, .. } if world == "4"));
+}
+
+#[test]
 fn morph_drop_keeps_a_valid_prior() {
     let out = apply(
         &model(BASE),
-        &Shift::DropWorld { label: s("4"), flow: Flow::Morph },
+        &Shift::DropWorld { label: s("4"), flow: Flow::Morph, toward: None },
     )
     .unwrap();
     let sum = out.prior.iter().fold(q("0"), |acc, p| Q(acc.0 + &p.0));
@@ -141,7 +183,7 @@ fn morph_drop_terminates_in_agreement_keeping_the_true_world() {
     let (_, rounds) = engine
         .resume_shifted(
             &set(&["1", "2", "3", "4"]),
-            &[Shift::DropWorld { label: s("4"), flow: Flow::Morph }],
+            &[Shift::DropWorld { label: s("4"), flow: Flow::Morph, toward: None }],
         )
         .unwrap();
     let last = rounds.last().expect("at least one round");
@@ -167,7 +209,7 @@ fn morph_drop_drifts_from_the_spread_baseline() {
     let engine = m3xx_engine::Engine::new(&model(coarse)).unwrap();
     let agreed = |flow| {
         let (_, rounds) = engine
-            .resume_shifted(&set(&["1", "2", "3", "4"]), &[Shift::DropWorld { label: s("4"), flow }])
+            .resume_shifted(&set(&["1", "2", "3", "4"]), &[Shift::DropWorld { label: s("4"), flow, toward: None }])
             .unwrap();
         rounds.last().unwrap().posteriors[0].clone()
     };
@@ -465,7 +507,7 @@ fn set(xs: &[&str]) -> Vec<String> {
 
 #[test]
 fn carry_after_drop_removes_the_dropped_label() {
-    let shift = Shift::DropWorld { label: s("3"), flow: Flow::Spread };
+    let shift = Shift::DropWorld { label: s("3"), flow: Flow::Spread, toward: None };
     let next = apply(&model(BASE), &shift).unwrap();
     let start = carry(&shift, &model(BASE), &set(&["1", "3"]), &next);
     assert_eq!(start.round, 0);
@@ -504,7 +546,7 @@ fn carry_after_add_injects_the_new_world() {
 }
 
 fn carry_drop(prev: &str, flow: Flow, live: &[&str]) -> StateInput {
-    let shift = Shift::DropWorld { label: s("3"), flow };
+    let shift = Shift::DropWorld { label: s("3"), flow, toward: None };
     let next = apply(&model(prev), &shift).unwrap();
     carry(&shift, &model(prev), &set(live), &next)
 }
@@ -546,11 +588,19 @@ const TIED: &str = r#"{
 
 #[test]
 fn morph_drop_revives_tied_survivors_back_into_the_set() {
-    let shift = Shift::DropWorld { label: s("4"), flow: Flow::Morph };
+    let shift = Shift::DropWorld { label: s("4"), flow: Flow::Morph, toward: None };
     let next = apply(&model(TIED), &shift).unwrap();
     assert_eq!(next.prior, prior(&["1/4", "3/8", "3/8"]));
     let start = carry(&shift, &model(TIED), &set(&["1", "4"]), &next);
     assert_eq!(start.public_set, set(&["1", "2", "3"]));
+}
+
+#[test]
+fn morph_drop_revives_only_the_chosen_target() {
+    let shift = Shift::DropWorld { label: s("4"), flow: Flow::Morph, toward: Some(s("2")) };
+    let next = apply(&model(TIED), &shift).unwrap();
+    let start = carry(&shift, &model(TIED), &set(&["1", "4"]), &next);
+    assert_eq!(start.public_set, set(&["1", "2"]));
 }
 
 #[test]
@@ -559,7 +609,7 @@ fn morph_drop_resume_revives_and_still_agrees() {
     let (_, rounds) = engine
         .resume_shifted(
             &set(&["1", "3"]),
-            &[Shift::DropWorld { label: s("3"), flow: Flow::Morph }],
+            &[Shift::DropWorld { label: s("3"), flow: Flow::Morph, toward: None }],
         )
         .unwrap();
     assert_eq!(rounds[0].public_set, set(&["1", "2"]));
@@ -574,7 +624,7 @@ fn morph_drop_resume_revives_and_still_agrees() {
 fn carry_always_keeps_the_true_world() {
     // ω* is in a terminal Sₜ; every shift keeps it
     let prev_set = set(&["1", "3"]);
-    let drop = Shift::DropWorld { label: s("3"), flow: Flow::Spread };
+    let drop = Shift::DropWorld { label: s("3"), flow: Flow::Spread, toward: None };
     let reprice = Shift::Reprice {
         prior: vec![
             (s("1"), q("1/2")),
@@ -599,7 +649,7 @@ fn carry_always_keeps_the_true_world() {
 
 #[test]
 fn carried_set_lets_run_from_resume_without_error() {
-    let shift = Shift::DropWorld { label: s("4"), flow: Flow::Spread };
+    let shift = Shift::DropWorld { label: s("4"), flow: Flow::Spread, toward: None };
     let next = apply(&model(BASE), &shift).unwrap();
     let engine = m3xx_engine::Engine::new(&next).unwrap();
     let start = carry(&shift, &model(BASE), &set(&["1", "2", "3", "4"]), &next);
@@ -611,7 +661,7 @@ fn carried_set_lets_run_from_resume_without_error() {
 #[test]
 fn resume_shifted_returns_the_new_model_and_an_agreeing_segment() {
     let engine = m3xx_engine::Engine::new(&model(BASE)).unwrap();
-    let shift = Shift::DropWorld { label: s("4"), flow: Flow::Spread };
+    let shift = Shift::DropWorld { label: s("4"), flow: Flow::Spread, toward: None };
     let (next, rounds) = engine
         .resume_shifted(&set(&["1", "2", "3", "4"]), &[shift])
         .unwrap();
@@ -636,8 +686,8 @@ fn resume_shifted_folds_a_batch_of_drops_into_one_segment() {
         .resume_shifted(
             &set(&["1", "2", "3", "4"]),
             &[
-                Shift::DropWorld { label: s("4"), flow: Flow::Spread },
-                Shift::DropWorld { label: s("3"), flow: Flow::Spread },
+                Shift::DropWorld { label: s("4"), flow: Flow::Spread, toward: None },
+                Shift::DropWorld { label: s("3"), flow: Flow::Spread, toward: None },
             ],
         )
         .unwrap();
@@ -655,12 +705,20 @@ fn resume_shifted_folds_a_batch_of_drops_into_one_segment() {
 #[test]
 fn drop_world_without_flow_defaults_to_spread() {
     let back: Shift = serde_json::from_str(r#"{"kind":"dropWorld","label":"4"}"#).unwrap();
-    assert_eq!(back, Shift::DropWorld { label: s("4"), flow: Flow::Spread });
+    assert_eq!(back, Shift::DropWorld { label: s("4"), flow: Flow::Spread, toward: None });
+}
+
+#[test]
+fn drop_world_reads_a_chosen_morph_target() {
+    let back: Shift =
+        serde_json::from_str(r#"{"kind":"dropWorld","label":"4","flow":"morph","toward":"2"}"#)
+            .unwrap();
+    assert_eq!(back, Shift::DropWorld { label: s("4"), flow: Flow::Morph, toward: Some(s("2")) });
 }
 
 #[test]
 fn drop_world_flow_round_trips_through_json() {
-    let shift = Shift::DropWorld { label: s("4"), flow: Flow::Morph };
+    let shift = Shift::DropWorld { label: s("4"), flow: Flow::Morph, toward: None };
     let json = serde_json::to_string(&shift).unwrap();
     assert!(json.contains(r#""flow":"morph""#));
     assert_eq!(serde_json::from_str::<Shift>(&json).unwrap(), shift);

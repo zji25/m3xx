@@ -433,6 +433,7 @@ fn dropping_a_world_removes_its_relation_pairs() {
         &Shift::DropWorld {
             label: s("3"),
             flow: Default::default(),
+            toward: None,
         },
     )
     .unwrap();
@@ -491,6 +492,7 @@ fn a_shifted_relation_model_still_runs() {
             &[Shift::DropWorld {
                 label: s("3"),
                 flow: Default::default(),
+                toward: None,
             }],
         )
         .unwrap();

@@ -262,9 +262,10 @@ export function RunPage(props: {
     return null
   }
 
-  // drop a single world from the drop chart, staying on its terminal round
-  const dropWorld = (label: string, flow: Flow): string | null =>
-    commitShift([{ kind: 'dropWorld', label, flow }], 'terminal')
+  // drop a single world from the drop chart, staying on its terminal round. a
+  // morph drag carries the counterpart it landed on as `toward`
+  const dropWorld = (label: string, flow: Flow, toward?: string): string | null =>
+    commitShift([{ kind: 'dropWorld', label, flow, ...(toward ? { toward } : {}) }], 'terminal')
 
   // undo the shift that produced segment `seg` and every shift after it, so the
   // run falls back to segment `seg - 1`. `seg = 1` drops all shifts

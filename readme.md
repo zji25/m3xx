@@ -152,10 +152,10 @@ carrying current Sₜ across a shift is a belief update in the sense of Katsuno 
 - drop and add a world are *updates*: the world itself changed, so Sₜ carries across, minus the dropped world or plus the added one
 an update edit also declares a *flow*, god's choice of what kind of change happened:
   - spread: mass redistributes proportionally over the other worlds, preserving their ratios — plain conditioning within GP. a drop renormalizes p over the survivors; an add scales the existing weights by 1 − m
-  - morph: mass follows the single nearest counterpart under a metric d over f — a lossy update beyond GP, so each segment is re-checked to still end in agreement. a drop sends the dropped mass to its nearest surviving counterpart(s), split equally across ties; an add splits the new world's mass off its nearest existing world(s). which worlds take up the mass — and the agreed value — depends on f
+  - morph: mass follows a counterpart under a metric d over f — a lossy update beyond GP, so each segment is re-checked to still end in agreement. a drop sends the dropped mass to a chosen surviving counterpart, or — absent a choice — to the nearest, split equally across ties; an add splits the new world's mass off its nearest existing world(s). which worlds take up the mass — and the agreed value — depends on f
 
 so the possible edits:
-1. drop a world (not ω*): removes the world from Ω and every Pᵢ, drops its f value (f is not renormalized), and carries Sₜ minus that world. under morph, if the dropped world was still live its nearest counterpart returns to Sₜ even where an earlier announcement had ruled it out, since the mass moved there
+1. drop a world (not ω*): removes the world from Ω and every Pᵢ, drops its f value (f is not renormalized), and carries Sₜ minus that world. under morph, if the dropped world was still live the counterpart its mass moved to returns to Sₜ even where an earlier announcement had ruled it out
 2. add a world: appends a new world at mass m ∈ (0, 1), gives it an f vector, places it in each agent's partition (joining an existing cell or forming a singleton), and injects it into the carried Sₜ. under spread existing weights scale by 1 − m to preserve their ratios (reverse bayesianism); under morph the new mass is taken off the nearest existing world(s)
 3. reprice the shared prior p: replaces p with a new common prior over the same Ω and resets Sₜ = Ω
 

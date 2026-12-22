@@ -6,14 +6,16 @@ import type { FrameInfo, Q, Round } from './trace'
 
 // how an update edit (drop, add) moves mass, god's declaration of what kind of
 // change happened. spread keeps ratios — plain conditioning, within gp; morph
-// sends it to the nearest counterpart(s) by d over f — winslett's lossy update,
-// beyond gp
+// sends it to a counterpart by d over f, the nearest or (for a drop) a chosen
+// one — Winslett's lossy update, beyond GP
 export type Flow = 'spread' | 'morph'
 
 // one ground shift the user authors; p stays common across all three
 export type Shift =
-  // drop a world (not ω*); its mass moves per flow
-  | { kind: 'dropWorld'; label: string; flow: Flow }
+  // drop a world (not ω*); its mass moves per flow. toward is the counterpart
+  // a morph drop sends its mass to, the one the drag chose; omit it to fall
+  // back to the nearest by f
+  | { kind: 'dropWorld'; label: string; flow: Flow; toward?: string }
   // replace the shared p: (label, weight) pairs covering every world once
   | { kind: 'reprice'; prior: [string, Q][] }
   // add a world at mass in (0, 1); its mass is drawn per flow. target is the
@@ -33,21 +35,25 @@ export interface Segment {
   frames: FrameInfo[]
 }
 
-// a drop flow's effect on p, in words
-function dropFlowPhrase(flow: Flow): string {
-  return flow === 'morph' ? 'mass → nearest by f' : 'renormalize survivors'
+// a drop flow's effect on p, in words. a morph names the counterpart its mass
+// goes to: the chosen one, else the nearest by f
+function dropFlowPhrase(flow: Flow, toward?: string): string {
+  if (flow !== 'morph') return 'renormalize survivors'
+  return `mass → ${toward ?? 'nearest'} by f`
 }
 
 // the caption for dropping `labels` under `flow` onto terminal Sₜ `publicSet`.
-// a morph drop revives its nearest counterpart into Sₜ, but only when a dropped
-// world was still live; one already ruled out has none to revive
-function dropCaption(labels: string[], flow: Flow, publicSet: string[]): string {
+// a morph drop revives the counterpart its mass moved to into Sₜ, but only when
+// a dropped world was still live; one already ruled out has none to revive.
+// `toward` names that counterpart for a single morph drop
+function dropCaption(labels: string[], flow: Flow, publicSet: string[], toward?: string): string {
   const list = labels.join(', ')
   const removed = labels.length > 1 ? `{${list}}` : list
   const noun = labels.length > 1 ? 'worlds' : 'world'
+  const chosen = labels.length === 1 ? toward : undefined
   const revives = flow === 'morph' && labels.some((l) => publicSet.includes(l))
-  const revive = revives ? ', nearest ω rejoins Sₜ' : ''
-  const carries = `−${removed}${revive}; ${dropFlowPhrase(flow)}`
+  const revive = revives ? `, ${chosen ?? 'nearest ω'} rejoins Sₜ` : ''
+  const carries = `−${removed}${revive}; ${dropFlowPhrase(flow, chosen)}`
   return `drop ${noun} ${list} · update, Sₜ carries (${carries})`
 }
 
@@ -62,7 +68,7 @@ function addFlowPhrase(flow: Flow): string {
 // read to tell whether a morph drop revives a world
 export function describeShift(shift: Shift, publicSet: string[]): string {
   if (shift.kind === 'dropWorld') {
-    return dropCaption([shift.label], shift.flow, publicSet)
+    return dropCaption([shift.label], shift.flow, publicSet, shift.toward)
   }
   if (shift.kind === 'reprice') {
     const weights = shift.prior.map(([w, q]) => `${w}: ${q}`).join(', ')

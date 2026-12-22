@@ -146,7 +146,7 @@ export function ShiftConsole(props: {
   width: number
   // one label list per world, in `model.worlds` order
   neighbors: string[][]
-  onDrop: (label: string, flow: Flow) => string | null
+  onDrop: (label: string, flow: Flow, toward?: string) => string | null
   // how each fⱼ is entered when adding a world
   targetProfile: TargetProfile
   addLabel: string
@@ -369,11 +369,11 @@ export function ShiftConsole(props: {
     ensureLoop()
   }, [model, frames, neighbors, W, ensureLoop])
 
-  const commit = useCallback((label: string, flow: Flow) => {
+  const commit = useCallback((label: string, flow: Flow, toward?: string) => {
     if (committedRef.current) return
     committedRef.current = true
     gestureRef.current = null
-    const err = inputsRef.current.onDrop(label, flow)
+    const err = inputsRef.current.onDrop(label, flow, toward)
     if (err) {
       setDropError(err)
       committedRef.current = false
@@ -476,7 +476,7 @@ export function ShiftConsole(props: {
     // only a drag onto a counterpart can morph
     if (!g.moved) return
     const target = neighborUnder(nodesRef.current, adjacencyRef.current, g.label)
-    if (target) commit(g.label, 'morph')
+    if (target) commit(g.label, 'morph', target)
     // a miss eases the circle back to its resting spot
     ensureLoop()
   }

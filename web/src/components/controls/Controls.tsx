@@ -63,7 +63,7 @@ export function Controls(props: {
   canShift: boolean
   // each world's nearest counterpart labels, for the drop chart's links
   neighbors: string[][] | null
-  onDropWorld: (label: string, flow: Flow) => string | null
+  onDropWorld: (label: string, flow: Flow, toward?: string) => string | null
   addLabel: string
   onAddWorld: (mass: string, target: string[], join: (string | null)[], flow: Flow) => string | null
   shiftConsole: ShiftConsole
