@@ -2,28 +2,27 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { buildTargetProfile } from '../model/target'
 import { EXAMPLES, exampleById } from '../model/examples'
-import { errorInk, surface, surfaceRaised } from '../lib/colors'
+import { errorInk, surface, surfaceRaised } from '../theme/colors'
 import type { ModelInput } from '../model/model'
 import { nextWorldLabel, type Flow, type Segment, type Shift } from '../model/shift'
 import type { Navigate } from '../lib/useRoute'
 import { useEngine, useTrace, type EngineCall, type ShiftResult } from '../model/useEngine'
-import { ExamplePicker } from '../components/ExamplePicker'
-import { StageColumn } from '../components/StageColumn'
-import { StageSummaries } from '../components/StageSummaries'
-import { StageSwitcher } from '../components/StageSwitcher'
-import { TopBar } from '../components/TopBar'
+import { ExamplePicker } from '../shell/ExamplePicker'
+import { RunPosition } from '../shell/RunPosition'
+import { StageColumn } from '../shell/StageColumn'
+import { StageSwitcher } from '../shell/StageSwitcher'
+import { TopBar } from '../shell/TopBar'
 import { framesToEdges } from '../model/frame'
-import { DepthControl } from '../components/lens/DepthControl'
-import { PovPicker } from '../components/lens/PovPicker'
-import { FramePanel } from '../components/scene/FramePanel'
-import { FrameView } from '../components/scene/FrameView'
-import { ModelSheet } from '../components/scene/ModelSheet'
-import { Scene } from '../components/scene/Scene'
-import { leftW, stageWidth } from '../components/scene/world-view/layout'
-import { focusRegress } from '../components/scene/world-view/regress'
-import { Controls } from '../components/controls/Controls'
-import { ShiftConsole, type ShiftKind } from '../components/controls/ShiftConsole'
-import { ShiftLog } from '../components/controls/ShiftLog'
+import { DepthControl } from '../lens/DepthControl'
+import { PovPicker } from '../lens/PovPicker'
+import { AxiomMatrix } from '../stages/setup/AxiomMatrix'
+import { FrameView } from '../stages/setup/FrameView'
+import { ModelSheet } from '../stages/setup/ModelSheet'
+import { RunScene } from '../stages/run/RunScene'
+import { focusRegress } from '../model/regress'
+import { RunControls } from '../stages/run/RunControls'
+import { ShiftConsole, type ShiftKind } from '../stages/shift/ShiftConsole'
+import { ShiftLog } from '../stages/shift/ShiftLog'
 import {
   LINK_KEY,
   canShiftAt,
@@ -194,14 +193,14 @@ export function RunPage(props: {
       : parseAgent(sourceParams[LINK_KEY.agent], example.model.partitions.length)
 
   // the bar's summary is the picked preset, not a recomputed trace
-  const topBar = (tabs?: ReactNode) => (
+  const topBar = (controls?: ReactNode) => (
     <TopBar
       page="run"
       model={example.model}
       coords={example.coords}
       focus={focus}
     >
-      {tabs}
+      {controls}
     </TopBar>
   )
 
@@ -258,6 +257,11 @@ export function RunPage(props: {
         ? withRound(state, withinSeg, segments)
         : withSegment(state, seg, segments, withinSeg)
     navigate('/', toRouteParams(next), { replace: true })
+  }
+
+  const stepRound = (delta: number) => {
+    const next = globalRoundIndex + delta
+    if (next >= 0 && next < axis.total) selectGlobalRound(next)
   }
 
   // click or number-key an agent: enter, switch, or leave the perspective lens
@@ -358,20 +362,27 @@ export function RunPage(props: {
     setRawDraft(err ? { ...draft, error: err } : null)
   }
 
-  const frameWidth = stageWidth(model.partitions.length) + leftW
-
   return (
     // the top bar over one row: the example picker, then the open stage's two
     // columns, each under its part of the lens: how deep on the left, whose
     // eyes on the right
     <>
       {topBar(
-        <StageSwitcher
-          stage={stage}
-          canShift={canShift}
-          segments={segments}
-          onSelect={selectStage}
-        />,
+        <>
+          <StageSwitcher
+            stage={stage}
+            canShift={canShift}
+            segments={segments}
+            onSelect={selectStage}
+          />
+          {/* stepping off the last round would close the shift stage */}
+          <RunPosition
+            segments={segments}
+            seg={state.seg}
+            round={state.round}
+            onStep={stage === 'shift' ? null : stepRound}
+          />
+        </>,
       )}
       <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', alignItems: 'stretch' }}>
         <div style={{ flexShrink: 0, alignSelf: 'flex-start' }}>
@@ -402,14 +413,6 @@ export function RunPage(props: {
             fill={stage === 'setup'}
             style={{ flex: 1, minWidth: '33%' }}
           >
-            <StageSummaries
-              stage={stage}
-              canShift={canShift}
-              segments={segments}
-              seg={state.seg}
-              round={state.round}
-              onSelect={selectStage}
-            />
             {stage === 'setup' && (
               <FrameView
                 model={model}
@@ -422,8 +425,7 @@ export function RunPage(props: {
               />
             )}
             {stage === 'run' && (
-              <Scene
-                frameWidth={frameWidth}
+              <RunScene
                 segments={segments}
                 segmentIndex={state.seg}
                 model={model}
@@ -484,7 +486,7 @@ export function RunPage(props: {
           >
             {stage === 'setup' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <FramePanel frames={segment.frames} focus={focus} />
+                <AxiomMatrix frames={segment.frames} focus={focus} />
                 <ModelSheet
                   model={model}
                   frames={segment.frames}
@@ -497,7 +499,7 @@ export function RunPage(props: {
               </div>
             )}
             {stage === 'run' && (
-              <Controls
+              <RunControls
                 rounds={allRounds}
                 roundIndex={globalRoundIndex}
                 axis={axis}

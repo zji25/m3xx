@@ -1,6 +1,6 @@
 // the run view's state
 
-import { clampRound, exampleById, type Example } from './model/examples'
+import { exampleById, type Example } from './model/examples'
 import { arity, type ModelInput } from './model/model'
 import type { Segment, Shift } from './model/shift'
 import { maxDepthOf, type Round } from './model/trace'
@@ -90,6 +90,11 @@ export function roundAxis(segmentLengths: number[]): RoundAxis {
 // the one place the terminal level maps to common knowledge (∞)
 export function normalizeDepth(depth: number, maxDepth: number): number {
   return depth === Infinity || depth >= maxDepth ? Infinity : depth
+}
+
+function clampRound(round: number, count: number): number {
+  if (!Number.isFinite(round)) return 0
+  return Math.max(0, Math.min(count - 1, round))
 }
 
 // the selected coordinate, clamped into 0..k-1 (0 when absent or out of range)

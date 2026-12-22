@@ -1,6 +1,6 @@
-import { TopBar } from '../components/TopBar'
-import { surfaceRaised } from '../lib/colors'
-import { FONT } from '../styles'
+import { TopBar } from '../shell/TopBar'
+import { surfaceRaised } from '../theme/colors'
+import { FONT } from '../theme/styles'
 
 export function AboutPage() {
   return (

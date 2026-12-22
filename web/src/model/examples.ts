@@ -343,8 +343,3 @@ export const EXAMPLES: Example[] = PRESETS.map(({ model, coords }, i) => {
 export function exampleById(id: string | undefined): Example {
   return EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0]
 }
-
-export function clampRound(round: number, count: number): number {
-  if (!Number.isFinite(round)) return 0
-  return Math.max(0, Math.min(count - 1, round))
-}
