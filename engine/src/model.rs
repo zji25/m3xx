@@ -1,5 +1,5 @@
-//! the model: json input format, and the validated index-based form the
-//! engine works on
+//! the static model: Ω, the common prior p, each agent's partition Pᵢ or
+//! relation Rᵢ, the target f and the true world ω*
 
 use std::collections::HashMap;
 
@@ -13,65 +13,65 @@ use crate::ratio::Q;
 /// the dynamics need at least one agent
 pub const MIN_AGENTS: usize = 1;
 
-/// the model as it arrives from json. worlds are referred to by label.
-/// agents are indexed from 0: index 0 is agent 1 in mathematical notation
+/// the model as it arrives from json, with worlds referred to by label. agents
+/// are indexed from 0: index 0 is agent 1 in mathematical notation
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ModelInput {
     pub worlds: Vec<String>,
-    /// one weight per world, in the same order as `worlds`
+    /// p, one weight per world in `worlds` order. every weight is positive and
+    /// they sum to exactly 1
     pub prior: Vec<Q>,
-    /// one partition per agent; each partition is a list of cells; each cell
-    /// is a list of world labels
+    /// one partition Pᵢ per agent, as a list of cells of world labels. the
+    /// cells are disjoint, nonempty and cover Ω
     pub partitions: Vec<Vec<Vec<String>>>,
-    /// optional per-agent accessibility relations Rᵢ, the general-K layer
-    /// beneath the partitions. entry i is `Some(pairs)` where each pair
-    /// (ω, ω′) reads "at ω, agent i considers ω′ possible", or `None` to keep
-    /// agent i's partition. an agent given a relation ignores its entry in
-    /// `partitions` (give it `[]`); a missing trailing entry is `None`.
-    /// the relation need not be reflexive, symmetric, transitive or serial,
-    /// so off S5 the papers' guarantees are not assumed (see `Frame`)
+    /// optional accessibility relations Rᵢ, the general-K layer beneath the
+    /// partitions. entry i is `Some(pairs)`, where each pair (ω, ω′) reads "at
+    /// ω, agent i considers ω′ possible", or `None` to keep agent i's
+    /// partition. an agent given a relation ignores its entry in `partitions`
+    /// (give it `[]`); a missing trailing entry is `None`
+    ///
+    /// the relation need not be reflexive, symmetric, transitive or serial, so
+    /// off S5 the papers' guarantees are not assumed
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub relations: Vec<Option<Vec<(String, String)>>>,
     /// the target f: Ω → ℚᵏ, one vector per world in `worlds` order, every
     /// vector the same length k ≥ 1 (k = 1 is the scalar f: Ω → ℚ). agents
-    /// announce the conditional expectation of f coordinate by coordinate;
-    /// for a coordinate fⱼ = 1_A the event A is the case fⱼ = 1. announcing
-    /// the whole vector at once and ruling a world out on a mismatch in any
-    /// coordinate is invented for this project. unlike `prior`, f has no
+    /// announce the conditional expectation of f; for a coordinate fⱼ = 1_A
+    /// that is the probability of aumann's event A. unlike p, f has no
     /// positivity or sum constraint
+    ///
+    /// announcing the whole vector at once, and ruling a world out on a
+    /// mismatch in any coordinate, is invented for this project
     pub target: Vec<Vec<Q>>,
     pub true_world: String,
 }
 
-/// the validated model. worlds are indices `0..num_worlds()` into `labels`
+/// the validated model. worlds are indices into `labels`
 #[derive(Clone, Debug, PartialEq)]
 pub struct Model {
     pub labels: Vec<String>,
     pub prior: Vec<BigRational>,
-    /// `cells[agent]` = the cells of a partition agent, in input order (the
-    /// order the trace's `cell_posteriors` follows); `None` for an agent
-    /// given a relation
+    /// the cells of each partition agent, in input order, which
+    /// `cell_posteriors` follows. `None` for an agent given a relation
     pub cells: Vec<Option<Vec<Vec<usize>>>>,
-    /// `successors[agent][world]` = Rᵢ(ω) for every agent, sorted and
-    /// distinct. a partition agent's successors are its cell
+    /// `successors[agent][world]` = Rᵢ(ω), sorted and distinct. for a partition
+    /// agent it is the cell Pᵢ(ω)
     pub successors: Vec<Vec<Vec<usize>>>,
-    /// f(ω) per world, `target[world][coord]`; every vector has length
-    /// `arity()`
+    /// `target[world]` = f(ω), of length `arity()`
     pub target: Vec<Vec<BigRational>>,
     pub true_world: usize,
 }
 
 impl Model {
-    /// checks the input and builds the index-based model. must reject, with
-    /// the matching `ModelError` and checked in this order: no worlds;
-    /// duplicate labels; prior length mismatch; non-positive weights; weights
-    /// not summing to exactly 1; target length mismatch; a target vector of
-    /// length 0; target vectors of unequal length; fewer than
-    /// `MIN_AGENTS` partitions; unknown labels in partitions or true world;
-    /// empty cells; a world listed more than once in one agent's partition
-    /// (same or different cells); a world in no cell of some agent; more
-    /// relations than agents; a relation naming an unknown world. the
-    /// partition checks skip agents given a relation
+    /// checks the input and builds the validated model. rejects, with the
+    /// matching `ModelError` and in this order: no worlds; duplicate labels;
+    /// prior length mismatch; non-positive weights; weights not summing to
+    /// exactly 1; target length mismatch; a target vector of length 0; target
+    /// vectors of unequal length; fewer than `MIN_AGENTS` partitions; unknown
+    /// labels in partitions or true world; empty cells; a world listed more
+    /// than once in one agent's partition (same or different cells); a world in
+    /// no cell of some agent; more relations than agents; a relation naming an
+    /// unknown world. the partition checks skip agents given a relation
     pub fn from_input(input: &ModelInput) -> Result<Self, ModelError> {
         if input.worlds.is_empty() {
             return Err(ModelError::NoWorlds);
@@ -90,13 +90,13 @@ impl Model {
                 got: input.prior.len(),
             });
         }
-        // every world must have strictly positive prior. this is intentional
-        // and stronger than the theorem needs: aumann only requires the join
-        // cells (intersections Pi ∩ Pj) to be nonnull. requiring every world
-        // positive is simpler and buys two things:
-        // - a world that can never be the truth is dropped from S rather than
+        // stronger than the theorem needs: aumann only requires the cells of
+        // the join P₁ ∨ P₂ to be nonnull. requiring every world positive is
+        // simpler and buys two things:
+        // - a world that can never be the truth is dropped from Ω rather than
         //   kept at weight 0
-        // - every posterior denominator p(Pi(ω) ∩ Sₜ) is guaranteed nonzero
+        // - a posterior's denominator is nonzero whenever its Rᵢ(ω) ∩ Sₜ is
+        //   nonempty
         for (label, weight) in input.worlds.iter().zip(&input.prior) {
             if weight.0 <= BigRational::zero() {
                 return Err(ModelError::NonPositiveWeight(label.clone()));
@@ -110,15 +110,14 @@ impl Model {
             return Err(ModelError::PriorSum(sum.to_string()));
         }
 
-        // f takes any rational, so no positivity or sum check. shape only:
-        // one vector per world, all of the same length k ≥ 1
+        // f takes any rational, so only its shape is checked
         if input.target.len() != n {
             return Err(ModelError::TargetLength {
                 expected: n,
                 got: input.target.len(),
             });
         }
-        // n ≥ 1 here, so `target` has a first vector; its length fixes k
+        // n ≥ 1 here, so `target` has a first vector
         let arity = input.target[0].len();
         if arity == 0 {
             return Err(ModelError::TargetEmpty);
@@ -178,8 +177,6 @@ impl Model {
             }
         }
 
-        // `owners[agent][world]` = index of the cell holding `world`, for each
-        // partition agent
         let mut owners: Vec<Option<Vec<usize>>> = vec![None; input.partitions.len()];
         for (agent, partition) in cells.iter().enumerate() {
             let Some(partition) = partition else { continue };
@@ -263,11 +260,10 @@ impl Model {
         self.target[0].len()
     }
 
-    /// Rᵢ(ω), the worlds `agent` considers possible at `world`, ignoring
-    /// announcements: the cell Pᵢ(ω) for a partition agent, which always
-    /// contains `world`. for a relation agent it may be empty and need not
-    /// contain `world`. the successor set (invented name) is what the
-    /// posterior conditions on, once cut down to Sₜ
+    /// Rᵢ(ω), the successor set (invented name): the worlds `agent` considers
+    /// possible at `world`, ignoring announcements. for a partition it is the
+    /// cell Pᵢ(ω), which always contains `world`; for a relation it may be
+    /// empty and need not contain `world`
     pub fn successors(&self, agent: usize, world: usize) -> &[usize] {
         &self.successors[agent][world]
     }
@@ -276,7 +272,7 @@ impl Model {
         worlds.into_iter().map(|&w| self.labels[w].clone()).collect()
     }
 
-    /// the label-based input this model was built from; a shift applies to it
+    /// the model in its input form, which a ground shift rewrites
     pub fn to_input(&self) -> ModelInput {
         let any_relation = self.cells.iter().any(Option::is_none);
         ModelInput {
@@ -309,7 +305,7 @@ impl Model {
         }
     }
 
-    /// `agent`'s successor sets as (ω, ω′) label pairs, in world order
+    /// `agent`'s relation as (ω, ω′) label pairs, in world order
     fn pairs_of(&self, agent: usize) -> Vec<(String, String)> {
         self.successors[agent]
             .iter()
@@ -323,7 +319,7 @@ impl Model {
     }
 }
 
-/// the successor set of each world under a partition: its own cell, sorted
+/// Rᵢ(ω) = Pᵢ(ω) for every world of a partition, each sorted
 fn cell_successors(partition: &[Vec<usize>], n: usize) -> Vec<Vec<usize>> {
     let mut successors = vec![Vec::new(); n];
     for cell in partition {

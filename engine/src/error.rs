@@ -34,7 +34,7 @@ pub enum ModelError {
     UncoveredWorld { agent: usize, world: String },
     #[error("{got} relations for {agents} agents")]
     RelationCount { agents: usize, got: usize },
-    // raised only by ground shifts (`shift::apply`)
+    // raised only by ground shifts
     #[error("cannot drop the true world {0}")]
     CannotDropTrueWorld(String),
     #[error("new world mass {0} must be strictly between 0 and 1")]
@@ -49,7 +49,8 @@ pub enum ModelError {
     JoinLength { expected: usize, got: usize },
 }
 
-/// a resume fails rebuilding the model or running from the carried state
+/// why a run could not resume after a ground shift: the shifted model is
+/// invalid, or the carried state does not fit it
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ShiftError {
     #[error(transparent)]

@@ -1,11 +1,11 @@
-//! a counterpart metric over f: the l1 distance d(f(ω), f(ω′)) = Σⱼ |aⱼ − bⱼ|
-//! on ℚᵏ, and the nearest candidates to a target. stays rational
+//! the counterpart metric d over f, by which a morph shift picks the worlds
+//! that trade mass: the closer their f vectors, the nearer the counterpart
 
 use num_traits::{Signed, Zero};
 
 use crate::ratio::Q;
 
-/// l1 distance over ℚᵏ: Σⱼ |aⱼ − bⱼ|
+/// d(a, b) = Σⱼ |aⱼ − bⱼ|, the l1 distance on ℚᵏ, which stays rational
 pub fn dist(a: &[Q], b: &[Q]) -> Q {
     a.iter()
         .zip(b)
@@ -15,9 +15,9 @@ pub fn dist(a: &[Q], b: &[Q]) -> Q {
         })
 }
 
-/// for each target, the indices of its nearest counterpart(s) among the
-/// *others*: the counterpart graph a morph drop follows, the survivor it
-/// sends mass to. empty only for a single target
+/// the counterpart graph: for each target, the indices of the others nearest to
+/// it by d, every tie kept. a morph drop of that world sends its mass there.
+/// empty only for a single target
 pub fn nearest_links(targets: &[Vec<Q>]) -> Vec<Vec<usize>> {
     (0..targets.len())
         .map(|i| {
@@ -34,8 +34,8 @@ pub fn nearest_links(targets: &[Vec<Q>]) -> Vec<Vec<usize>> {
         .collect()
 }
 
-/// indices of the candidates at minimal l1 distance to `target`, every tie
-/// kept in order; empty when `candidates` is empty
+/// the indices of the candidates nearest to `target` by d, every tie kept, in
+/// order. empty when `candidates` is empty
 pub fn nearest(target: &[Q], candidates: &[Vec<Q>]) -> Vec<usize> {
     let mut best: Option<Q> = None;
     let mut winners: Vec<usize> = Vec::new();

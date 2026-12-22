@@ -1,7 +1,6 @@
-//! a validated model plus entry points for both modes: a full round-robin run,
-//! or one announcement at a time with the speaker chosen by the caller. holds
-//! no history: callers pass the current state in and keep the rounds they get
-//! back
+//! running the dynamics on one validated model: a full round-robin run, or one
+//! announcement at a time with the speaker chosen by the caller. no history is
+//! kept: callers pass the current state in and keep the rounds they get back
 
 use std::collections::BTreeSet;
 
@@ -13,8 +12,8 @@ use crate::model::{Model, ModelInput};
 use crate::shift::{self, Shift};
 use crate::trace::{self, FrameInfo, Round, Trace};
 
-/// the part of a round needed to continue from it. a serialized `Round`
-/// deserializes into this directly, since extra fields are ignored
+/// the part of a round needed to continue from it: t and Sₜ. extra json fields
+/// are ignored, so a serialized `Round` deserializes into this directly
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct StateInput {
     pub round: usize,
@@ -50,7 +49,7 @@ impl Engine {
         trace::frames(&self.model)
     }
 
-    /// default mode: the whole run from round 0, agents alternating
+    /// default mode: the whole round-robin run from round 0
     pub fn run(&self) -> Trace {
         trace::build_trace(&self.model, &engine::run_to_end(&self.model))
     }
@@ -79,7 +78,7 @@ impl Engine {
         ))
     }
 
-    /// finish automatically from `state` in round-robin order, starting with
+    /// finishes the run from `state` in round-robin order, starting with
     /// `first_speaker`. returns only the new rounds
     pub fn run_from(&self, state: &StateInput, first_speaker: usize) -> Result<Vec<Round>, StepError> {
         self.check_agent(first_speaker)?;
@@ -90,11 +89,13 @@ impl Engine {
             .collect())
     }
 
-    /// apply a batch of ground shifts as one segment and run it. each edit is
-    /// applied and its carry folded in turn, so the grouping and the carry
-    /// (including a morph drop's revive) live here, not in the caller. returns
-    /// the final shifted model (web renders it) and the segment's rounds,
-    /// starting with round 0 on the carried Sₜ
+    /// applies a batch of ground shifts and runs the segment (invented name)
+    /// that follows: a fresh run on the shifted model. the shifts apply in
+    /// order, each carrying Sₜ before the next. `prev_public_set` is the Sₜ the
+    /// previous run ended on
+    ///
+    /// returns the shifted model and the segment's rounds, starting with round
+    /// 0 on the carried Sₜ
     pub fn resume_shifted(
         &self,
         prev_public_set: &[String],

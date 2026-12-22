@@ -1,6 +1,6 @@
-//! ground shifts: a rewrite of the shared model (Ω, p, every Pᵢ, f) between
-//! runs. p stays common — a per-agent reprice is example c, not agreement.
-//! Shift and its variants are names invented for this project
+//! ground shifts (invented name): a rewrite of the shared model (Ω, p, every Pᵢ
+//! or Rᵢ, f) between runs, beyond both papers. p stays common to every agent,
+//! since a per-agent reprice is persistent disagreement, not agreement
 
 use std::collections::HashMap;
 
@@ -15,13 +15,13 @@ use crate::model::ModelInput;
 use crate::ratio::Q;
 use crate::session::StateInput;
 
-/// how an update edit moves mass:
-/// - spread: redistributes proportionally, preserving ratios (plain
-///   conditioning)
-/// - morph: moves mass between the edited world and a counterpart by d over f —
-///   the nearest, or for a drop a chosen one (winslett update)
-///
-/// part of god's declaration of what kind of change happened
+/// how an update edit (drop or add) moves mass, part of god's declaration of
+/// what kind of change happened. invented names:
+/// - spread: redistributes proportionally, preserving ratios. this is plain
+///   conditioning, within gp
+/// - morph: moves mass between the edited world and a counterpart by d over f,
+///   the nearest or, for a drop, a chosen one. this is a lossy update
+///   (winslett), beyond gp, so agreement is re-checked rather than assumed
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Flow {
@@ -30,42 +30,41 @@ pub enum Flow {
     Morph,
 }
 
-/// one ground shift: plain data `web` can author and send as json
+/// one edit of the shared model. in json, an object tagged by `kind`:
+/// `dropWorld`, `reprice` or `addWorld`
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Shift {
-    /// drop a world (not ω*); mass redistributes per `flow`
+    /// removes a world other than ω*; its mass moves per `flow`
     DropWorld {
         label: String,
         #[serde(default)]
         flow: Flow,
-        /// for a morph drop, the counterpart its mass goes to — the survivor
-        /// the drag chose. none falls back to the nearest by d over f
+        /// the survivor a morph drop sends the mass to; a spread ignores it.
+        /// `None` is the nearest by d over f, split equally across ties
         #[serde(default)]
         toward: Option<String>,
     },
-    /// replace the shared p: (label, weight) pairs covering every world once
+    /// replaces the shared p: (label, weight) pairs covering every world once
     Reprice { prior: Vec<(String, Q)> },
-    /// add a world at mass `mass` in (0, 1); mass is drawn per `flow`
+    /// adds a world at mass `mass` in (0, 1), drawn from the others per `flow`
     AddWorld {
         label: String,
         mass: Q,
         #[serde(default)]
         flow: Flow,
-        /// `target` is the new world's f vector, which must match the model's
-        /// arity
+        /// the new world's f vector, which must match the model's arity
         target: Vec<Q>,
-        /// `join[agent]` is Some(member) to share that member's cell, or None
-        /// for a new singleton; one entry per agent. for an agent given a
-        /// relation, Some(member) makes the new world a twin of member in Rᵢ
-        /// and None links it only to itself
+        /// one entry per agent: `Some(member)` to share that member's cell,
+        /// `None` for a new singleton. for an agent given a relation,
+        /// `Some(member)` makes the new world a twin of member in Rᵢ and `None`
+        /// links it only to itself
         join: Vec<Option<String>>,
     },
 }
 
-/// apply a shift to a model. pure; the result is validated later by
-/// `Model::from_input` (positivity, sum-to-1), so only shift-specific errors
-/// are raised here
+/// applies a shift to a model. raises only shift-specific errors; the result
+/// must still pass `Model::from_input`, which checks positivity and the sum
 pub fn apply(input: &ModelInput, shift: &Shift) -> Result<ModelInput, ModelError> {
     match shift {
         Shift::DropWorld { label, flow, toward } => {
@@ -82,12 +81,12 @@ pub fn apply(input: &ModelInput, shift: &Shift) -> Result<ModelInput, ModelError
     }
 }
 
-/// the starting Sₜ for the next segment, derived from the km class of the
-/// edit: revise (reprice) resets to Ω, update (drop, add) carries. `prev` is
-/// the pre-shift model (its f locates a morph drop's counterpart), `next` the
-/// shifted one. round resets to 0: each segment is its own run. every branch
-/// keeps ω* (a terminal Sₜ holds it), so the next `run_from` can't hit
-/// `TrueWorldMissing`
+/// the starting Sₜ of the next segment, at round 0. the edit decides it, as
+/// katsuno and mendelzon distinguish: a reprice is a revision, so Sₜ resets to
+/// Ω; drop and add are updates, so Sₜ carries across
+///
+/// `prev` is the model before the shift and `next` the one after. ω* stays in
+/// Sₜ as long as `prev_public_set` contains it, which a finished run guarantees
 pub fn carry(
     shift: &Shift,
     prev: &ModelInput,
@@ -103,8 +102,9 @@ pub fn carry(
                 .cloned()
                 .collect();
             // the revive: a morph drop of a still-live world sends its mass to
-            // the survivor(s) it moved to, so their information follows — they
-            // rejoin Sₜ even where an announcement had ruled them out
+            // a counterpart, so the agents' information follows and the
+            // counterpart rejoins Sₜ even where an announcement had ruled it
+            // out
             if *flow == Flow::Morph && prev_public_set.iter().any(|w| w == label) {
                 let winners = match toward {
                     Some(w) => vec![w.clone()],
@@ -118,9 +118,11 @@ pub fn carry(
             }
             set
         }
-        // old removals aren't justified under the new p; reset to Ω
+        // earlier removals are level sets under the old p, so they are not
+        // sound under the new one
         Shift::Reprice { .. } => next.worlds.clone(),
-        // awareness grew: inject the new world so the meet can reconnect
+        // awareness grew: the new world enters Sₜ, where it can reconnect the
+        // meet
         Shift::AddWorld { label, .. } => {
             let mut set = prev_public_set.to_vec();
             set.push(label.clone());
@@ -133,9 +135,9 @@ pub fn carry(
     }
 }
 
-/// the survivor(s) nearest `label` by d over f, in the same order `drop_world`
-/// chooses its morph winners with no chosen target, so the revived Sₜ re-admits
-/// exactly the worlds that drop sends mass to. empty if `label` is not in `prev`
+/// the counterparts a morph drop of `label` sends mass to when none is chosen.
+/// must match the choice in `drop_world`, so that exactly the worlds that gain
+/// mass are revived. empty if `label` is not in `prev`
 fn morph_drop_winners(prev: &ModelInput, label: &str) -> Vec<String> {
     let dropped = match prev.worlds.iter().position(|w| w == label) {
         Some(i) => i,
@@ -155,10 +157,8 @@ fn morph_drop_winners(prev: &ModelInput, label: &str) -> Vec<String> {
         .collect()
 }
 
-/// remove `label` and apply `flow` to the surviving prior; drop any cell it
-/// emptied, and leave survivors' f untouched (not renormalized). a morph drop
-/// sends its mass to `toward` when given, else to the nearest survivor(s) by d
-/// over f
+/// removes `label` and moves its mass per `flow`. a cell it empties disappears,
+/// and the survivors' f is not renormalized
 fn drop_world(
     input: &ModelInput,
     label: &str,
@@ -177,7 +177,6 @@ fn drop_world(
     if input.true_world == label {
         return Err(ModelError::CannotDropTrueWorld(label.to_string()));
     }
-    // survivors in order, with raw weights
     let mut worlds: Vec<String> = Vec::new();
     let mut weights: Vec<BigRational> = Vec::new();
     let mut target: Vec<Vec<Q>> = Vec::new();
@@ -191,15 +190,13 @@ fn drop_world(
     }
     let dropped_weight = &input.prior[dropped].0;
     let prior = match flow {
-        // kept sum is positive — every weight is, and ω* survives — so the
-        // division is defined
+        // the kept sum is positive: every weight is, and ω* survives
         Flow::Spread => {
             let kept_sum: BigRational =
                 weights.iter().fold(BigRational::zero(), |acc, w| acc + w);
             weights.iter().map(|w| Q(w / &kept_sum)).collect()
         }
-        // split the dropped mass equally across tied winners; kept sum +
-        // dropped mass = 1 already, so no renormalize
+        // kept sum + dropped mass = 1 already, so nothing to renormalize
         Flow::Morph => {
             let winners = match toward {
                 Some(chosen) => vec![worlds.iter().position(|w| w == chosen).ok_or_else(
@@ -254,7 +251,6 @@ fn drop_world(
     })
 }
 
-/// swap in a new shared prior given as (label, weight) pairs
 fn reprice(input: &ModelInput, prior: &[(String, Q)]) -> Result<ModelInput, ModelError> {
     let mut by_label: HashMap<&str, &Q> = HashMap::new();
     for (label, weight) in prior {
@@ -274,7 +270,7 @@ fn reprice(input: &ModelInput, prior: &[(String, Q)]) -> Result<ModelInput, Mode
             got: prior.len(),
         });
     }
-    // no duplicates + all known + equal counts ⇒ exact cover
+    // no duplicates, all known and equal counts make this an exact cover
     let prior = input
         .worlds
         .iter()
@@ -286,10 +282,10 @@ fn reprice(input: &ModelInput, prior: &[(String, Q)]) -> Result<ModelInput, Mode
     })
 }
 
-/// append `label` at `mass`, draw that mass per `flow`, place it per `join`.
-/// spread scales the rest by (1 − mass), preserving ratios; morph takes the
-/// mass off the new world's nearest existing counterpart(s) by d over f,
-/// leaving every other weight untouched
+/// appends `label` at `mass`. spread scales every other weight by 1 − mass,
+/// preserving ratios (reverse bayesianism); morph takes the mass off the new
+/// world's nearest counterparts, split equally across ties, and leaves every
+/// other weight untouched
 fn add_world(
     input: &ModelInput,
     label: &str,
@@ -317,8 +313,7 @@ fn add_world(
             let scale = BigRational::one() - &mass.0;
             input.prior.iter().map(|weight| Q(&weight.0 * &scale)).collect()
         }
-        // split the draw equally across tied winners; one left non-positive
-        // cannot spare its share
+        // a counterpart left without positive weight cannot spare its share
         Flow::Morph => {
             let mut weights: Vec<BigRational> =
                 input.prior.iter().map(|w| w.0.clone()).collect();
@@ -375,9 +370,9 @@ fn add_world(
     })
 }
 
-/// place `label` in one agent's relation: a twin of `member`, linked to and
-/// from exactly what `member` is (and to `member` and itself when `member`
-/// is linked to itself), or only to itself for a new singleton
+/// places `label` in one agent's relation. joining `member` makes it a twin:
+/// linked to and from exactly what `member` is, and to `member` and itself when
+/// `member` is linked to itself
 fn relate_world(
     worlds: &[String],
     pairs: &[(String, String)],
@@ -413,7 +408,6 @@ fn relate_world(
     Ok(pairs)
 }
 
-/// place `label` in one agent's partition: `member`'s cell, or a singleton
 fn place_world(
     partition: &[Vec<String>],
     label: &str,

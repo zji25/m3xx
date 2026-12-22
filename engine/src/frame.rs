@@ -1,36 +1,37 @@
-//! frame properties of an agent's accessibility relation Rᵢ ⊆ Ω × Ω, and the
-//! modal frame class they name. a partition is the S5 case: Rᵢ is an
-//! equivalence and Rᵢ(ω) = Pᵢ(ω)
+//! the frame of an agent's accessibility relation Rᵢ ⊆ Ω × Ω, where ω Rᵢ ω′
+//! reads "at ω, agent i considers ω′ possible"
 
 use serde::{Deserialize, Serialize};
 
-/// the properties of one relation, each is the frame condition of a modal axiom
+/// the properties of one relation, each the frame condition of a modal axiom
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Frame {
     /// T: ω Rᵢ ω for every ω, so what i knows is true
     pub reflexive: bool,
-    /// B: ω Rᵢ ω′ implies ω′ Rᵢ ω
+    /// B: ω Rᵢ ω′ implies ω′ Rᵢ ω, so if φ is true, i knows it considers φ
+    /// possible
     pub symmetric: bool,
-    /// 4: ω Rᵢ ω′ and ω′ Rᵢ ω″ imply ω Rᵢ ω″, positive introspection
+    /// 4: ω Rᵢ ω′ and ω′ Rᵢ ω″ imply ω Rᵢ ω″, positive introspection: i knows
+    /// what it knows
     pub transitive: bool,
-    /// 5: ω Rᵢ ω′ and ω Rᵢ ω″ imply ω′ Rᵢ ω″, negative introspection
+    /// 5: ω Rᵢ ω′ and ω Rᵢ ω″ imply ω′ Rᵢ ω″, negative introspection: i knows
+    /// what it doesn't know
     pub euclidean: bool,
-    /// D: every ω has some ω′ with ω Rᵢ ω′, so the beliefs are consistent
+    /// D: every ω has some ω′ with ω Rᵢ ω′, so what i believes is consistent
     pub serial: bool,
 }
 
-/// the named bundle of properties
+/// the strongest named bundle of properties a relation has
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FrameClass {
-    // strongest first
-    S5, // an equivalence relation (a partition)
-    S4, // reflexive and transitive
-    KD45, // serial, transitive and euclidean (a belief)
+    S5, // T, 4, 5 and B: an equivalence, so Rᵢ(ω) = Pᵢ(ω)
+    S4, // T and 4
+    KD45, // D, 4 and 5: consistent belief, which may be false
     K, // everything else
 }
 
 impl Frame {
-    /// reads the properties off `successors[ω]` = Rᵢ(ω), over `n` worlds
+    /// reads the properties off `successors[ω]` = Rᵢ(ω)
     pub fn of(successors: &[Vec<usize>]) -> Frame {
         let n = successors.len();
         let mut r = vec![vec![false; n]; n];

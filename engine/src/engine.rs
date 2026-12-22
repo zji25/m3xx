@@ -1,7 +1,6 @@
-//! the state of the dynamics and its transitions under public announcements:
-//! posteriors, level sets, announcements, stability and common knowledge.
-//! all functions are pure. who speaks is always an input: protocols such as
-//! round robin, or a user clicking an agent, live outside these functions
+//! the announce-and-revise dynamics on a model: how the public set Sₜ evolves
+//! under announcements, and what the agents believe and commonly know within
+//! it. every function is pure, and who speaks is always an input
 
 use std::collections::{BTreeSet, VecDeque};
 
@@ -14,7 +13,8 @@ use crate::model::Model;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct State {
-    /// Sₜ: worlds not yet ruled out by announcements
+    /// Sₜ: the worlds not yet ruled out by announcements, starting from S₀ = Ω.
+    /// it is public: every agent knows it, and knows that the others know it
     pub public_set: BTreeSet<usize>,
     pub round: usize,
 }
@@ -22,7 +22,8 @@ pub struct State {
 #[derive(Clone, Debug, PartialEq)]
 pub struct RawAnnouncement {
     pub agent: usize,
-    /// the whole vector ⟨E[f₁ | K], …, E[f_k | K]⟩ announced at once
+    /// the speaker's posterior at ω*, the whole vector announced at once. empty
+    /// when it has no posterior there and stays silent
     pub value: Vec<BigRational>,
     pub removed: BTreeSet<usize>,
 }
@@ -47,15 +48,16 @@ pub fn round_robin(previous_speaker: usize, num_agents: usize) -> usize {
     (previous_speaker + 1) % num_agents
 }
 
-/// qi(ω) = E[f | Rᵢ(ω) ∩ Sₜ], the whole vector (one coordinate per fⱼ). for
-/// a partition agent Rᵢ(ω) is the cell Pᵢ(ω), and for a coordinate fⱼ = 1_A
-/// that coordinate is the probability p(A | Pi(ω) ∩ Sₜ). `world` must be in
-/// Sₜ. a partition agent always has a posterior there, since ω ∈ Pᵢ(ω); a
-/// relation agent has none (`None`) when Rᵢ(ω) ∩ Sₜ is empty.
-/// note: aumann's static posterior conditions on Pi(ω) alone, with no Sₜ.
-/// intersecting with Sₜ is intentional and is what makes this the dynamic
-/// (announce-and-revise) version: Sₜ is public, so each agent conditions on
-/// its own information AND on everything the announcements have ruled out
+/// qᵢ,ₜ(ω) = E[f | Rᵢ(ω) ∩ Sₜ]: what `agent` expects f to be at `world`, one
+/// coordinate per fⱼ. for a partition Rᵢ(ω) is the cell Pᵢ(ω), and for a
+/// coordinate fⱼ = 1_A the expectation is the probability p(A | Pᵢ(ω) ∩ Sₜ)
+///
+/// aumann's static posterior conditions on Pᵢ(ω) alone. intersecting with Sₜ is
+/// what makes this the dynamic version: Sₜ is public, so each agent conditions
+/// on its own information and on everything the announcements have ruled out
+///
+/// `world` must be in Sₜ. `None` when Rᵢ(ω) ∩ Sₜ is empty, which cannot happen
+/// for a partition, since ω ∈ Pᵢ(ω)
 pub fn posterior(
     model: &Model,
     state: &State,
@@ -66,9 +68,9 @@ pub fn posterior(
     conditional(model, state, model.successors(agent, world))
 }
 
-/// E[f | worlds ∩ Sₜ] per coordinate = (Σ p·fⱼ) / (Σ p) over worlds ∩ Sₜ, in
-/// one pass: the k numerators share the one denominator p(worlds ∩ Sₜ). `None`
-/// when the set misses Sₜ
+/// E[f | worlds ∩ Sₜ] = (Σ p·f) / (Σ p) over worlds ∩ Sₜ. `None` when that set
+/// is empty, the only way the denominator can be zero, since every world has
+/// positive prior
 fn conditional(model: &Model, state: &State, worlds: &[usize]) -> Option<Vec<BigRational>> {
     let mut weighted = vec![BigRational::zero(); model.arity()];
     let mut total = BigRational::zero();
@@ -81,9 +83,9 @@ fn conditional(model: &Model, state: &State, worlds: &[usize]) -> Option<Vec<Big
     (!total.is_zero()).then(|| weighted.into_iter().map(|sum| sum / &total).collect())
 }
 
-/// qi(ω) of a partition `agent` on each of its cells, indexed like
-/// `model.cells[agent]`, or `None` for cells with no world in Sₜ. empty for a
-/// relation agent (has no cells); see `world_posteriors`
+/// the posterior of a partition `agent` on each of its cells, in the order of
+/// `model.cells[agent]`: `None` for a cell with no world in Sₜ. empty for an
+/// agent given a relation, which has no cells
 pub fn cell_posteriors(
     model: &Model,
     state: &State,
@@ -98,10 +100,8 @@ pub fn cell_posteriors(
     }
 }
 
-/// qi(ω) for every world, indexed by world: `None` for a world outside Sₜ and
-/// for one whose Rᵢ(ω) ∩ Sₜ is empty. worlds with the same successor set
-/// share one computation, so a partition's cell is computed once. `level_set`
-/// and `is_stable` build on this
+/// the posterior of `agent` at every world, indexed by world: `None` for a
+/// world outside Sₜ and for one whose Rᵢ(ω) ∩ Sₜ is empty
 pub fn world_posteriors(
     model: &Model,
     state: &State,
@@ -132,13 +132,13 @@ fn level_set_of(
         .public_set
         .iter()
         .copied()
-        // keeps ω with q_agent(ω) = value as whole vectors, so a mismatch in
-        // any coordinate fⱼ, or no posterior at all, rules ω out
+        // a world with no posterior mismatches too, so it is ruled out
         .filter(|&w| posteriors[w].as_deref() == Some(value))
         .collect()
 }
 
-/// L = { ω in Sₜ : q_agent(ω) = value }, the vector equal on every coordinate
+/// { ω ∈ Sₜ : qᵢ,ₜ(ω) = value }: the worlds where `agent` would announce
+/// exactly `value`. a mismatch in any one coordinate rules a world out
 pub fn level_set(
     model: &Model,
     state: &State,
@@ -148,11 +148,9 @@ pub fn level_set(
     level_set_of(state, &world_posteriors(model, state, agent), value)
 }
 
-/// what `agent` would publicly announce now (its posterior at the true world)
-/// and which worlds of Sₜ that would rule out, without applying it. Sₜ must
-/// contain the true world.
-/// an agent with no posterior at ω* (Rᵢ(ω*) ∩ Sₜ empty) has nothing to
-/// announce: it stays silent, with an empty `value`, and removes nothing
+/// what `agent` would announce now, its posterior at ω*, and which worlds of Sₜ
+/// that would rule out, without applying it. an agent with no posterior at ω*
+/// has nothing to announce, so it removes nothing. ω* must be in Sₜ
 pub fn preview(model: &Model, state: &State, agent: usize) -> RawAnnouncement {
     debug_assert!(state.public_set.contains(&model.true_world));
     let posteriors = world_posteriors(model, state, agent);
@@ -171,9 +169,10 @@ pub fn preview(model: &Model, state: &State, agent: usize) -> RawAnnouncement {
     }
 }
 
-/// `agent` publicly announces its posterior at the true world. returns the
-/// next state (Sₜ minus the removed worlds, round + 1) and the record, which
-/// equals `preview` for the same inputs
+/// `agent` announces its posterior at ω*. returns the state at round t + 1,
+/// with Sₜ₊₁ the level set of the announced value, and the announcement, which
+/// equals `preview` for the same inputs. ω* always survives, since the value
+/// announced is its own
 pub fn announce(model: &Model, state: &State, agent: usize) -> (State, RawAnnouncement) {
     let announcement = preview(model, state, agent);
     let next = State {
@@ -195,14 +194,16 @@ pub fn is_stable(model: &Model, state: &State) -> bool {
     (0..model.num_agents()).all(|agent| preview(model, state, agent).removed.is_empty())
 }
 
-/// the forward cone of `world` within Sₜ: every world ωₖ reached from `world`
-/// by a chain ω₀ = world, …, ωₖ where each step ωₗ₊₁ ∈ Rⱼ(ωₗ) ∩ Sₜ for some
-/// agent j. `world` is always in its own cone
-/// the cone is the reflexive-transitive closure of ⋃ⱼ Rⱼ read from `world`. for
-/// partitions "ωₗ₊₁ ∈ Rⱼ(ωₗ)" is "some agent can't tell them apart", the cone
-/// is symmetric, and it is the meet cell of all the partitions within Sₜ. off
-/// S5 the links are one-way and it is the directed cone, no longer a partition
-/// cell
+/// Mₜ(ω), the common-knowledge component of `world`: every world ωₖ reached
+/// from it by a chain ω₀ = world, …, ωₖ where each step ωₗ₊₁ ∈ Rⱼ(ωₗ) ∩ Sₜ for
+/// some agent j. an event is common knowledge at `world` iff it contains this
+/// set. `world` must be in Sₜ, and is always in its own component
+///
+/// it is the forward cone of `world` under the reflexive-transitive closure of
+/// ⋃ⱼ Rⱼ. for partitions a link means some agent can't tell the two worlds
+/// apart, so the cone is symmetric and is the cell of the meet P₁ ∧ … ∧ Pₙ
+/// within Sₜ. off S5 the links are one-way and the cone is no longer a
+/// partition cell
 pub fn common_knowledge_component(
     model: &Model,
     state: &State,
@@ -257,12 +258,9 @@ pub fn knowledge_depths(
     depth
 }
 
-/// Rᵢ(ω) ∩ Sₜ: `agent`'s successor set at `world` restricted to the public
-/// set — the worlds it still considers possible. `world` must be in Sₜ. for a
-/// partition agent this is the cell, which always contains `world`; for a
-/// relation agent it can be empty and need not contain `world`.
-/// the ∩ Sₜ is the same dynamic convention as `posterior`: Sₜ is public, so
-/// `agent` reads its information within it, not as the static Rᵢ
+/// Kᵢ,ₜ(ω) = Rᵢ(ω) ∩ Sₜ: the worlds `agent` still considers possible at
+/// `world`, which must be in Sₜ. for a partition this always contains `world`;
+/// for a relation it can be empty and need not contain `world`
 pub fn info_cell(model: &Model, state: &State, agent: usize, world: usize) -> BTreeSet<usize> {
     debug_assert!(state.public_set.contains(&world));
     model
@@ -297,10 +295,12 @@ pub fn belief_cells(
     out
 }
 
-/// the steps after `start` under round robin, beginning with `first_speaker`.
-/// `start` itself is not included. there is always at least one announcement.
-/// stop right after an announcement that removed nothing when the resulting
-/// state is stable. must end within num_agents × |Sₜ| announcements
+/// the steps after `start` under round robin, beginning with `first_speaker`;
+/// `start` itself is not included. the run ends at the first announcement that
+/// removes nothing and leaves the state stable, so there is always at least one
+///
+/// it ends within num_agents × |Sₜ| announcements: every removal shrinks Sₜ,
+/// and an unstable state loses a world by the time every agent has spoken once
 pub fn run_from(model: &Model, start: &State, first_speaker: usize) -> Vec<Step> {
     let mut steps = Vec::new();
     let mut state = start.clone();
@@ -321,7 +321,8 @@ pub fn run_from(model: &Model, start: &State, first_speaker: usize) -> Vec<Step>
     }
 }
 
-/// full history starting with round 0, with agent 0 speaking first
+/// the full history: round 0 on S₀ = Ω, then round robin with agent 0 speaking
+/// first
 pub fn run_to_end(model: &Model) -> Vec<Step> {
     let start = initial_state(model);
     let mut steps = vec![Step {

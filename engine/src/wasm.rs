@@ -17,7 +17,7 @@ pub fn run_json(model_json: &str) -> Result<String, JsError> {
     Ok(serde_json::to_string(&trace)?)
 }
 
-/// apply a ground shift to a model, returning the shifted model json
+/// applies a ground shift to a model and returns the shifted model
 #[wasm_bindgen(js_name = applyShift)]
 pub fn apply_shift(model_json: &str, shift_json: &str) -> Result<String, JsError> {
     console_error_panic_hook::set_once();
@@ -26,7 +26,7 @@ pub fn apply_shift(model_json: &str, shift_json: &str) -> Result<String, JsError
     Ok(serde_json::to_string(&shift::apply(&input, &shift)?)?)
 }
 
-/// each world's nearest counterpart(s) as labels, in `worlds` order
+/// each world's nearest counterparts by d over f, as labels in `worlds` order
 #[wasm_bindgen(js_name = neighbors)]
 pub fn neighbors(model_json: &str) -> Result<String, JsError> {
     console_error_panic_hook::set_once();
@@ -38,7 +38,7 @@ pub fn neighbors(model_json: &str) -> Result<String, JsError> {
     Ok(serde_json::to_string(&links)?)
 }
 
-/// the result of a resume: the shifted model plus the new segment's rounds
+/// the shifted model and the segment that runs on it
 #[derive(Serialize)]
 struct Resumed {
     model: ModelInput,
@@ -47,8 +47,8 @@ struct Resumed {
     frames: Vec<FrameInfo>,
 }
 
-/// holds the validated model only. the ui keeps the history and passes the
-/// current round back in; any serialized round works as the state argument
+/// holds one validated model and no history: the caller passes the current
+/// round back in as the state
 #[wasm_bindgen(js_name = Engine)]
 pub struct WasmEngine {
     inner: session::Engine,
@@ -88,9 +88,9 @@ impl WasmEngine {
         Ok(serde_json::to_string(&self.inner.run_from(&state, first_speaker)?)?)
     }
 
-    /// resume after a batch of shifts; prev set is a json array of labels (the
-    /// terminal Sₜ), shifts a json array of edits run as one segment. returns
-    /// `{ model, rounds, agreed }`
+    /// resumes after a batch of ground shifts. takes the Sₜ the previous run
+    /// ended on, as a json array of labels, and a json array of shifts. returns
+    /// `{ model, rounds, agreed, frames }`
     #[wasm_bindgen(js_name = resumeShifted)]
     pub fn resume_shifted(
         &self,
