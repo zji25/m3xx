@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 
 import { event, ink, inkMuted, line, surface } from '../../../theme/colors'
 import { heldAxioms } from '../../../model/frame'
@@ -6,11 +6,12 @@ import { type ModelInput } from '../../../model/model'
 import { sub, type FrameInfo, type Round } from '../../../model/trace'
 import { FONT } from '../../../theme/styles'
 import { AgentSwatch } from '../../../ui/AgentSwatch'
-import { CoordButton } from '../../../ui/CoordButton'
 import { SteadyLabel } from '../../../ui/SteadyLabel'
 import { ownedBy, povOf } from '../../../lens/pov'
 import { Reserve } from '../../../lens/Reserve'
-import { absGlyph, colW, gap, leftW, omegaX, priorGlyphX, rowGap, type Layout } from './layout'
+import type { View } from '../../../runState'
+import { ViewSwitch } from '../ViewSwitch'
+import { colW, gap, leftW, rowGap } from './layout'
 
 // the agent's frame class; hovering lists the axioms it holds
 function FrameTag({ frame }: { frame: FrameInfo }) {
@@ -51,20 +52,20 @@ function FrameTag({ frame }: { frame: FrameInfo }) {
   )
 }
 
-// the grid header: the qᵢ,ₜ definition, the p(ω)/ω/f(ω) glyphs over the left
-// region and gutters, and each agent's name over its posterior qᵢ. focusing an
-// agent hides the other agents' posteriors qⱼ — unannounced, so out of its
-// reach — while each keeps its slot so nothing reflows
+// what the grid and the graph share: the qᵢ,ₜ definition, and each agent's name
+// and frame class over its posterior qᵢ. focusing an agent hides the other
+// agents' posteriors qⱼ — unannounced, so out of its reach — while each keeps
+// its slot so nothing reflows
 export function AgentHeader(props: {
   model: ModelInput
   frames: FrameInfo[]
   round: Round
   coord: number
   focus: number | null
-  layout: Layout
-  onSelectCoord: (c: number) => void
+  view: View
+  onSelectView: (view: View) => void
 }) {
-  const { model, frames, round, coord, focus, layout, onSelectCoord } = props
+  const { model, frames, round, coord, focus, view, onSelectView } = props
   const numAgents = model.partitions.length
   const agents = model.partitions.map((_, a) => a)
   const pov = povOf(focus)
@@ -77,7 +78,7 @@ export function AgentHeader(props: {
 
   return (
     <>
-    <div style={{ marginTop: 6, display: 'flex', justifyContent: 'flex-start' }}>
+    <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 24 }}>
       <div
         style={{
           display: 'grid',
@@ -104,8 +105,9 @@ export function AgentHeader(props: {
           <span style={{ textAlign: 'center', padding: '0 4px' }}>{sigma} p(ω')</span>
         </span>
       </div>
+      <ViewSwitch view={view} onSelect={onSelectView} />
     </div>
-    <div style={{ position: 'relative', marginTop: rowGap / 2 }}>
+    <div style={{ marginTop: rowGap / 2 }}>
       <div
         style={{
           marginLeft: leftW,
@@ -137,21 +139,6 @@ export function AgentHeader(props: {
           </div>
         ))}
       </div>
-      {/* p(ω) over the prior gutter */}
-      {absGlyph(priorGlyphX, <>p(&omega;)</>)}
-      {/* ω over the left label column; f(ω) over its gutter, or each fⱼ of a
-          vector over its own */}
-      {absGlyph(omegaX, <>&omega;</>)}
-      {layout.arity === 1
-        ? absGlyph(layout.fX, <span style={{ color: event }}>f(&omega;)</span>)
-        : Array.from({ length: layout.arity }, (_, c) => (
-            <Fragment key={c}>
-              {absGlyph(
-                layout.fColCenter(c),
-                <CoordButton coord={c} selected={c === coord} onSelect={onSelectCoord} />,
-              )}
-            </Fragment>
-          ))}
     </div>
     </>
   )

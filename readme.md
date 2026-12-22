@@ -132,13 +132,14 @@ the model reads Rᵢ as before, with the successor set Rᵢ(ω) = { ω′ : ω R
 its reflexive-transitive closure (⋃ᵢ Rᵢ)* is *the common knowledge*;  
 Mₜ(ω) is ω's forward cone under it
 - belief about other agent j: the composition (Rᵢ ∘ Rⱼ)(ω) = ⋃_{ω′ ∈ Rᵢ(ω)} Rⱼ(ω′) — for each world ω′ that i considers possible, a candidate for j's info cell Rⱼ(ω′)
-
-an empty Rᵢ(ω) ∩ Sₜ gives agent i no posterior at ω:
-- at another world it mismatches i's announced value and is ruled out; 
-- at ω* itself i has nothing to announce and stays silent (an empty announcement that removes nothing)
+- an empty Rᵢ(ω) ∩ Sₜ gives agent i no posterior at ω:
+  - at another world it mismatches i's announced value and is ruled out; 
+  - at ω* itself i has nothing to announce and stays silent (an empty announcement that removes nothing)
 
 *only S5 guarantees Aumann's agreement and GP's convergence.* relaxing one frame property drops an axiom and kills one guarantee  
-without reflexivity knowledge can be false; without transitivity or euclideanness the speaker need not know its own posterior, so the announcement is god-reported; Aumann agreement and GP convergence are no longer guaranteed, so each segment is re-checked to still end in agreement
+- without reflexivity knowledge can be false 
+- without transitivity or euclideanness the speaker need not know its own posterior, so the announcement is god-reported. 
+  Aumann agreement and GP convergence are no longer guaranteed, so each segment is re-checked to still end in agreement
 
 each Rᵢ is a directed graph on Ω — a Kripke frame
 

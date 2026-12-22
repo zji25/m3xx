@@ -33,7 +33,7 @@ export interface Round {
   belief_cells: string[][][][]
   // knowledge_depths[i][w]: the depth at which world w (model order) enters
   // agent i's knowledge regress at ω*, or null when never. the reached worlds
-  // are common_knowledge
+  // are common_knowledge, off S5 minus ω* when no chain leads back to it
   knowledge_depths: (number | null)[][]
   stable: boolean
   // one per agent: what it would announce next and what that removes
@@ -74,8 +74,9 @@ export function parseQ(q: Q): number {
 }
 
 // a posterior or announcement vector as a readable value: the bare scalar when
-// k = 1, else the tuple ⟨a, b, c⟩
+// k = 1, else the tuple ⟨a, b, c⟩. empty is a silent agent: "—"
 export function formatVector(v: Q[]): string {
+  if (v.length === 0) return '—'
   return v.length === 1 ? v[0] : `⟨${v.join(', ')}⟩`
 }
 

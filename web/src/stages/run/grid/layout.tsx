@@ -249,8 +249,7 @@ export function buildLayout(
   // a thin outline in the agent's hue over the cell fill: one crisp border per
   // piece plus the carved thin connector segments, so a cell (especially a
   // split one) reads as one high-contrast shape. the grid passes `tint`,
-  // `opacity` and `dash` so the outline carries Mₜ (see ckState). Mₜ is a union
-  // of whole cells, so one test per cell suffices
+  // `opacity` and `dash` so the outline carries Mₜ (see ckState)
   const cellCrisp = (
     tint: (agent: number, i0: number) => string = (a) => agentColor(a, numAgents),
     opacity: (agent: number, i0: number) => number = () => 0.8,

@@ -1,6 +1,7 @@
 import { agentColor, fGutterBg, ink, inkFaint, inkMuted, outS, surfaceRaised } from '../../../theme/colors'
 import { type ModelInput } from '../../../model/model'
 import { successorsOf } from '../../../model/frame'
+import { readRound } from '../../../model/reading'
 import { type FocusRegress } from '../../../model/regress'
 import { type TargetProfile } from '../../../model/target'
 import { parseQ, sub, type FrameInfo, type Round } from '../../../model/trace'
@@ -27,29 +28,21 @@ export function WorldGrid(props: {
   const { model, frames, round, targetProfile, focus, layout, regress } = props
   const { numAgents, worldY, top, svgW, svgHeight, fX } = layout
   const arity = targetProfile.coords.length
-  const inS = new Set(round.public_set)
+  const { inS, inM, reached } = readRound(round, regress)
 
-  // Mₜ membership, the common-knowledge cue under focus. for the focused
-  // agent i:
-  //   ω ∈ Mₜ  ⟺  depthOf(ω) ≠ null
-  // i.e. ω is in the common-knowledge component iff i's knowledge regress at
-  // ω* reaches it at some finite depth. with no agent focused inM holds for
-  // every world (treat Mₜ as all)
-  //
-  // Mₜ is a set of worlds, but a union of whole cells:
-  //   Mₜ ⊆ Sₜ,   ω ∈ Mₜ ⟹ Pj(ω) ∩ Sₜ ⊆ Mₜ  for every agent j
-  // so if one world of a cell is in Mₜ, all are, and inM is constant on each
-  // cell; the cue is per cell
-  const inM = (w: string) => regress === null || regress.depthOf(w) !== null
+  // the grid cues Mₜ only under focus; god sees every world at full strength
+  const cued = (w: string) => regress === null || inM(w)
 
-  // a cell's common-knowledge state, from its first row i0:
+  // a cell's common-knowledge state, from its first row i0. Mₜ holds all of
+  // Pⱼ(ω) ∩ Sₜ or none of it, so one state fits a cell; an agent off S5 has no
+  // cells and gets a state per row:
   //   'in'       — in Mₜ: solid column hue
   //   'possible' — outside Mₜ but retaining a world of Sₜ: dashed column hue
   //   'ruled'    — outside Mₜ with no world of Sₜ: dashed grey
   const ckState = (agent: number, i0: number): 'in' | 'possible' | 'ruled' =>
-    inM(model.worlds[i0])
+    cued(model.worlds[i0])
       ? 'in'
-      : successorsOf(frames, model.worlds, agent, model.worlds[i0]).some((w) => inS.has(w))
+      : successorsOf(frames, model.worlds, agent, model.worlds[i0]).some(inS)
       ? 'possible'
       : 'ruled'
 
@@ -123,7 +116,7 @@ export function WorldGrid(props: {
             // apex (control point is twice the apex) stays left of the number
             const ext = Math.max(3, Math.min(hopExtMax, 4 + 2 * rows))
             const cx = spineX + dir * 2 * ext
-            const active = regress.reached.has(s.world)
+            const active = reached(s.world)
             return (
               <path
                 key={`hop-${s.world}`}
@@ -142,7 +135,7 @@ export function WorldGrid(props: {
             const { base, dir } = chainSide
             const spineX = base + dir * nodeOff
             const y = worldY.get(w)!
-            const active = regress.reached.has(w)
+            const active = reached(w)
             const op = active ? 1 : 0.25
             // a null linking agent marks a root (depth-1 info cell); it and
             // its parent are set together in the chain
@@ -197,9 +190,9 @@ export function WorldGrid(props: {
       {/* the common prior p(ω) */}
       {layout.priorGutter()}
       {layout.worldLabels(
-        (w) => (inM(w) ? ink : inkMuted),
+        (w) => (cued(w) ? ink : inkMuted),
         (w) => w + (focus === null && w === model.true_world ? '*' : ''),
-        (w) => struck(inS.has(w)),
+        (w) => struck(inS(w)),
       )}
       {/* cells: the fill is pure posterior — full agent hue, alpha = the
           cell's posterior for A (none when the cell is empty in Sₜ) */}
@@ -225,7 +218,7 @@ export function WorldGrid(props: {
           stroke="none"
         />
       )}
-      {layout.cellLabels((cell) => (cell.some(inM) ? ink : inkMuted))}
+      {layout.cellLabels((cell) => (cell.some(cued) ? ink : inkMuted))}
       {layout.columnsBorder()}
       <rect
         x={layout.fGutterLeft}
@@ -240,7 +233,7 @@ export function WorldGrid(props: {
           {layout.worldLabels(
             (_w, i) => fColorOf(c)(i),
             (_w, i) => model.target[i][c],
-            (w) => struck(inS.has(w)),
+            (w) => struck(inS(w)),
             arity === 1 ? fX : layout.fColCenter(c),
             FONT.tiny,
           )}

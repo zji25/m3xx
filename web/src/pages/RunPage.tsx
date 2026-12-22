@@ -15,8 +15,8 @@ import { TopBar } from '../shell/TopBar'
 import { framesToEdges } from '../model/frame'
 import { DepthControl } from '../lens/DepthControl'
 import { PovPicker } from '../lens/PovPicker'
+import { FrameView } from '../ui/FrameView'
 import { AxiomMatrix } from '../stages/setup/AxiomMatrix'
-import { FrameView } from '../stages/setup/FrameView'
 import { ModelSheet } from '../stages/setup/ModelSheet'
 import { RunScene } from '../stages/run/RunScene'
 import { focusRegress } from '../model/regress'
@@ -37,11 +37,13 @@ import {
   withToggleAgent,
   withDepth,
   withCoord,
+  withView,
   loadSavedRunState,
   saveRunState,
   loadSavedShifts,
   saveShifts,
   type Stage,
+  type View,
 } from '../runState'
 
 const shiftConsoleWidth = 425
@@ -277,6 +279,10 @@ export function RunPage(props: {
     navigate('/', toRouteParams(withCoord(state, c, segment.model)), { replace: true })
   }
 
+  const selectView = (v: View) => {
+    navigate('/', toRouteParams(withView(state, v)), { replace: true })
+  }
+
   // validate and append the segment a ground-shift batch produces, then jump
   // into it: a reprice lands on round 0 (Sₜ resets to Ω), a drop or add on the
   // new terminal round so the chart stays live for the next edit
@@ -438,6 +444,8 @@ export function RunPage(props: {
                 regress={regress}
                 coord={state.coord}
                 onSelectCoord={selectCoord}
+                view={state.view}
+                onSelectView={selectView}
               />
             )}
             {stage === 'shift' && neighbors && (

@@ -1,19 +1,23 @@
-import { agentColor, ink, inkFaint, inkMuted, surfaceRaised } from '../../theme/colors'
-import { type FrameEdge, layersFromTrue } from '../../model/frame'
-import { type ModelInput } from '../../model/model'
-import type { FocusRegress } from '../../model/regress'
-import { type TargetProfile } from '../../model/target'
-import { parseQ, sub, type Round } from '../../model/trace'
-import { gutterTint } from '../../theme/tint'
-import { FONT } from '../../theme/styles'
-import { WorldGraph, type GraphLink, type GraphNode } from '../../ui/WorldGraph'
-import { layeredLayout } from '../../lib/graph-layout'
-import { useSize, type Size } from '../../lib/useSize'
+import { agentColor, ink, inkFaint, inkMuted, surfaceRaised } from '../theme/colors'
+import { type FrameEdge, layersFromTrue } from '../model/frame'
+import { type ModelInput } from '../model/model'
+import { readRound } from '../model/reading'
+import type { FocusRegress } from '../model/regress'
+import { type TargetProfile } from '../model/target'
+import { parseQ, sub, type Round } from '../model/trace'
+import { gutterTint } from '../theme/tint'
+import { FONT } from '../theme/styles'
+import { WorldGraph, type GraphLink, type GraphNode } from './WorldGraph'
+import { layeredLayout } from '../lib/graph-layout'
+import { useSize, type Size } from '../lib/useSize'
 
 // how far the graph grows to fill its pane, and how far it shrinks before the
 // pane scrolls instead
 const maxScale = 1.5
 const minScale = 0.6
+
+// the least height the graph's pane takes
+export const minPaneHeight = 160
 
 interface FrameViewProps {
   model: ModelInput
@@ -40,7 +44,7 @@ interface FrameViewProps {
 export function FrameView(props: FrameViewProps) {
   const [paneRef, size] = useSize<HTMLDivElement>()
   return (
-    <div ref={paneRef} style={{ flex: '1 1 0', minHeight: '160px', overflow: 'auto' }}>
+    <div ref={paneRef} style={{ flex: '1 1 0', minHeight: minPaneHeight, overflow: 'auto' }}>
       {size && <FrameGraph {...props} {...size} />}
     </div>
   )
@@ -49,8 +53,7 @@ export function FrameView(props: FrameViewProps) {
 function FrameGraph(props: FrameViewProps & Size) {
   const { model, edges, round, targetProfile, coord, focus, regress } = props
   const numAgents = model.partitions.length
-  const inS = new Set(round.public_set)
-  const inM = new Set(round.common_knowledge)
+  const { inS, inM, reached, linkLit } = readRound(round, regress)
 
   // layered left-to-right by distance from ω*
   const layer = layersFromTrue(model.worlds, model.true_world, edges)
@@ -89,9 +92,9 @@ function FrameGraph(props: FrameViewProps & Size) {
   // it rides the regress — full at or within the lens depth, dimmed deeper in
   // Mₜ, faint outside Mₜ, and faintest when also out of Sₜ
   const nodeAlpha = (w: string): number => {
-    if (regress === null) return inS.has(w) ? 1 : 0.4
-    if (regress.depthOf(w) === null) return inS.has(w) ? 0.3 : 0.2
-    return regress.reached.has(w) ? 1 : 0.4
+    if (reached(w)) return 1
+    if (regress === null || inM(w)) return 0.4
+    return inS(w) ? 0.3 : 0.2
   }
 
   const nodes: GraphNode[] = model.worlds.map((w) => {
@@ -106,20 +109,10 @@ function FrameGraph(props: FrameViewProps & Size) {
       // from the rest of its info cell
       isTrue: focus === null && w === model.true_world,
       stroke: focus === null && w === model.true_world ? ink : undefined,
-      struck: !inS.has(w),
+      struck: !inS(w),
       alpha: nodeAlpha(w),
     }
   })
-
-  // whether a link lights: in the omniscient view when both worlds are in Sₜ,
-  // under the lens when the link reaches a world in Mₜ and the regress has
-  // opened the link's source by depth k — at depth 1 only the focused agent's
-  // info cell. keying on the source lets a one-way link out of ω* into the info
-  // cell light even when the directed cone leaves ω* out
-  const linkLit = (e: FrameEdge): boolean =>
-    regress === null
-      ? inS.has(e.from) && inS.has(e.to)
-      : regress.depthOf(e.to) !== null && regress.cellDepthOf(e.agent, e.from) <= regress.k
 
   // one link per agent per pair, agent-coloured; an undirected pair is a plain
   // line, a one-way link Rᵢ carries an arrowhead toward `to`. links over one
@@ -178,8 +171,8 @@ function FrameGraph(props: FrameViewProps & Size) {
         const d = regress?.depthOf(n.label) ?? null
         return (
           <>
-            {/* the common-knowledge meet Mₜ at ω*: a ring on each world of it */}
-            {inM.has(n.label) && (
+            {/* a ring on each world of Mₜ */}
+            {inM(n.label) && (
               <circle cx={n.x} cy={n.y} r={nodeR + 4 * s} fill="none" stroke={ink} strokeOpacity={0.5} />
             )}
             {/* the regress depth: at what nesting the focused agent's knowledge
@@ -190,7 +183,7 @@ function FrameGraph(props: FrameViewProps & Size) {
                 y={n.y - nodeR - 1}
                 textAnchor="start"
                 fontSize={Math.max(7, FONT.tiny * s)}
-                fill={regress!.reached.has(n.label) ? ink : inkFaint}
+                fill={reached(n.label) ? ink : inkFaint}
               >
                 {d}
               </text>

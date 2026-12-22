@@ -3,7 +3,7 @@ import { successorsOf } from '../../model/frame'
 import { buildTargetProfile, targetClause, type CoordDecl } from '../../model/target'
 import { event, inkMuted, shiftAccent } from '../../theme/colors'
 import { describeOutcome, describeShifts, type Segment } from '../../model/shift'
-import { formatVector, sameVector, type Round } from '../../model/trace'
+import { formatVector, sameVector, sub, type Round } from '../../model/trace'
 import { logDetailSize, panelBox } from '../../theme/styles'
 import { ownedBy, povOf } from '../../lens/pov'
 import { Reserve } from '../../lens/Reserve'
@@ -56,6 +56,7 @@ export function Conversation(props: {
     // coordinate, grouped by that estimate
     const ruleOutReason = (r: Round, prev: Round | undefined): string => {
       const a = r.announcement!
+      if (a.value.length === 0) return `R${sub(a.agent + 1)}(ω*) ∩ Sₜ is empty: nothing to announce`
       if (a.removed.length === 0) return 'nothing new — same estimate across Sₜ'
       if (!prev) return `rules out ${asSet(a.removed)}`
       const byValue = new Map<string, string[]>()
@@ -119,7 +120,8 @@ export function Conversation(props: {
           return (
             <div key={r.round} style={{ ...columnStyle(a.agent), marginTop: '6px' }}>
               <div>
-                agent {a.agent + 1} announces {formatVector(a.value)}
+                agent {a.agent + 1}{' '}
+                {a.value.length === 0 ? 'stays silent' : `announces ${formatVector(a.value)}`}
               </div>
               <div style={tiny}>{ruleOutReason(r, prev)}</div>
               {a.removed.length > 0 && <div style={tiny}>Sₜ narrows to {asSet(r.public_set)}</div>}

@@ -11,6 +11,11 @@ import { readJson, removeLocal, writeJson } from './lib/storage'
 export const STAGES = ['setup', 'run', 'shift'] as const
 export type Stage = (typeof STAGES)[number]
 
+// how the run stage draws the worlds: Pᵢ as columns of cells, or every Rᵢ as
+// links between worlds
+export const VIEWS = ['grid', 'graph'] as const
+export type View = (typeof VIEWS)[number]
+
 // `round` is within segment `seg`. `agent` is null for god's view; `depth` is
 // Infinity for common knowledge (∞), a finite k for a lens depth below the
 // terminal level. `coord` is the coordinate of f: Ω → ℚᵏ the scene shows in
@@ -23,6 +28,7 @@ export interface RunState {
   agent: number | null
   depth: number
   coord: number
+  view: View
 }
 
 // the letter each part of the view goes by in a link
@@ -34,6 +40,7 @@ export const LINK_KEY = {
   agent: 'a',
   depth: 'd',
   coord: 'c',
+  view: 'v',
 } as const satisfies Record<keyof RunState, string>
 
 const STORAGE_KEY = 'm3xx:run'
@@ -143,6 +150,10 @@ function parseStage(raw: unknown): Stage {
   return STAGES.find((s) => s === raw) ?? 'run'
 }
 
+function parseView(raw: unknown): View {
+  return VIEWS.find((v) => v === raw) ?? 'grid'
+}
+
 // read the state out of a link, clamped against the segments
 export function parseRunState(
   params: Record<string, string>,
@@ -156,7 +167,8 @@ export function parseRunState(
   const depth = parseDepth(params[LINK_KEY.depth], agent, segment.rounds[round])
   const coord = clampCoord(params[LINK_KEY.coord], arity(segment.model))
   const stage = clampStage(parseStage(params[LINK_KEY.stage]), segments, seg, round)
-  return { ex, stage, seg, round, agent, depth, coord }
+  const view = parseView(params[LINK_KEY.view])
+  return { ex, stage, seg, round, agent, depth, coord, view }
 }
 
 // the minimal param map for the url, leaving out parts at their default
@@ -172,11 +184,13 @@ export function toRouteParams(state: RunState): Record<string, string> {
     if (state.depth !== Infinity) params[LINK_KEY.depth] = String(state.depth)
   }
   if (state.coord > 0) params[LINK_KEY.coord] = String(state.coord + 1)
+  if (state.view !== 'grid') params[LINK_KEY.view] = state.view
   return params
 }
 
-// change example: start over, but never unfocus. a fresh run has nothing to
-// shift yet, so the shift stage falls back to the run stage
+// change example: start over, but never unfocus, and keep the grid or graph. a
+// fresh run has nothing to shift yet, so the shift stage falls back to the run
+// stage
 export function withExample(state: RunState, nextExample: Example): RunState {
   const numAgents = nextExample.model.partitions.length
   return {
@@ -187,6 +201,7 @@ export function withExample(state: RunState, nextExample: Example): RunState {
     agent: state.agent === null ? null : Math.min(state.agent, numAgents - 1),
     depth: Infinity,
     coord: 0,
+    view: state.view,
   }
 }
 
@@ -199,6 +214,10 @@ export function withStage(state: RunState, stage: Stage, segments: Segment[]): R
 export function withCoord(state: RunState, coord: number, model: ModelInput): RunState {
   const k = arity(model)
   return { ...state, coord: Math.max(0, Math.min(k - 1, coord)) }
+}
+
+export function withView(state: RunState, view: View): RunState {
+  return { ...state, view }
 }
 
 // jump to a segment and within-segment round, keeping focus and promoting
@@ -279,6 +298,7 @@ export function loadSavedRunState(): RunState | null {
     agent?: unknown
     depth?: unknown
     coord?: unknown
+    view?: unknown
   }>(STORAGE_KEY)
   if (value === null) return null
   if (typeof value.ex !== 'string' || typeof value.round !== 'number') return null
@@ -286,7 +306,16 @@ export function loadSavedRunState(): RunState | null {
   const agent = typeof value.agent === 'number' ? value.agent : null
   const depth = typeof value.depth === 'number' ? value.depth : Infinity
   const coord = typeof value.coord === 'number' ? value.coord : 0
-  return { ex: value.ex, stage: parseStage(value.stage), seg, round: value.round, agent, depth, coord }
+  return {
+    ex: value.ex,
+    stage: parseStage(value.stage),
+    seg,
+    round: value.round,
+    agent,
+    depth,
+    coord,
+    view: parseView(value.view),
+  }
 }
 
 // the authored ground shifts for the current example, so a reload restores the
