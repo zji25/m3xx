@@ -1,33 +1,28 @@
-import { agentColor, fGutterBg, ink, inkFaint, inkMuted, outS, surfaceRaised } from '../../../theme/colors'
+import { agentColor, ink, inkFaint, inkMuted, outS } from '../../../theme/colors'
 import { type ModelInput } from '../../../model/model'
 import { successorsOf } from '../../../model/frame'
 import { readRound } from '../../../model/reading'
 import { type FocusRegress } from '../../../model/regress'
-import { type TargetProfile } from '../../../model/target'
-import { parseQ, sub, type FrameInfo, type Round } from '../../../model/trace'
-import { gutterTint } from '../../../theme/tint'
+import { sub, type FrameInfo, type Round } from '../../../model/trace'
 import { FONT, struck } from '../../../theme/styles'
-import { colW, colX, gap, rowGap, vPad, type Layout } from './layout'
+import { colW, colX, gap, rowGap, type Layout } from './layout'
 
 // the world grid: the prior gutter p(ω), the ω labels, and each partition as
 // cells filled by the selected coordinate's posterior (stronger hue = higher
-// E[fⱼ]), worlds out of Sₜ struck, the common-knowledge Mₜ cue on the cell
-// outlines, and each world's value f(ω) — every coordinate, each in its own
-// hue — in the gutter on the right. with no agent focused this is the
-// omniscient view: ω* is marked and banded. focusing an agent drops the mark
-// and rides its knowledge regress in the gutter beside its column
+// E[fⱼ]), worlds out of Sₜ struck, and the common-knowledge Mₜ cue on the cell
+// outlines. with no agent focused this is the omniscient view: ω* is marked and
+// banded. focusing an agent drops the mark and rides its knowledge regress in
+// the gutter beside its column
 export function WorldGrid(props: {
   model: ModelInput
   frames: FrameInfo[]
   round: Round
-  targetProfile: TargetProfile
   focus: number | null
   layout: Layout
   regress: FocusRegress | null
 }) {
-  const { model, frames, round, targetProfile, focus, layout, regress } = props
-  const { numAgents, worldY, top, svgW, svgHeight, fX } = layout
-  const arity = targetProfile.coords.length
+  const { model, frames, round, focus, layout, regress } = props
+  const { numAgents, worldY, top, svgW, svgHeight } = layout
   const { inS, inM, reached } = readRound(round, regress)
 
   // the grid cues Mₜ only under focus; god sees every world at full strength
@@ -45,13 +40,6 @@ export function WorldGrid(props: {
       : successorsOf(frames, model.worlds, agent, model.worlds[i0]).some(inS)
       ? 'possible'
       : 'ruled'
-
-  // each f(ω) coloured by its coordinate's hue scheme
-  const fColorOf = (c: number) => {
-    const { range, hue } = targetProfile.coords[c]
-    const tint = gutterTint(hue, range, surfaceRaised)
-    return (i: number) => tint(parseQ(model.target[i][c]))
-  }
 
   // the regress chain lives in the gap next to the focused column: the gap on
   // its right for most agents, the gap on its left when it is the last column,
@@ -220,25 +208,6 @@ export function WorldGrid(props: {
       )}
       {layout.cellLabels((cell) => (cell.some(cued) ? ink : inkMuted))}
       {layout.columnsBorder()}
-      <rect
-        x={layout.fGutterLeft}
-        y={vPad + 0.5}
-        width={layout.fGutterWidth}
-        height={svgHeight - 2 * vPad - 1}
-        fill={fGutterBg}
-        stroke="none"
-      />
-      {Array.from({ length: arity }, (_, c) => (
-        <g key={`fcol-${c}`}>
-          {layout.worldLabels(
-            (_w, i) => fColorOf(c)(i),
-            (_w, i) => model.target[i][c],
-            (w) => struck(inS(w)),
-            arity === 1 ? fX : layout.fColCenter(c),
-            FONT.tiny,
-          )}
-        </g>
-      ))}
     </svg>
   )
 }

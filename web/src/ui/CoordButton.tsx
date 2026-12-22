@@ -1,5 +1,6 @@
 import { accent, surface } from '../theme/colors'
 import { sub } from '../model/trace'
+import { SteadyLabel } from './SteadyLabel'
 
 // names a coordinate fⱼ of a vector target and selects it as the one the views
 // tint by
@@ -31,7 +32,7 @@ export function CoordButton(props: {
         opacity: selected ? 1 : 0.7,
       }}
     >
-      f{sub(coord + 1)}
+      <SteadyLabel>f{sub(coord + 1)}</SteadyLabel>
     </button>
   )
 }

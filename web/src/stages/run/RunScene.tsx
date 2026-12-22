@@ -21,12 +21,11 @@ export function RunScene(props: {
   focus: number | null
   regress: FocusRegress | null
   coord: number
-  onSelectCoord: (c: number) => void
   view: View
   onSelectView: (view: View) => void
 }) {
   const { segments, segmentIndex, model, frames, targetProfile, coords } = props
-  const { round, currentIndex, focus, regress, coord, onSelectCoord, view, onSelectView } = props
+  const { round, currentIndex, focus, regress, coord, view, onSelectView } = props
 
   return (
     <div style={{ width: gridWidth(model.partitions.length) + leftW }}>
@@ -38,7 +37,6 @@ export function RunScene(props: {
         coord={coord}
         focus={focus}
         regress={regress}
-        onSelectCoord={onSelectCoord}
         view={view}
         onSelectView={onSelectView}
       />

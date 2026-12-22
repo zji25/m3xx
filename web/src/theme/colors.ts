@@ -9,9 +9,9 @@ export const surface = '#1a1a1a' // page background (see cssTheme / index.css)
 export const surfaceRaised = '#202020' // a bit lighter, under the main scene
 export const line = '#333333' // decorative frames
 
-// the f(ω) gutter's well, darker than the scene so a value blended to the
+// the well f(ω) is written on, darker than the scene so a value blended to the
 // scene background still shows
-export const fGutterBg = '#141414'
+export const fWellBg = '#141414'
 
 // grey outline for a cell ruled out of Sₜ
 export const outS = '#655f59'

@@ -22,11 +22,10 @@ export function WorldView(props: {
   coord: number
   focus: number | null
   regress: FocusRegress | null
-  onSelectCoord: (c: number) => void
   view: View
   onSelectView: (view: View) => void
 }) {
-  const { model, frames, round, targetProfile, coord, focus, regress, onSelectCoord } = props
+  const { model, frames, round, targetProfile, coord, focus, regress } = props
   const { view, onSelectView } = props
 
   const layout = buildLayout(model, frames, round, targetProfile, coord)
@@ -53,12 +52,11 @@ export function WorldView(props: {
       >
         {view === 'grid' ? (
           <>
-            <GridHeads layout={layout} coord={coord} onSelectCoord={onSelectCoord} />
+            <GridHeads />
             <WorldGrid
               model={model}
               frames={frames}
               round={round}
-              targetProfile={targetProfile}
               focus={focus}
               layout={layout}
               regress={regress}

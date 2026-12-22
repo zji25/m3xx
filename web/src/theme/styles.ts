@@ -38,6 +38,10 @@ export const agentColumns = (numAgents: number): CSSProperties => ({
   columnGap: '6px',
 })
 
+// the block above the target table: the axiom matrix in setup, the posterior
+// charts in the run. tall enough for either, so the table starts at one height
+export const tableLead: CSSProperties = { boxSizing: 'border-box', minHeight: '320px' }
+
 export const FONT = {
   tiny: 9, // smallest svg annotations, e.g. the prior readout
   small: 11, // svg annotations, chart captions, secondary text lines

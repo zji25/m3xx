@@ -31,7 +31,7 @@ export type FReading =
 // the bare reading kind, without an indicator's event A: what a kind declares
 export type ReadingKind = FReading['kind']
 
-// how a value picks its hue, shared by the funnel wash and the f(ω) gutter; the
+// how a value picks its hue, shared by the funnel wash and the f(ω) values; the
 // wash intensity still climbs with |v|
 export type HueScheme =
   // always the event hue: a probability of the event A

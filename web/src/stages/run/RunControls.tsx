@@ -1,12 +1,14 @@
 import { event, ink, inkMuted } from '../../theme/colors'
+import type { ModelInput } from '../../model/model'
 import { axisTicks, coordLabel, type TargetProfile } from '../../model/target'
 import type { Round } from '../../model/trace'
 import type { RoundAxis } from '../../runState'
 import type { EngineCall } from '../../model/useEngine'
-import { FONT, placeholderStyle } from '../../theme/styles'
+import { FONT, placeholderStyle, tableLead } from '../../theme/styles'
 import { washStepped, washTint } from '../../theme/tint'
 import { agentsSeenBy, godOnly, povOf } from '../../lens/pov'
 import { Reserve } from '../../lens/Reserve'
+import { TargetTable } from '../../ui/TargetTable'
 import { ConvergenceFunnel } from './convergence/ConvergenceFunnel'
 import { RoundRail } from './convergence/RoundRail'
 import { RawDump } from './RawDump'
@@ -15,10 +17,13 @@ import { RawDump } from './RawDump'
 const coordLabelHeight = 18
 
 // the run by round: the round rail beside one posterior-by-round chart per
-// coordinate fⱼ, the mode switch, and the raw engine dump. focusing an agent
-// narrows the charts to its own line and hides the god-only dump, which keeps
-// its space so nothing reflows
+// coordinate fⱼ, the target table, the mode switch, and the raw engine dump.
+// focusing an agent narrows the charts to its own line and hides the god-only
+// dump, which keeps its space so nothing reflows
 export function RunControls(props: {
+  model: ModelInput
+  // the round on screen, at `roundIndex` of `rounds`
+  round: Round
   rounds: Round[]
   roundIndex: number
   axis: RoundAxis
@@ -35,6 +40,8 @@ export function RunControls(props: {
   focus: number | null
 }) {
   const {
+    model,
+    round,
     rounds,
     roundIndex,
     axis,
@@ -65,7 +72,7 @@ export function RunControls(props: {
     >
       {/* the round rail beside one chart per coordinate; scrolls sideways on
           overflow */}
-      <div style={{ display: 'flex', gap: '8px', overflowX: 'auto' }}>
+      <div style={{ ...tableLead, display: 'flex', gap: '8px', overflowX: 'auto' }}>
         <div style={{ flexShrink: 0 }}>
           <div style={{ height: coordLabelHeight }} />
           <RoundRail
@@ -119,6 +126,15 @@ export function RunControls(props: {
           )
         })}
       </div>
+
+      <TargetTable
+        model={model}
+        round={round}
+        targetProfile={targetProfile}
+        coord={coord}
+        focus={focus}
+        onSelectCoord={onSelectCoord}
+      />
 
       {/* mode switch: read-only. auto is fixed, manual is out of scope in v1 */}
       <span style={{ fontSize: `${FONT.small}px` }}>

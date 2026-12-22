@@ -443,7 +443,6 @@ export function RunPage(props: {
                 focus={focus}
                 regress={regress}
                 coord={state.coord}
-                onSelectCoord={selectCoord}
                 view={state.view}
                 onSelectView={selectView}
               />
@@ -489,7 +488,8 @@ export function RunPage(props: {
             }
             inset={12}
             background={surface}
-            bodyKey={stage}
+            // setup and run share the target table, so its scroll carries over
+            bodyKey={stage === 'shift' ? 'shift' : 'table'}
             style={{ flex: `0 1 ${sideWidth}px` }}
           >
             {stage === 'setup' && (
@@ -508,6 +508,8 @@ export function RunPage(props: {
             )}
             {stage === 'run' && (
               <RunControls
+                model={model}
+                round={round}
                 rounds={allRounds}
                 roundIndex={globalRoundIndex}
                 axis={axis}

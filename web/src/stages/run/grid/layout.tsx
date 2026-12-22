@@ -39,11 +39,6 @@ export const vPad = 6
 // this far on each side so it tucks behind the box border, and the svg carries
 // it as right-hand padding
 export const bleed = 6
-// each world's value f(ω) rides a gutter to the right of the columns; a scalar
-// target takes this whole width
-export const fGutterW = 34
-// one coordinate's sub-column width when a vector target lists several values
-export const fColW = 30
 // cells are inset by cellPad so they float on a black margin
 export const cellPad = 4
 // how far a split cell's spine lane sits off its column's left edge
@@ -86,25 +81,13 @@ export function buildLayout(
   const agents = model.partitions.map((_, a) => a)
   const isS5 = (agent: number) => frames[agent].class === 'S5'
   const coordProfile = targetProfile.coords[coord]
-  const arity = targetProfile.coords.length
-  // every world's value f(ω) rides the gutter: a scalar takes the single
-  // column, a vector gives each coordinate its own narrow sub-column
-  const fGutter = arity === 1 ? fGutterW : fColW * arity
 
   const totalW = gridWidth(numAgents)
   const columnsSpan = { x: leftW - bleed, width: totalW - leftW + 2 * bleed }
-  // the f(ω) gutter centre (its header x) and one centre per coordinate
-  // sub-column, just past the columns border
-  const fX = totalW + bleed + fGutter / 2
-  const fColCenter = (c: number) => totalW + bleed + fColW * c + fColW / 2
-  // the f(ω) gutter's left edge and width
-  const fGutterLeft = totalW + bleed
-  const fGutterWidth = fGutter
 
   const top = rowGap / 2 + vPad
   const svgHeight = top + (model.worlds.length - 1) * rowGap + rowGap / 2 + vPad
-  // extra room on the right so the f(ω) gutter is not clipped
-  const svgW = totalW + bleed + fGutter + 10
+  const svgW = totalW + bleed
 
   const worldY = new Map(model.worlds.map((w, i) => [w, top + i * rowGap]))
   const cellYOf = (cell: string[]) =>
@@ -328,28 +311,25 @@ export function buildLayout(
       })
     })
 
-  // a per-world label column: one entry per world on its row, centred on `x`
-  // (the ω column by default). shared by the ω column and the f(ω) gutter, so
-  // the two never drift. the caller inks and strikes per world: ω* marked in
-  // the omniscient view, worlds outside Mₜ greyed and those out of Sₜ struck
+  // the ω column: one label per world on its row. the caller inks and strikes
+  // per world: ω* marked in the omniscient view, worlds outside Mₜ greyed and
+  // those out of Sₜ struck
   const worldLabels = (
-    fill: (w: string, i: number) => string,
-    content: (w: string, i: number) => string,
+    fill: (w: string) => string,
+    content: (w: string) => string,
     style?: (w: string) => CSSProperties | undefined,
-    x: number = omegaX,
-    fontSize: number = FONT.small,
   ) =>
-    model.worlds.map((w, i) => (
+    model.worlds.map((w) => (
       <text
         key={w}
-        x={x}
+        x={omegaX}
         y={worldY.get(w)! + 4}
         textAnchor="middle"
-        fontSize={fontSize}
-        fill={fill(w, i)}
+        fontSize={FONT.small}
+        fill={fill(w)}
         style={style?.(w)}
       >
-        {content(w, i)}
+        {content(w)}
       </text>
     ))
 
@@ -382,13 +362,8 @@ export function buildLayout(
   return {
     numAgents,
     agents,
-    arity,
     totalW,
     columnsSpan,
-    fX,
-    fColCenter,
-    fGutterLeft,
-    fGutterWidth,
     top,
     svgHeight,
     svgW,

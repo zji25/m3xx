@@ -5,7 +5,7 @@ import { readRound } from '../model/reading'
 import type { FocusRegress } from '../model/regress'
 import { type TargetProfile } from '../model/target'
 import { parseQ, sub, type Round } from '../model/trace'
-import { gutterTint } from '../theme/tint'
+import { fTint } from '../theme/tint'
 import { FONT } from '../theme/styles'
 import { WorldGraph, type GraphLink, type GraphNode } from './WorldGraph'
 import { layeredLayout } from '../lib/graph-layout'
@@ -85,7 +85,7 @@ function FrameGraph(props: FrameViewProps & Size) {
   )
 
   const { range, hue } = targetProfile.coords[coord]
-  const tint = gutterTint(hue, range, surfaceRaised)
+  const tint = fTint(hue, range, surfaceRaised)
   const fillOf = (w: string) => tint(parseQ(model.target[model.worlds.indexOf(w)][coord]))
 
   // a node's opacity: without focus only Sₜ membership fades it. under the lens

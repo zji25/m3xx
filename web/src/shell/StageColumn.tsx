@@ -59,7 +59,7 @@ export function StageColumn(props: {
         }}
       >
         {children}
-        {!fill && <div style={{ height: bottomSpace }} />}
+        {!fill && <div style={{ height: bottomSpace, overflowAnchor: 'none' }} />}
       </div>
     </div>
   )

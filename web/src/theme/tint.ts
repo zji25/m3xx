@@ -55,11 +55,18 @@ export function washStepped(scheme: HueScheme): boolean {
   return scheme === 'quantity'
 }
 
-// the f(ω) gutter colour for one coordinate, opaque over `bg`: the fade schemes
-// blend from bg by |v|, the ramp schemes show their value's colour
-export function gutterTint(scheme: HueScheme, range: FRange, bg: string): (v: number) => string {
+// the colour of f(ω) for one coordinate, opaque over `bg`: the fade schemes
+// blend from bg by |v|, at least `floor` of the way; the ramp schemes show their
+// value's colour
+export function fTint(
+  scheme: HueScheme,
+  range: FRange,
+  bg: string,
+  floor = 0,
+): (v: number) => string {
+  const weight = (v: number) => Math.max(floor, tintWeight(range, v))
   if (scheme === 'safety') return (v) => safetyHue(range, v)
   if (scheme === 'score') return (v) => scoreHue(range, v)
-  if (scheme === 'quantity') return (v) => mix(bg, quantity, tintWeight(range, v))
-  return (v) => mix(bg, signedHue(v), tintWeight(range, v))
+  if (scheme === 'quantity') return (v) => mix(bg, quantity, weight(v))
+  return (v) => mix(bg, signedHue(v), weight(v))
 }

@@ -2,7 +2,7 @@ import { ink, inkMuted } from '../../theme/colors'
 import { AXIOMS } from '../../model/frame'
 import type { FrameInfo } from '../../model/trace'
 import { ownedBy, povOf } from '../../lens/pov'
-import { FONT, agentColumns } from '../../theme/styles'
+import { FONT, agentColumns, tableLead } from '../../theme/styles'
 import { Reserve } from '../../lens/Reserve'
 
 // the axiom matrix: which axioms each agent's relation Rᵢ holds and which it
@@ -17,8 +17,10 @@ export function AxiomMatrix(props: { frames: FrameInfo[]; focus: number | null }
   return (
     <div
       style={{
+        ...tableLead,
         fontSize: `${FONT.small}px`,
         display: 'grid',
+        alignContent: 'start',
         ...agentColumns(frames.length),
         rowGap: '10px',
         alignItems: 'baseline',
