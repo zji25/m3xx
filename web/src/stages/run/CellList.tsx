@@ -1,11 +1,11 @@
 import { Fragment, type ReactNode } from 'react'
 
-import { heldAt, infoParts, posteriorOn, type InfoPart } from '../model/frame'
-import type { ModelInput } from '../model/model'
-import { sub, type FrameInfo, type Q, type Round } from '../model/trace'
-import { ink, inkMuted } from '../theme/colors'
-import { panelBox, struck } from '../theme/styles'
-import { AgentSwatch } from './AgentSwatch'
+import { heldAt, infoParts, posteriorOn, type InfoPart } from '../../model/frame'
+import type { ModelInput } from '../../model/model'
+import { sub, type FrameInfo, type Q, type Round } from '../../model/trace'
+import { ink, inkMuted } from '../../theme/colors'
+import { panelBox, struck } from '../../theme/styles'
+import { AgentSwatch } from '../../ui/AgentSwatch'
 
 // one piece of an agent's information written out: a cell {ω, …}, or ω→Rᵢ(ω)
 // off S5, with ∅ where the agent considers nothing possible. worlds out of Sₜ

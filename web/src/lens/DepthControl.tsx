@@ -26,10 +26,9 @@ const connectorStyle = {
   whiteSpace: 'nowrap',
 } as const
 
-// chain glyphs echoing the grid's gutter nodes: a seed square (focus hue) for
-// the depth-1 Kᵢ, a dot per agent newly linking at a deeper level (its hue), an
-// open ring where the regress closes into Mₜ. per-depth-new, unlike the
-// cumulative stripe
+// a glyph per level of the regress: a seed square (focus hue) for the depth-1
+// Kᵢ, a dot per agent newly linking at a deeper level (its hue), an open ring
+// where the regress closes into Mₜ. per-depth-new, unlike the cumulative stripe
 const seedSquare = (hue: string) => (
   <span aria-hidden style={{ width: 5, height: 5, backgroundColor: hue }} />
 )
@@ -96,8 +95,7 @@ export function DepthControl(props: {
 
   // the agents whose cells link worlds in by depth n: the focus hue (depth 1
   // roots), then the distinct linkers of every depth ≤ n. the set only grows
-  // with depth, mirroring how Rₖ gathers worlds toward Mₜ, so each chip's hues
-  // are those of the gutter chain up to its depth
+  // with depth, mirroring how Rₖ gathers worlds toward Mₜ
   const stripeHues = (n: number): string[] => {
     const order = new Set<number>([focus])
     for (let d = 1; d <= n; d++) {

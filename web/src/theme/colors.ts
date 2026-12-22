@@ -49,8 +49,8 @@ export const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
 export const withAlpha = (hex: string, a: number) =>
   formatHex8({ ...rgb(hex)!, alpha: clamp01(a) })
 
-// per-agent palette, shared by the grid and timelines so each agent keeps
-// one colour. cycles when agents outnumber hues
+// per-agent palette, shared by every view so each agent keeps one colour.
+// cycles when agents outnumber hues
 const agentHues = ['#3D737A', '#7A3D5D', '#A59837', '#C86A5F', '#5EC8AD', '#9871A8']
 
 // start hue per model size: the triangular number n*(n-1)/2 mod hue count

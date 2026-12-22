@@ -67,3 +67,5 @@ export const panelBox: CSSProperties = {
   padding: '6px',
   fontSize: `${FONT.small}px`,
 }
+// how far that frame sets its content in: the border and the padding
+export const panelInset = 7

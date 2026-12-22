@@ -5,6 +5,7 @@ import {
   heldAt,
   infoParts,
   posteriorOn,
+  successorsOf,
   type FrameEdge,
 } from '../model/frame'
 import { type ModelInput } from '../model/model'
@@ -59,8 +60,6 @@ function layoutOf(frames: FrameInfo[], worlds: string[]) {
 interface FrameViewProps {
   model: ModelInput
   frames: FrameInfo[]
-  // the one agent whose information is drawn, null for every agent's links
-  shown: number | null
   round: Round
   targetProfile: TargetProfile
   coord: number
@@ -74,16 +73,13 @@ interface FrameViewProps {
 // loop only where ω Rᵢ ω holds. the partitions read as an S5 frame, so every
 // link is symmetric and every world loops; a world's node is tinted by the
 // selected coordinate's f value. the common-knowledge meet Mₜ at ω* is ringed
-// and worlds out of Sₜ fade and strike through — the same round facts the grid
-// shows, laid out as a graph instead of columns
+// and worlds out of Sₜ fade and strike through
 //
-// with one agent shown, its partition Pᵢ is drawn as areas instead: a region
-// per cell with the agent's posterior on it. off S5 it is that agent's links
-// alone
-//
-// with no agent focused this is the omniscient view. focusing an agent turns on
-// the same perspective lens the grid rides, reading the graph through that
-// agent's knowledge regress out from Pᵢ(ω*) ∩ Sₜ
+// with no agent focused this is the omniscient view. focusing an agent reads the
+// graph through its knowledge regress out from Pᵢ(ω*) ∩ Sₜ, and draws its
+// partition Pᵢ as areas in place of its links between worlds: a region per cell
+// with the agent's posterior on it. off S5 its links stay, with its posterior
+// under each world
 export function FrameView(props: FrameViewProps) {
   const [paneRef, size] = useSize<HTMLDivElement>()
   return (
@@ -94,13 +90,13 @@ export function FrameView(props: FrameViewProps) {
 }
 
 function FrameGraph(props: FrameViewProps & Size) {
-  const { model, frames, shown, round, targetProfile, coord, focus, regress } = props
+  const { model, frames, round, targetProfile, coord, focus, regress } = props
   const numAgents = model.partitions.length
   const { inS, inM, reached, linkLit } = readRound(round, regress)
 
-  const allEdges = framesToEdges(frames, model.worlds)
-  const asRegions = shown !== null && frames[shown].class === 'S5'
-  const edges = asRegions ? [] : allEdges.filter((e) => shown === null || e.agent === shown)
+  const asRegions = focus !== null && frames[focus].class === 'S5'
+
+  const edges = framesToEdges(frames, model.worlds)
 
   // one scale to fit the pane, centred in it
   const layout = layoutOf(frames, model.worlds)
@@ -152,7 +148,9 @@ function FrameGraph(props: FrameViewProps & Size) {
     }
   })
 
-  // links over one pair fan out regardless of direction; an unlit link fades
+  // links over one pair fan out regardless of direction; an unlit link fades.
+  // an agent drawn as regions leaves its place in the fan empty, so focusing it
+  // moves no other link
   const pairEdges = edges.filter((e) => e.from !== e.to)
   const byPair = new Map<string, FrameEdge[]>()
   pairEdges.forEach((e) => {
@@ -160,17 +158,32 @@ function FrameGraph(props: FrameViewProps & Size) {
     byPair.set(key, [...(byPair.get(key) ?? []), e])
   })
   const pairLinks: GraphLink[] = [...byPair.values()].flatMap((group) =>
-    group.map((e, gi) => ({
-      key: `link-${e.agent}-${e.from}-${e.to}`,
-      from: e.from,
-      to: e.to,
-      stroke: agentColor(e.agent, numAgents),
-      opacity: linkLit(e) ? 0.75 : 0.18,
-      width: linkWidth,
-      directed: e.directed,
-      fan: { index: gi, count: group.length },
-    })),
+    group.flatMap((e, gi) =>
+      asRegions && e.agent === focus
+        ? []
+        : [
+            {
+              key: `link-${e.agent}-${e.from}-${e.to}`,
+              from: e.from,
+              to: e.to,
+              stroke: agentColor(e.agent, numAgents),
+              opacity: linkLit(e) ? 0.75 : 0.18,
+              width: linkWidth,
+              directed: e.directed,
+              fan: { index: gi, count: group.length },
+            },
+          ],
+    ),
   )
+
+  // under focus a region lights once the regress reaches any of its worlds
+  const cellLit = (cell: string[]) => cell.some(reached)
+
+  // the loops of an agent drawn as regions light with the region around them
+  const loopLit = (e: FrameEdge) =>
+    asRegions && e.agent === focus
+      ? inM(e.from) && cellLit(successorsOf(frames, model.worlds, e.agent, e.from))
+      : linkLit(e)
 
   // several agents' loops at one world fan apart
   const selfEdges = edges.filter((e) => e.from === e.to)
@@ -184,7 +197,7 @@ function FrameGraph(props: FrameViewProps & Size) {
       from: e.from,
       to: e.to,
       stroke: agentColor(e.agent, numAgents),
-      opacity: linkLit(e) ? 0.75 : 0.18,
+      opacity: loopLit(e) ? 0.75 : 0.18,
       width: linkWidth,
       fan: { index: gi, count: group.length },
     })),
@@ -197,7 +210,7 @@ function FrameGraph(props: FrameViewProps & Size) {
   const regionR = natural.outlineR * s
   const regions = !asRegions
     ? []
-    : infoParts(frames[shown], model.worlds).map((part) => {
+    : infoParts(frames[focus], model.worlds).map((part) => {
         const points = part.cell.map((w) => pos.get(w)!)
         const bottom = Math.max(...points.map((p) => p.y))
         const lowest = points.filter((p) => bottom - p.y < 1)
@@ -205,15 +218,33 @@ function FrameGraph(props: FrameViewProps & Size) {
           key: part.cell.join('\u0000'),
           path: roundedHull(points, regionR),
           alive: heldAt(part).some(inS),
-          posterior: posteriorOn(part, shown, round, model.worlds)?.[coord] ?? '—',
+          lit: cellLit(part.cell),
           // on the lower edge, clear of the depth numbers
           labelX: lowest.reduce((sum, p) => sum + p.x, 0) / lowest.length,
           labelY: bottom + regionR,
         }
       })
 
+  const posteriors =
+    focus === null
+      ? []
+      : infoParts(frames[focus], model.worlds).map((part, i) => {
+          const at = part.at === null ? null : pos.get(part.at)!
+          return {
+            key: part.at ?? regions[i].key,
+            x: at?.x ?? regions[i].labelX,
+            y: at ? at.y + nodeR + labelSize * 0.8 : regions[i].labelY,
+            alive: heldAt(part).some(inS),
+            lit: regions[i]?.lit ?? true,
+            value: posteriorOn(part, focus, round, model.worlds)?.[coord] ?? '—',
+          }
+        })
+
   const caption = [
-    ...(shown === null ? [`ring = M${sub(round.round)}`] : []),
+    `ring = M${sub(round.round)}`,
+    ...(focus !== null && !asRegions
+      ? [`under ω = q${sub(focus + 1)},${sub(round.round)}(ω)`]
+      : []),
     ...(model.worlds.some(outsideM)
       ? [`dashed = in S${sub(round.round)}, outside M${sub(round.round)}`]
       : []),
@@ -228,16 +259,16 @@ function FrameGraph(props: FrameViewProps & Size) {
       links={links}
       fanSpacing={5 * s}
       labelSize={labelSize}
-      underlay={regions.map(({ key, path, alive }) => {
-        const hue = alive ? agentColor(shown!, numAgents) : outS
+      underlay={regions.map(({ key, path, alive, lit }) => {
+        const hue = alive ? agentColor(focus!, numAgents) : outS
         return (
           <path
             key={key}
             d={path}
             fill={hue}
-            fillOpacity={alive ? 0.22 : 0.06}
+            fillOpacity={!alive ? 0.06 : lit ? 0.22 : 0.08}
             stroke={hue}
-            strokeOpacity={alive ? 0.9 : 0.45}
+            strokeOpacity={!alive ? 0.45 : lit ? 0.9 : 0.4}
             strokeWidth={linkWidth}
           />
         )
@@ -246,11 +277,11 @@ function FrameGraph(props: FrameViewProps & Size) {
         const d = regress?.depthOf(n.label) ?? null
         return (
           <>
-            {shown === null && inM(n.label) && (
+            {inM(n.label) && (
               <circle cx={n.x} cy={n.y} r={nodeR + 4 * s} fill="none" stroke={ink} strokeOpacity={0.5} />
             )}
             {/* the regress depth: at what nesting the focused agent's knowledge
-                reaches this world, the same number the grid gutter carries */}
+                reaches this world */}
             {d !== null && (
               <text
                 x={n.x + nodeR + 2 * s}
@@ -267,19 +298,19 @@ function FrameGraph(props: FrameViewProps & Size) {
       }}
       overlay={
         <>
-          {regions.map(({ key, alive, posterior, labelX, labelY }) => (
+          {posteriors.map(({ key, x, y, alive, lit, value }) => (
             <text
               key={key}
-              x={labelX}
-              y={labelY + labelSize / 3}
+              x={x}
+              y={y + labelSize / 3}
               textAnchor="middle"
               fontSize={labelSize}
-              fill={alive ? ink : inkMuted}
+              fill={!alive ? inkMuted : lit ? ink : inkDim}
               stroke={surfaceRaised}
               strokeWidth={4}
               paintOrder="stroke"
             >
-              {posterior}
+              {value}
             </text>
           ))}
           <text x={0} y={height - 8} fontSize={FONT.small} fill={inkMuted} xmlSpace="preserve">

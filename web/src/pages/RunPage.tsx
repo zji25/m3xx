@@ -14,10 +14,8 @@ import { StageSwitcher } from '../shell/StageSwitcher'
 import { TopBar } from '../shell/TopBar'
 import { DepthControl } from '../lens/DepthControl'
 import { PovPicker } from '../lens/PovPicker'
-import { CellList } from '../ui/CellList'
 import { FrameView } from '../ui/FrameView'
 import { TargetTable } from '../ui/TargetTable'
-import { ViewSwitch } from '../ui/ViewSwitch'
 import { AxiomMatrix } from '../stages/setup/AxiomMatrix'
 import { RunScene } from '../stages/run/RunScene'
 import { focusRegress } from '../model/regress'
@@ -38,13 +36,11 @@ import {
   withToggleAgent,
   withDepth,
   withCoord,
-  withView,
   loadSavedRunState,
   saveRunState,
   loadSavedShifts,
   saveShifts,
   type Stage,
-  type View,
 } from '../runState'
 
 const shiftConsoleWidth = 425
@@ -230,9 +226,7 @@ export function RunPage(props: {
   const targetProfile = buildTargetProfile(segment.model, example.coords)
   const round = segment.rounds[state.round]
   const canShift = shiftModel !== null
-  // the grid belongs to the run
-  const setupView = state.view === 'grid' ? 'graph' : state.view
-  // read once, so the rail, the graph and the grid light the same worlds
+  // read once, so the rail and the graph light the same worlds
   const regress =
     focus === null
       ? null
@@ -280,10 +274,6 @@ export function RunPage(props: {
 
   const selectCoord = (c: number) => {
     navigate('/', toRouteParams(withCoord(state, c, segment.model)), { replace: true })
-  }
-
-  const selectView = (v: View) => {
-    navigate('/', toRouteParams(withView(state, v)), { replace: true })
   }
 
   // validate and append the segment a ground-shift batch produces, then jump
@@ -423,19 +413,15 @@ export function RunPage(props: {
             style={{ flex: 1, minWidth: '33%' }}
           >
             {stage === 'setup' && (
-              <>
-                <ViewSwitch view={setupView} frames={segment.frames} onSelect={selectView} />
-                <FrameView
-                  model={model}
-                  frames={segment.frames}
-                  shown={setupView === 'graph' ? null : setupView}
-                  round={round}
-                  targetProfile={targetProfile}
-                  coord={state.coord}
-                  focus={focus}
-                  regress={regress}
-                />
-              </>
+              <FrameView
+                model={model}
+                frames={segment.frames}
+                round={round}
+                targetProfile={targetProfile}
+                coord={state.coord}
+                focus={focus}
+                regress={regress}
+              />
             )}
             {stage === 'run' && (
               <RunScene
@@ -450,8 +436,6 @@ export function RunPage(props: {
                 focus={focus}
                 regress={regress}
                 coord={state.coord}
-                view={state.view}
-                onSelectView={selectView}
               />
             )}
             {stage === 'shift' && neighbors && (
@@ -495,8 +479,7 @@ export function RunPage(props: {
             }
             inset={12}
             background={surface}
-            // setup and run share the target table and the cell list, so the
-            // scroll carries over
+            // setup and run share the target table, so the scroll carries over
             bodyKey={stage === 'shift' ? 'shift' : 'table'}
             style={{ flex: `0 1 ${sideWidth}px` }}
           >
@@ -510,14 +493,6 @@ export function RunPage(props: {
                   coord={state.coord}
                   focus={focus}
                   onSelectCoord={selectCoord}
-                />
-                <CellList
-                  model={model}
-                  frames={segment.frames}
-                  round={round}
-                  rounds={segment.rounds}
-                  coord={state.coord}
-                  focus={focus}
                 />
               </div>
             )}

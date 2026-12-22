@@ -7,7 +7,9 @@ import { formatVector, sameVector, sub, type Round } from '../../model/trace'
 import { logDetailSize, panelBox } from '../../theme/styles'
 import { ownedBy, povOf } from '../../lens/pov'
 import { Reserve } from '../../lens/Reserve'
-import { colW, gap } from './grid/layout'
+import { AgentSwatch } from '../../ui/AgentSwatch'
+import { PosteriorFormula } from './PosteriorFormula'
+import { speakerColumns } from './columns'
 
 // the faded dashed rule framing a ground-shift block
 const shiftRule = `1px dashed ${shiftAccent}`
@@ -21,13 +23,10 @@ export function Conversation(props: {
   segmentIndex: number
   currentIndex: number
   coords: CoordDecl[]
-  // the prior/ω gutter width: announcements shift right by it so each speaker's
-  // block sits under its column in the grid, which begins past that gutter
-  columnInset: number
   // the focused agent, or null for god's omniscient view
   focus: number | null
 }) {
-  const { segments, segmentIndex, currentIndex, columnInset, coords, focus } = props
+  const { segments, segmentIndex, currentIndex, coords, focus } = props
   const pov = povOf(focus)
   const tiny = { fontSize: `${logDetailSize}px` } as const
 
@@ -83,13 +82,6 @@ export function Conversation(props: {
         }))
     }
 
-    const columnStyle = (agent: number) =>
-      ({
-        width: colW,
-        marginLeft: columnInset + agent * (colW + gap),
-        textAlign: 'center',
-      } as const)
-
     return (
       <div key={segIdx} style={segIdx < segmentIndex ? { marginTop: '8px' } : undefined}>
         {atEnd && last?.stable && (
@@ -115,20 +107,23 @@ export function Conversation(props: {
           const a = r.announcement
           const prev = rounds[r.round - 1]
           return (
-            <div key={r.round} style={{ ...columnStyle(a.agent), marginTop: '6px' }}>
-              <div>
-                agent {a.agent + 1}{' '}
-                {a.value.length === 0 ? 'stays silent' : `announces ${formatVector(a.value)}`}
+            <div key={r.round} style={{ ...speakerColumns(numAgents), marginTop: '6px' }}>
+              <div style={{ gridColumn: a.agent + 1, textAlign: 'center', overflowWrap: 'anywhere' }}>
+                <div>
+                  <AgentSwatch agent={a.agent} numAgents={numAgents} />
+                  agent {a.agent + 1}{' '}
+                  {a.value.length === 0 ? 'stays silent' : `announces ${formatVector(a.value)}`}
+                </div>
+                <div style={tiny}>{ruleOutReason(r, prev)}</div>
+                {a.removed.length > 0 && <div style={tiny}>Sₜ narrows to {asSet(r.public_set)}</div>}
+                {revisions(r, prev).map((rv) => (
+                  <Reserve key={rv.agent} pov={pov} seenBy={ownedBy(rv.agent)}>
+                    <div style={tiny}>
+                      agent {rv.agent + 1} revises {rv.from} → {rv.to}
+                    </div>
+                  </Reserve>
+                ))}
               </div>
-              <div style={tiny}>{ruleOutReason(r, prev)}</div>
-              {a.removed.length > 0 && <div style={tiny}>Sₜ narrows to {asSet(r.public_set)}</div>}
-              {revisions(r, prev).map((rv) => (
-                <Reserve key={rv.agent} pov={pov} seenBy={ownedBy(rv.agent)}>
-                  <div style={tiny}>
-                    agent {rv.agent + 1} revises {rv.from} → {rv.to}
-                  </div>
-                </Reserve>
-              ))}
             </div>
           )
         })}
@@ -184,9 +179,22 @@ export function Conversation(props: {
 
   return (
     <div style={panelBox}>
-      <div style={{ ...tiny, color: inkMuted, fontStyle: 'italic', marginBottom: '6px' }}>
-        <div>announcement v = qₛ,ₜ(ω*) keeps in the public set only the worlds that share it:</div>
-        <div>{'Sₜ₊₁ = { ω ∈ Sₜ : qₛ,ₜ(ω) = v }'}</div>
+      <div
+        style={{
+          ...tiny,
+          color: inkMuted,
+          fontStyle: 'italic',
+          marginBottom: '6px',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '6px 24px',
+        }}
+      >
+        <PosteriorFormula />
+        <div style={{ flex: '1 1 240px' }}>
+          <div>announcement v = qₛ,ₜ(ω*) keeps in the public set only the worlds that share it:</div>
+          <div>{'Sₜ₊₁ = { ω ∈ Sₜ : qₛ,ₜ(ω) = v }'}</div>
+        </div>
       </div>
       {visible
         .map((seg, segIdx) => ({ seg, segIdx }))
