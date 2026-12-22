@@ -1,5 +1,4 @@
-// the run view's state: which example, segment, round, focused agent and lens
-// depth
+// the run view's state
 
 import { clampRound, exampleById, type Example } from './model/examples'
 import { arity, type ModelInput } from './model/model'
@@ -7,13 +6,18 @@ import type { Segment, Shift } from './model/shift'
 import { maxDepthOf, type Round } from './model/trace'
 import { readJson, removeLocal, writeJson } from './lib/storage'
 
-// the whole run view in one object. `seg` selects a run segment and `round` is
-// within that segment. `agent` is null for god's view; `depth` is Infinity for
-// common knowledge (∞), a finite k for a lens depth below the terminal level.
-// `coord` is the coordinate of f: Ω → ℚᵏ the scene shows in depth (0 for a
-// scalar target)
+// the layers of one run in dependency order: the static model, the
+// announce-and-revise dynamics on it, the ground shift between runs
+export const STAGES = ['setup', 'converse', 'shift'] as const
+export type Stage = (typeof STAGES)[number]
+
+// `round` is within segment `seg`. `agent` is null for god's view; `depth` is
+// Infinity for common knowledge (∞), a finite k for a lens depth below the
+// terminal level. `coord` is the coordinate of f: Ω → ℚᵏ the scene shows in
+// depth (0 for a scalar target)
 export interface RunState {
   ex: string
+  stage: Stage
   seg: number
   round: number
   agent: number | null
@@ -21,12 +25,21 @@ export interface RunState {
   coord: number
 }
 
+// the letter each part of the view goes by in a link
+export const LINK_KEY = {
+  ex: 'e',
+  stage: 's',
+  seg: 'g',
+  round: 'r',
+  agent: 'a',
+  depth: 'd',
+  coord: 'c',
+} as const satisfies Record<keyof RunState, string>
+
 const STORAGE_KEY = 'm3xx:run'
 const SHIFTS_KEY = 'm3xx:shifts'
 
-// the run's rounds across every segment on one axis, each at a global index.
-// converts that index to and from a (segment, round) pair and locates the
-// segment boundaries the rail and charts mark
+// the run's rounds across every segment on one axis, each at a global index
 export interface RoundAxis {
   // rounds summed across every segment
   total: number
@@ -74,8 +87,7 @@ export function roundAxis(segmentLengths: number[]): RoundAxis {
   }
 }
 
-// the one place the terminal level maps to common knowledge (∞): callers pass
-// a plain finite depth and let this collapse it
+// the one place the terminal level maps to common knowledge (∞)
 export function normalizeDepth(depth: number, maxDepth: number): number {
   return depth === Infinity || depth >= maxDepth ? Infinity : depth
 }
@@ -97,8 +109,7 @@ export function parseAgent(raw: string | undefined, numAgents: number): number |
   return agent
 }
 
-// a missing depth is common knowledge (∞); a finite one is normalized so a
-// value at or past the terminal level reads ∞. ∞ while unfocused
+// a missing depth is common knowledge (∞), as is any depth while unfocused
 function parseDepth(
   raw: string | undefined,
   agent: number | null,
@@ -110,43 +121,62 @@ function parseDepth(
   return normalizeDepth(depth, maxDepthOf(round, agent))
 }
 
-// read the state out of the url params, clamped against the segments
+// a ground shift starts only where the run has ended: the last segment's
+// terminal, stable round
+export function canShiftAt(segments: Segment[], seg: number, round: number): boolean {
+  const { rounds } = segments[seg]
+  return seg === segments.length - 1 && round === rounds.length - 1 && rounds[round].stable
+}
+
+// the shift stage gives way to converse wherever no shift can start
+function clampStage(stage: Stage, segments: Segment[], seg: number, round: number): Stage {
+  return stage === 'shift' && !canShiftAt(segments, seg, round) ? 'converse' : stage
+}
+
+// a view that names no stage is a run being read, so it opens on converse
+function parseStage(raw: unknown): Stage {
+  return STAGES.find((s) => s === raw) ?? 'converse'
+}
+
+// read the state out of a link, clamped against the segments
 export function parseRunState(
   params: Record<string, string>,
   segments: Segment[],
 ): RunState {
-  const ex = exampleById(params.ex).id
-  const seg = clampRound(Number(params.seg), segments.length)
+  const ex = exampleById(params[LINK_KEY.ex]).id
+  const seg = clampRound(Number(params[LINK_KEY.seg]), segments.length)
   const segment = segments[seg]
-  const round = clampRound(Number(params.round), segment.rounds.length)
-  const agent = parseAgent(params.agent, segment.model.partitions.length)
-  const depth = parseDepth(params.depth, agent, segment.rounds[round])
-  const coord = clampCoord(params.coord, arity(segment.model))
-  return { ex, seg, round, agent, depth, coord }
+  const round = clampRound(Number(params[LINK_KEY.round]), segment.rounds.length)
+  const agent = parseAgent(params[LINK_KEY.agent], segment.model.partitions.length)
+  const depth = parseDepth(params[LINK_KEY.depth], agent, segment.rounds[round])
+  const coord = clampCoord(params[LINK_KEY.coord], arity(segment.model))
+  const stage = clampStage(parseStage(params[LINK_KEY.stage]), segments, seg, round)
+  return { ex, stage, seg, round, agent, depth, coord }
 }
 
-// the minimal param map for the url: `seg` only past segment 0, `agent` only
-// when focused, `depth` only when focused and finite (∞ is the absent default)
+// the minimal param map for the url, leaving out parts at their default
 export function toRouteParams(state: RunState): Record<string, string> {
   const params: Record<string, string> = {
-    ex: state.ex,
+    [LINK_KEY.ex]: state.ex,
   }
-  if (state.seg > 0) params.seg = String(state.seg)
-  params.round = String(state.round)
+  if (state.stage !== 'converse') params[LINK_KEY.stage] = state.stage
+  if (state.seg > 0) params[LINK_KEY.seg] = String(state.seg)
+  params[LINK_KEY.round] = String(state.round)
   if (state.agent !== null) {
-    params.agent = String(state.agent + 1)
-    if (state.depth !== Infinity) params.depth = String(state.depth)
+    params[LINK_KEY.agent] = String(state.agent + 1)
+    if (state.depth !== Infinity) params[LINK_KEY.depth] = String(state.depth)
   }
-  if (state.coord > 0) params.coord = String(state.coord + 1)
+  if (state.coord > 0) params[LINK_KEY.coord] = String(state.coord + 1)
   return params
 }
 
-// change example: start at segment 0, round 0 and common knowledge, keeping
-// focus on a clamped agent (never unfocusing)
+// change example: start over, but never unfocus. a fresh run has nothing to
+// shift yet, so the shift stage falls back to converse
 export function withExample(state: RunState, nextExample: Example): RunState {
   const numAgents = nextExample.model.partitions.length
   return {
     ex: nextExample.id,
+    stage: state.stage === 'shift' ? 'converse' : state.stage,
     seg: 0,
     round: 0,
     agent: state.agent === null ? null : Math.min(state.agent, numAgents - 1),
@@ -155,7 +185,12 @@ export function withExample(state: RunState, nextExample: Example): RunState {
   }
 }
 
-// pick the coordinate the scene shows in depth, clamped to the target's arity
+// switch stage, staying at the same point of the run
+export function withStage(state: RunState, stage: Stage, segments: Segment[]): RunState {
+  return { ...state, stage: clampStage(stage, segments, state.seg, state.round) }
+}
+
+// pick the coordinate, clamped to the target's arity
 export function withCoord(state: RunState, coord: number, model: ModelInput): RunState {
   const k = arity(model)
   return { ...state, coord: Math.max(0, Math.min(k - 1, coord)) }
@@ -176,22 +211,22 @@ export function withSegment(
     state.agent === null
       ? Infinity
       : normalizeDepth(state.depth, maxDepthOf(segment.rounds[round], state.agent))
-  return { ...state, seg, round, depth }
+  return { ...state, stage: clampStage(state.stage, segments, seg, round), seg, round, depth }
 }
 
-// change round within the active segment: keep the focus, promote the depth to
-// ∞ when the new round's terminal level cannot show it
+// change round within the active segment
 export function withRound(
   state: RunState,
   nextRound: number,
-  segment: Segment,
+  segments: Segment[],
 ): RunState {
+  const segment = segments[state.seg]
   const round = clampRound(nextRound, segment.rounds.length)
   const depth =
     state.agent === null
       ? Infinity
       : normalizeDepth(state.depth, maxDepthOf(segment.rounds[round], state.agent))
-  return { ...state, round, depth }
+  return { ...state, stage: clampStage(state.stage, segments, state.seg, round), round, depth }
 }
 
 // click an agent: toggle focus off when it is the focused one, enter focus at
@@ -212,8 +247,7 @@ export function withToggleAgent(
   }
 }
 
-// step the lens depth, promoting to ∞ at the terminal level. depth is
-// irrelevant while unfocused
+// step the lens depth, irrelevant while unfocused
 export function withDepth(
   state: RunState,
   nextDepth: number,
@@ -226,7 +260,7 @@ export function withDepth(
   }
 }
 
-// the last run view, restored for a bare visit with no params
+// the last run view, restored for a visit with no params
 export function saveRunState(state: RunState): void {
   writeJson(STORAGE_KEY, state)
 }
@@ -234,6 +268,7 @@ export function saveRunState(state: RunState): void {
 export function loadSavedRunState(): RunState | null {
   const value = readJson<{
     ex?: unknown
+    stage?: unknown
     seg?: unknown
     round?: unknown
     agent?: unknown
@@ -246,7 +281,7 @@ export function loadSavedRunState(): RunState | null {
   const agent = typeof value.agent === 'number' ? value.agent : null
   const depth = typeof value.depth === 'number' ? value.depth : Infinity
   const coord = typeof value.coord === 'number' ? value.coord : 0
-  return { ex: value.ex, seg, round: value.round, agent, depth, coord }
+  return { ex: value.ex, stage: parseStage(value.stage), seg, round: value.round, agent, depth, coord }
 }
 
 // the authored ground shifts for the current example, so a reload restores the

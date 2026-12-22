@@ -8,18 +8,24 @@ import { nextWorldLabel, type Flow, type Segment, type Shift } from '../model/sh
 import type { Navigate } from '../lib/useRoute'
 import { useEngine, useTrace, type EngineCall, type ShiftResult } from '../model/useEngine'
 import { ExamplePicker } from '../components/ExamplePicker'
+import { StageSwitcher } from '../components/StageSwitcher'
+import { TopBar } from '../components/TopBar'
 import { bottomSpace } from '../styles'
 import { Scene } from '../components/scene/Scene'
 import type { ShiftKind } from '../components/controls/ShiftConsole'
 import { leftW, stageWidth } from '../components/scene/world-view/layout'
 import { Controls, controlsPad } from '../components/controls/Controls'
 import {
+  LINK_KEY,
+  canShiftAt,
+  parseAgent,
   parseRunState,
   roundAxis,
   toRouteParams,
   withExample,
   withSegment,
   withRound,
+  withStage,
   withToggleAgent,
   withDepth,
   withCoord,
@@ -27,6 +33,7 @@ import {
   saveRunState,
   loadSavedShifts,
   saveShifts,
+  type Stage,
 } from '../runState'
 
 function ScrollColumn(props: { style?: CSSProperties; children: ReactNode }) {
@@ -64,8 +71,7 @@ function emptyDraft(model: ModelInput): ShiftDraft {
   }
 }
 
-// the run segment a resumed ground shift produced: the engine's result paired
-// with the batch of edits that caused it
+// a ground shift's engine result paired with the edits that caused it
 function toSegment(resumed: ShiftResult, batch: Shift[]): Segment {
   return {
     model: resumed.model,
@@ -76,8 +82,8 @@ function toSegment(resumed: ShiftResult, batch: Shift[]): Segment {
   }
 }
 
-// the built segment chain and the engine calls behind each segment, with the
-// error that cut a shift chain short, if any
+// the segment chain, the engine calls behind each segment, and the error that
+// cut the chain short, if any
 interface Built {
   segments: Segment[]
   calls: EngineCall[][]
@@ -93,17 +99,17 @@ export function RunPage(props: {
 }) {
   const { params, navigate } = props
 
-  // a shared or linked view is shown as asked; an empty one resumes the last
+  // a linked view is shown as asked; an empty one resumes the last, and a first
+  // visit starts from the static model
   const hasParams = Object.keys(params).length > 0
   const saved = hasParams ? null : loadSavedRunState()
-  const sourceParams = hasParams ? params : saved ? toRouteParams(saved) : {}
+  const sourceParams = hasParams ? params : saved ? toRouteParams(saved) : { [LINK_KEY.stage]: 'setup' }
 
-  const example = exampleById(sourceParams.ex)
+  const example = exampleById(sourceParams[LINK_KEY.ex])
   const { trace, calls: baseCalls, error: traceError } = useTrace(example.model)
   const { engine, error: engineError } = useEngine()
 
-  // authored ground shifts for the current example, replayed on reload to
-  // rebuild the later segments
+  // authored ground shifts for the current example
   const [shiftLog, setShiftLog] = useState<{ ex: string; shifts: Shift[][] }>(() => ({
     ex: example.id,
     shifts: loadSavedShifts(example.id),
@@ -119,12 +125,12 @@ export function RunPage(props: {
     [shiftLog, example.id],
   )
 
-  // a commit stashes its already-run chain here, keyed by the shifts it covers
+  // a commit stashes its already-run chain here, keyed by the shifts it covers,
+  // so no batch runs twice
   const [committed, setCommitted] = useState<{ shifts: Shift[][]; value: Built } | null>(null)
 
-  // rebuild the segment chain from segment 0 plus each authored ground shift.
-  // a fresh load replays every shift through the engine; a commit hands its
-  // already-run chain in here, so no batch runs twice
+  // segment 0 plus each authored ground shift, replayed through the engine on a
+  // fresh load
   const built = useMemo<Built | null>(() => {
     if (!trace) return null
     if (activeShifts.length > 0 && !engine) return null
@@ -157,22 +163,18 @@ export function RunPage(props: {
     return { segments, calls, error }
   }, [trace, baseCalls, engine, example.model, activeShifts, committed])
 
-  // the run view this page shows, null only until the segments are ready
+  // null only until the segments are ready
   const state = built ? parseRunState(sourceParams, built.segments) : null
   const routeParams = state ? toRouteParams(state) : null
 
-  // the model a ground shift could edit from here: the terminal, stable round
-  // of the last segment, or null when no shift is offered
+  // the model a ground shift could edit from here, or null when none can start
   const shiftModel = useMemo(() => {
     if (!engine || !built || !state) return null
-    const seg = built.segments[state.seg]
-    const atLastSegment = state.seg === built.segments.length - 1
-    const atSegmentEnd = state.round === seg.rounds.length - 1
-    return atLastSegment && atSegmentEnd && seg.rounds[state.round].stable ? seg.model : null
+    const { seg, round } = state
+    return canShiftAt(built.segments, seg, round) ? built.segments[seg].model : null
   }, [engine, built, state])
 
-  // the counterpart links the drop chart draws, recomputed only when the model
-  // a shift could edit changes
+  // the counterpart links the drop chart draws
   const neighbors = useMemo(
     () => (engine && shiftModel ? engine.neighbors(shiftModel) : null),
     [engine, shiftModel],
@@ -189,8 +191,35 @@ export function RunPage(props: {
   }, [state])
 
   const error = traceError ?? engineError ?? built?.error
-  if (error) return <pre style={{ color: errorInk }}>{error}</pre>
-  if (!built || !state) return <div>loading&hellip;</div>
+
+  // the bar's summary is the picked preset, not a recomputed trace
+  const topBar = (tabs?: ReactNode) => (
+    <TopBar
+      page="run"
+      model={example.model}
+      coords={example.coords}
+      focus={parseAgent(sourceParams[LINK_KEY.agent], example.model.partitions.length)}
+    >
+      {tabs}
+    </TopBar>
+  )
+
+  if (error) {
+    return (
+      <>
+        {topBar()}
+        <pre style={{ color: errorInk }}>{error}</pre>
+      </>
+    )
+  }
+  if (!built || !state) {
+    return (
+      <>
+        {topBar()}
+        <div>loading&hellip;</div>
+      </>
+    )
+  }
 
   const { segments, calls } = built
   const segment = segments[state.seg]
@@ -203,7 +232,7 @@ export function RunPage(props: {
   const allRounds = segments.flatMap((s) => s.rounds)
   const globalRoundIndex = axis.indexOf(state.seg, state.round)
 
-  // a new example starts at segment 0, round 0 with no shifts
+  // a new example starts with no shifts
   const selectExample = (name: string) => {
     const next = EXAMPLES.find((e) => e.name === name) ?? EXAMPLES[0]
     saveShifts(next.id, [])
@@ -211,11 +240,15 @@ export function RunPage(props: {
     navigate('/', toRouteParams(withExample(state, next)))
   }
 
+  const selectStage = (stage: Stage) => {
+    navigate('/', toRouteParams(withStage(state, stage, segments)))
+  }
+
   const selectGlobalRound = (globalIdx: number) => {
     const { seg, round: withinSeg } = axis.locate(globalIdx)
     const next =
       seg === state.seg
-        ? withRound(state, withinSeg, segment)
+        ? withRound(state, withinSeg, segments)
         : withSegment(state, seg, segments, withinSeg)
     navigate('/', toRouteParams(next), { replace: true })
   }
@@ -225,20 +258,17 @@ export function RunPage(props: {
     navigate('/', toRouteParams(withToggleAgent(state, a, round)), { replace: true })
   }
 
-  // step the lens depth of the focused agent's knowledge regress
   const setDepth = (d: number) => {
     navigate('/', toRouteParams(withDepth(state, d, round)), { replace: true })
   }
 
-  // pick the coordinate of f the scene shows in depth
   const selectCoord = (c: number) => {
     navigate('/', toRouteParams(withCoord(state, c, segment.model)), { replace: true })
   }
 
   // validate and append the segment a ground-shift batch produces, then jump
   // into it: a reprice lands on round 0 (Sₜ resets to Ω), a drop or add on the
-  // new terminal round so the chart stays live for the next edit. the engine
-  // runs here once and hands the chain to `built` through `committed`
+  // new terminal round so the chart stays live for the next edit
   const commitShift = (batch: Shift[], land: 'first' | 'terminal'): string | null => {
     if (!engine) return 'engine not ready'
     let resumed: ShiftResult
@@ -262,8 +292,7 @@ export function RunPage(props: {
     return null
   }
 
-  // drop a single world from the drop chart, staying on its terminal round. a
-  // morph drag carries the counterpart it landed on as `toward`
+  // a morph drag carries the counterpart it landed on as `toward`
   const dropWorld = (label: string, flow: Flow, toward?: string): string | null =>
     commitShift([{ kind: 'dropWorld', label, flow, ...(toward ? { toward } : {}) }], 'terminal')
 
@@ -274,7 +303,7 @@ export function RunPage(props: {
     saveShifts(example.id, kept)
     setShiftLog({ ex: example.id, shifts: kept })
     const nextSegments = segments.slice(0, seg)
-    // land on the previous segment's terminal round, keeping its rounds
+    // land on the previous segment's terminal round
     const prev = nextSegments[seg - 1]
     navigate('/', toRouteParams(withSegment(state, seg - 1, nextSegments, prev.rounds.length - 1)))
   }
@@ -289,7 +318,6 @@ export function RunPage(props: {
   const model = segment.model
   const addedLabel = nextWorldLabel(segments.flatMap((s) => s.model.worlds))
 
-  // add a world at the chosen mass, f and per-agent join, keeping the chart live
   const addWorldFromChart = (
     mass: string,
     target: string[],
@@ -323,82 +351,84 @@ export function RunPage(props: {
     setRawDraft(err ? { ...draft, error: err } : null)
   }
 
-  // sized to the current scene's agent
   const frameWidth = stageWidth(model.partitions.length) + leftW
 
   return (
-    // one row flush under the top bar: the example picker (its border joins
-    // the bar's), then the scene and the right column, each scrolling on its own
-    <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', alignItems: 'stretch' }}>
-      <div style={{ flexShrink: 0, alignSelf: 'flex-start' }}>
-        <ExamplePicker
-          examples={EXAMPLES}
-          selected={example.name}
-          onSelect={selectExample}
-        />
+    // the top bar over one row: the example picker (its border joins the bar's),
+    // then the scene and the right column, each scrolling on its own
+    <>
+      {topBar(<StageSwitcher stage={state.stage} canShift={canShift} onSelect={selectStage} />)}
+      <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', alignItems: 'stretch' }}>
+        <div style={{ flexShrink: 0, alignSelf: 'flex-start' }}>
+          <ExamplePicker
+            examples={EXAMPLES}
+            selected={example.name}
+            onSelect={selectExample}
+          />
+        </div>
+
+        <ScrollColumn style={{ background: surfaceRaised, padding: '12px 32px 0' }}>
+          <Scene
+            frameWidth={frameWidth}
+            segments={segments}
+            segmentIndex={state.seg}
+            model={model}
+            frames={segment.frames}
+            targetProfile={targetProfile}
+            coords={example.coords}
+            round={round}
+            currentIndex={state.round}
+            focus={state.agent}
+            depth={state.depth}
+            coord={state.coord}
+            onToggleFocus={toggleFocus}
+            onSetDepth={setDepth}
+            onSelectCoord={selectCoord}
+            onResetShiftsFrom={resetShiftsFrom}
+            onRevertAll={revertAll}
+          />
+        </ScrollColumn>
+
+        <ScrollColumn
+          style={{ padding: `${controlsPad}px`, background: surface, borderLeft: `1px solid ${line}` }}
+        >
+          <Controls
+            rounds={allRounds}
+            roundIndex={globalRoundIndex}
+            axis={axis}
+            model={model}
+            frames={segment.frames}
+            targetProfile={targetProfile}
+            coord={state.coord}
+            onSelectCoord={selectCoord}
+            segmentRoundIndex={state.round}
+            calls={calls[state.seg]}
+            onSelect={selectGlobalRound}
+            focus={state.agent}
+            dumpOpen={dumpOpen}
+            onToggleDump={setDumpOpen}
+            canShift={canShift}
+            neighbors={neighbors}
+            onDropWorld={dropWorld}
+            addLabel={addedLabel}
+            onAddWorld={addWorldFromChart}
+            shiftConsole={{
+              kind: draft.kind,
+              onSelectKind: selectShiftKind,
+              reprice: draft.reprice,
+              onChangeReprice: (i, val) =>
+                setRawDraft({
+                  ...draft,
+                  reprice: draft.reprice.map((v, idx) => (idx === i ? val : v)),
+                  error: null,
+                }),
+              onResetReprice: () => setRawDraft({ ...draft, reprice: [...model.prior], error: null }),
+              onApply: applyDraft,
+              error: draft.error,
+            }}
+          />
+        </ScrollColumn>
       </div>
-
-      <ScrollColumn style={{ background: surfaceRaised, padding: '12px 32px 0' }}>
-        <Scene
-          frameWidth={frameWidth}
-          segments={segments}
-          segmentIndex={state.seg}
-          model={model}
-          frames={segment.frames}
-          targetProfile={targetProfile}
-          coords={example.coords}
-          round={round}
-          currentIndex={state.round}
-          focus={state.agent}
-          depth={state.depth}
-          coord={state.coord}
-          onToggleFocus={toggleFocus}
-          onSetDepth={setDepth}
-          onSelectCoord={selectCoord}
-          onResetShiftsFrom={resetShiftsFrom}
-          onRevertAll={revertAll}
-        />
-      </ScrollColumn>
-
-      <ScrollColumn
-        style={{ padding: `${controlsPad}px`, background: surface, borderLeft: `1px solid ${line}` }}
-      >
-        <Controls
-          rounds={allRounds}
-          roundIndex={globalRoundIndex}
-          axis={axis}
-          model={model}
-          frames={segment.frames}
-          targetProfile={targetProfile}
-          coord={state.coord}
-          onSelectCoord={selectCoord}
-          segmentRoundIndex={state.round}
-          calls={calls[state.seg]}
-          onSelect={selectGlobalRound}
-          focus={state.agent}
-          dumpOpen={dumpOpen}
-          onToggleDump={setDumpOpen}
-          canShift={canShift}
-          neighbors={neighbors}
-          onDropWorld={dropWorld}
-          addLabel={addedLabel}
-          onAddWorld={addWorldFromChart}
-          shiftConsole={{
-            kind: draft.kind,
-            onSelectKind: selectShiftKind,
-            reprice: draft.reprice,
-            onChangeReprice: (i, val) =>
-              setRawDraft({
-                ...draft,
-                reprice: draft.reprice.map((v, idx) => (idx === i ? val : v)),
-                error: null,
-              }),
-            onResetReprice: () => setRawDraft({ ...draft, reprice: [...model.prior], error: null }),
-            onApply: applyDraft,
-            error: draft.error,
-          }}
-        />
-      </ScrollColumn>
-    </div>
+    </>
   )
 }

@@ -1,7 +1,6 @@
 import { useCallback } from 'react'
 import { useLocation, useSearch } from 'wouter'
 
-// a page path and its query params
 export interface Route {
   path: string
   params: Record<string, string>
@@ -17,7 +16,6 @@ export type Navigate = (
   options?: NavigateOptions,
 ) => void
 
-// the query string as a plain param map
 function paramsOf(search: string): Record<string, string> {
   const params: Record<string, string> = {}
   new URLSearchParams(search).forEach((value, key) => {
@@ -26,7 +24,7 @@ function paramsOf(search: string): Record<string, string> {
   return params
 }
 
-// a path and params as one location, e.g. "/" + { round: 2 } -> "/?round=2"
+// "/" + { r: 2 } -> "/?r=2"
 function toLocation(path: string, params?: Record<string, string>): string {
   const query = params ? new URLSearchParams(params).toString() : ''
   return query ? `${path}?${query}` : path
