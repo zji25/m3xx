@@ -5,8 +5,9 @@ import { heldAxioms } from '../../../model/frame'
 import { type ModelInput } from '../../../model/model'
 import { sub, type FrameInfo, type Round } from '../../../model/trace'
 import { FONT } from '../../../styles'
-import { AgentButton } from '../../AgentButton'
+import { AgentSwatch } from '../../AgentSwatch'
 import { CoordButton } from '../../CoordButton'
+import { SteadyLabel } from '../../SteadyLabel'
 import { ownedBy, povOf } from '../../../pov'
 import { Reserve } from '../../Reserve'
 import { absGlyph, colW, gap, leftW, omegaX, priorGlyphX, rowGap, type Layout } from './layout'
@@ -51,9 +52,9 @@ function FrameTag({ frame }: { frame: FrameInfo }) {
 }
 
 // the stage header: the qᵢ,ₜ definition, the p(ω)/ω/f(ω) glyphs over the left
-// region and gutters, and a focus button per agent sitting over its posterior
-// qᵢ. focusing an agent hides the other agents' posteriors qⱼ — unannounced,
-// so out of its reach — while each keeps its slot so nothing reflows
+// region and gutters, and each agent's name over its posterior qᵢ. focusing an
+// agent hides the other agents' posteriors qⱼ — unannounced, so out of its
+// reach — while each keeps its slot so nothing reflows
 export function AgentHeader(props: {
   model: ModelInput
   frames: FrameInfo[]
@@ -61,10 +62,9 @@ export function AgentHeader(props: {
   coord: number
   focus: number | null
   layout: Layout
-  onToggle: (a: number) => void
   onSelectCoord: (c: number) => void
 }) {
-  const { model, frames, round, coord, focus, layout, onToggle, onSelectCoord } = props
+  const { model, frames, round, coord, focus, layout, onSelectCoord } = props
   const numAgents = model.partitions.length
   const agents = model.partitions.map((_, a) => a)
   const pov = povOf(focus)
@@ -117,12 +117,16 @@ export function AgentHeader(props: {
       >
         {agents.map((a) => (
           <div key={a} style={{ textAlign: 'center' }}>
-            <AgentButton
-              agent={a}
-              numAgents={numAgents}
-              focused={focus === a}
-              onToggle={onToggle}
-            />
+            <div
+              style={{
+                fontSize: `${FONT.label}px`,
+                fontWeight: focus === a ? 'bold' : 'normal',
+                color: focus === null || focus === a ? ink : inkMuted,
+              }}
+            >
+              <AgentSwatch agent={a} numAgents={numAgents} />
+              <SteadyLabel>agent {a + 1}</SteadyLabel>
+            </div>
             <FrameTag frame={frames[a]} />
             <Reserve pov={pov} seenBy={ownedBy(a)}>
               <div style={{ fontSize: `${FONT.label}px` }}>

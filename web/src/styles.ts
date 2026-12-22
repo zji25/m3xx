@@ -19,7 +19,7 @@ export const selectedControl = (origin: 'left' | 'center'): CSSProperties => ({
   borderColor: accent,
 })
 
-// a button that takes up a point of view, god's or an agent's
+// a button that takes up an agent's point of view
 export const povControl = (selected: boolean, hue: string): CSSProperties => ({
   color: selected ? ink : inkDim,
   background: selected ? hue : mix(hue, surface, 0.6),
@@ -29,6 +29,13 @@ export const povControl = (selected: boolean, hue: string): CSSProperties => ({
   padding: '2px 8px',
   cursor: 'pointer',
   ...(selected ? selectedControl('center') : null),
+})
+
+// one column per agent, wide enough for its button, then the rest of the row.
+// the pov buttons and the axiom matrix share it, so the two line up
+export const agentColumns = (numAgents: number): CSSProperties => ({
+  gridTemplateColumns: `repeat(${numAgents}, 68px) minmax(180px, 1fr)`,
+  columnGap: '6px',
 })
 
 export const FONT = {

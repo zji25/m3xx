@@ -2,18 +2,14 @@ import { ink, inkMuted } from '../../lib/colors'
 import { AXIOMS } from '../../model/frame'
 import type { FrameInfo } from '../../model/trace'
 import { ownedBy, povOf } from '../../pov'
-import { FONT, panelBox } from '../../styles'
-import { AgentButton } from '../AgentButton'
+import { FONT, agentColumns } from '../../styles'
 import { Reserve } from '../Reserve'
 
 // the axiom matrix: which axioms each agent's relation Rᵢ holds and which it
-// drops, under the frame class they add up to
-export function FramePanel(props: {
-  frames: FrameInfo[]
-  focus: number | null
-  onToggleFocus: (a: number) => void
-}) {
-  const { frames, focus, onToggleFocus } = props
+// drops, under the frame class they add up to. the agent buttons in the head
+// above name its columns
+export function FramePanel(props: { frames: FrameInfo[]; focus: number | null }) {
+  const { frames, focus } = props
   const pov = povOf(focus)
   // an axiom's name dims when no agent in view holds it
   const inView = focus === null ? frames : [frames[focus]]
@@ -21,31 +17,23 @@ export function FramePanel(props: {
   return (
     <div
       style={{
-        ...panelBox,
-        boxSizing: 'border-box',
-        minWidth: 'min-content',
-        padding: '18px 10px 10px',
+        fontSize: `${FONT.small}px`,
         display: 'grid',
-        gridTemplateColumns: `repeat(${frames.length}, auto) minmax(180px, 1fr)`,
-        columnGap: '6px',
+        ...agentColumns(frames.length),
         rowGap: '10px',
         alignItems: 'baseline',
       }}
     >
       {frames.map((frame, a) => (
-        <div key={a} style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-          <AgentButton
-            agent={a}
-            numAgents={frames.length}
-            focused={focus === a}
-            onToggle={onToggleFocus}
-          />
-          <Reserve pov={pov} seenBy={ownedBy(a)}>
-            <div style={{ fontSize: `${FONT.label}px`, color: ink, marginTop: '4px' }}>
-              {frame.class}
-            </div>
-          </Reserve>
-        </div>
+        <Reserve key={a} pov={pov} seenBy={ownedBy(a)}>
+          <div
+            role="img"
+            aria-label={`agent ${a + 1}: ${frame.class}`}
+            style={{ textAlign: 'center', fontSize: `${FONT.label}px`, color: ink }}
+          >
+            {frame.class}
+          </div>
+        </Reserve>
       ))}
       <span />
       {AXIOMS.map(({ property, letter, reads }) => (

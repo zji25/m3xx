@@ -1,4 +1,4 @@
-import { accent, line } from '../lib/colors'
+import { accent } from '../lib/colors'
 import { KEY, useCommandArrowKeys } from '../lib/useKeys'
 import { FONT, selectedControl } from '../styles'
 import { KeyHint, PairHint } from './KeyHint'
@@ -35,8 +35,6 @@ export function ExamplePicker(props: {
         padding: `8px ${padX}px`,
         width: panelW,
         flexShrink: 0,
-        borderRight: `1px solid ${line}`,
-        borderBottom: `1px solid ${line}`,
       }}
     >
       {examples.map((e) => {

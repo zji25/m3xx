@@ -1,34 +1,40 @@
 import { agentColor } from '../lib/colors'
+import { useKeyDown } from '../lib/useKeys'
 import { povControl } from '../styles'
 import { KeyHint } from './KeyHint'
 import { SteadyLabel } from './SteadyLabel'
 
-// focuses an agent, or returns to god's view when it is already focused.
-// `hinted` names its number key above it
+// focuses an agent, by click or by the number key named above it, or returns to
+// god's view when it is already focused
 export function AgentButton(props: {
   agent: number
   numAgents: number
   focused: boolean
-  hinted?: boolean
   onToggle: (a: number) => void
 }) {
-  const { agent, numAgents, focused, hinted, onToggle } = props
+  const { agent, numAgents, focused, onToggle } = props
+  const numberKey = String(agent + 1)
+
+  useKeyDown((e) => {
+    if (e.key !== numberKey) return false
+    onToggle(agent)
+    return true
+  })
+
   return (
     <div style={{ position: 'relative' }}>
-      {hinted && (
-        <KeyHint
-          style={{
-            position: 'absolute',
-            bottom: '100%',
-            left: 0,
-            right: 0,
-            fontSize: 8,
-            textAlign: 'center',
-          }}
-        >
-          {agent + 1}
-        </KeyHint>
-      )}
+      <KeyHint
+        style={{
+          position: 'absolute',
+          bottom: '100%',
+          left: 0,
+          right: 0,
+          fontSize: 8,
+          textAlign: 'center',
+        }}
+      >
+        {numberKey}
+      </KeyHint>
       <button
         type="button"
         aria-pressed={focused}

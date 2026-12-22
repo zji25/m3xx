@@ -19,11 +19,9 @@ export function WorldView(props: {
   coord: number
   focus: number | null
   regress: FocusRegress | null
-  onToggleFocus: (a: number) => void
   onSelectCoord: (c: number) => void
 }) {
-  const { model, frames, round, targetProfile, coord, focus, regress } = props
-  const { onToggleFocus, onSelectCoord } = props
+  const { model, frames, round, targetProfile, coord, focus, regress, onSelectCoord } = props
 
   const layout = buildLayout(model, frames, round, targetProfile, coord)
 
@@ -36,7 +34,6 @@ export function WorldView(props: {
         coord={coord}
         focus={focus}
         layout={layout}
-        onToggle={onToggleFocus}
         onSelectCoord={onSelectCoord}
       />
       <WorldStage

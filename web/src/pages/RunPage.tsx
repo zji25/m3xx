@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { buildTargetProfile } from '../model/target'
 import { EXAMPLES, exampleById } from '../model/examples'
-import { errorInk, line, surface, surfaceRaised } from '../lib/colors'
+import { errorInk, surface, surfaceRaised } from '../lib/colors'
 import type { ModelInput } from '../model/model'
 import { nextWorldLabel, type Flow, type Segment, type Shift } from '../model/shift'
 import type { Navigate } from '../lib/useRoute'
@@ -361,9 +361,9 @@ export function RunPage(props: {
   const frameWidth = stageWidth(model.partitions.length) + leftW
 
   return (
-    // the top bar over one row: the example picker, its border joining the
-    // bar's, then the open stage's two columns, each under its part of the
-    // lens: how deep on the left, whose eyes on the right
+    // the top bar over one row: the example picker, then the open stage's two
+    // columns, each under its part of the lens: how deep on the left, whose
+    // eyes on the right
     <>
       {topBar(
         <StageSwitcher
@@ -435,7 +435,6 @@ export function RunPage(props: {
                 focus={focus}
                 regress={regress}
                 coord={state.coord}
-                onToggleFocus={toggleFocus}
                 onSelectCoord={selectCoord}
               />
             )}
@@ -481,10 +480,11 @@ export function RunPage(props: {
             inset={12}
             background={surface}
             bodyKey={stage}
-            style={{ flex: `0 1 ${sideWidth}px`, borderLeft: `1px solid ${line}` }}
+            style={{ flex: `0 1 ${sideWidth}px` }}
           >
             {stage === 'setup' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <FramePanel frames={segment.frames} focus={focus} />
                 <ModelSheet
                   model={model}
                   frames={segment.frames}
@@ -494,7 +494,6 @@ export function RunPage(props: {
                   focus={focus}
                   onSelectCoord={selectCoord}
                 />
-                <FramePanel frames={segment.frames} focus={focus} onToggleFocus={toggleFocus} />
               </div>
             )}
             {stage === 'run' && (

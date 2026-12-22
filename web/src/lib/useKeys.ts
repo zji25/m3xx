@@ -83,14 +83,3 @@ export function useArrowKeys(opts: DirectionKeys) {
 export function useCommandArrowKeys(opts: DirectionKeys) {
   useDirectionKeys('$mod+', opts)
 }
-
-// pick the item at a number key's position, up to count; keys past it ignored
-export function useNumberKeys(count: number, onSelect: (index: number) => void) {
-  useKeyDown((e) => {
-    if (e.key.length !== 1 || e.key < '1' || e.key > '9') return false
-    const index = Number(e.key) - 1
-    if (index >= count) return false
-    onSelect(index)
-    return true
-  })
-}

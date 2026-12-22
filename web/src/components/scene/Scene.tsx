@@ -21,12 +21,10 @@ export function Scene(props: {
   focus: number | null
   regress: FocusRegress | null
   coord: number
-  onToggleFocus: (a: number) => void
   onSelectCoord: (c: number) => void
 }) {
   const { frameWidth, segments, segmentIndex, model, frames, targetProfile, coords } = props
-  const { round, currentIndex, focus, regress, coord } = props
-  const { onToggleFocus, onSelectCoord } = props
+  const { round, currentIndex, focus, regress, coord, onSelectCoord } = props
 
   return (
     <div style={{ width: frameWidth }}>
@@ -38,7 +36,6 @@ export function Scene(props: {
         coord={coord}
         focus={focus}
         regress={regress}
-        onToggleFocus={onToggleFocus}
         onSelectCoord={onSelectCoord}
       />
 

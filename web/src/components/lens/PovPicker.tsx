@@ -1,42 +1,37 @@
-import { surface } from '../../lib/colors'
-import { useNumberKeys } from '../../lib/useKeys'
-import { povControl } from '../../styles'
+import { agentColumns } from '../../styles'
 import { AgentButton } from '../AgentButton'
-import { SteadyLabel } from '../SteadyLabel'
 
-// whose eyes the open stage is seen through: god's or one agent's
+// whose eyes the open stage is seen through: one agent's, or god's while none
+// is focused. it rests on the head's lower edge, so in setup each button heads
+// its agent's column of the axiom matrix
 export function PovPicker(props: {
   numAgents: number
-  // the focused agent, or null for god's view
   focus: number | null
   onToggleFocus: (a: number) => void
 }) {
   const { numAgents, focus, onToggleFocus } = props
-  useNumberKeys(numAgents, onToggleFocus)
 
   return (
     <div
       role="group"
       aria-label="point of view"
-      style={{ display: 'flex', gap: '8px', whiteSpace: 'nowrap' }}
+      style={{
+        height: '100%',
+        boxSizing: 'border-box',
+        paddingBottom: '8px',
+        display: 'grid',
+        ...agentColumns(numAgents),
+        alignItems: 'end',
+        justifyItems: 'center',
+        whiteSpace: 'nowrap',
+      }}
     >
-      <button
-        type="button"
-        aria-pressed={focus === null}
-        onClick={() => {
-          if (focus !== null) onToggleFocus(focus)
-        }}
-        style={povControl(focus === null, surface)}
-      >
-        <SteadyLabel>god</SteadyLabel>
-      </button>
       {Array.from({ length: numAgents }, (_, a) => (
         <AgentButton
           key={a}
           agent={a}
           numAgents={numAgents}
           focused={focus === a}
-          hinted
           onToggle={onToggleFocus}
         />
       ))}

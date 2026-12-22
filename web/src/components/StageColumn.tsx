@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 
-import { line, surface } from '../lib/colors'
+import { surface } from '../lib/colors'
 import { bottomSpace } from '../styles'
 
 // fits the depth rail's three rows and the key hints above the agent buttons,
@@ -39,7 +39,6 @@ export function StageColumn(props: {
           flexShrink: 0,
           boxSizing: 'border-box',
           padding: `14px 12px 0 ${inset}px`,
-          borderBottom: `1px solid ${line}`,
           background: surface,
           overflowX: 'auto',
           overflowY: 'hidden',

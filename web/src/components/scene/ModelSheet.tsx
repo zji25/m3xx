@@ -1,12 +1,13 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react'
 
-import { agentColor, event, ink, inkMuted, line, surfaceRaised } from '../../lib/colors'
+import { event, ink, inkMuted, line, surfaceRaised } from '../../lib/colors'
 import { cellsOfFrame } from '../../model/frame'
 import type { ModelInput } from '../../model/model'
 import type { TargetProfile } from '../../model/target'
 import { parseQ, sub, type FrameInfo, type Round } from '../../model/trace'
 import { panelBox } from '../../styles'
 import { gutterTint } from '../../tint'
+import { AgentSwatch } from '../AgentSwatch'
 import { CoordButton } from '../CoordButton'
 import { struck } from './world-view/layout'
 
@@ -115,16 +116,7 @@ export function ModelSheet(props: {
         {frames.map((frame, a) => (
           <Fragment key={a}>
             <span style={{ whiteSpace: 'nowrap' }}>
-              <span
-                style={{
-                  display: 'inline-block',
-                  width: '10px',
-                  height: '2px',
-                  marginRight: '5px',
-                  verticalAlign: 'middle',
-                  background: agentColor(a, frames.length),
-                }}
-              />
+              <AgentSwatch agent={a} numAgents={frames.length} />
               {frame.class === 'S5' ? 'P' : 'R'}
               {sub(a + 1)}
             </span>
