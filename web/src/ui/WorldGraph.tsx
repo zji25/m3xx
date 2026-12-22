@@ -21,6 +21,7 @@ export interface GraphNode {
   stroke?: string
   strokeWidth?: number
   strokeOpacity?: number
+  strokeDash?: string
 }
 
 // one link, by endpoint label; `fan` offsets parallel links over one pair so
@@ -41,10 +42,9 @@ export interface GraphLink {
 // drawn as lines. the Kripke frame view (links = the accessibility relation Rᵢ,
 // constant radius, read-only) and the ground-shift chart (links = each world's
 // nearest counterpart under d over f, radius ∝ √p(ω), drag to morph) are both
-// this grammar over a different relation. both place worlds in layers out from
-// ω* with `layeredLayout`; the relation-specific drawing and interaction stay
-// with each view. nodes arrive already laid out; links name their endpoints by
-// label and are resolved against the nodes
+// this grammar over a different relation. the layout and the relation-specific
+// drawing and interaction stay with each view. nodes arrive already laid out;
+// links name their endpoints by label and are resolved against the nodes
 export function WorldGraph(props: {
   width: number
   height: number
@@ -63,6 +63,8 @@ export function WorldGraph(props: {
   // props merged onto the svg, e.g. pointer handlers or a background
   svgProps?: SVGProps<SVGSVGElement>
   svgRef?: Ref<SVGSVGElement>
+  // extra svg behind the links and nodes, e.g. an agent's cells
+  underlay?: ReactNode
   // extra svg over the whole graph, e.g. a caption or an add preview
   overlay?: ReactNode
 }) {
@@ -78,12 +80,14 @@ export function WorldGraph(props: {
     nodeGroupProps,
     svgProps,
     svgRef,
+    underlay,
     overlay,
   } = props
   const byLabel = new Map(nodes.map((n) => [n.label, n]))
 
   return (
     <svg ref={svgRef} width={width} height={height} {...svgProps}>
+      {underlay}
       {/* links first, so the nodes sit on top */}
       {links.map((l) => {
         const a = byLabel.get(l.from)
@@ -161,6 +165,7 @@ export function WorldGraph(props: {
             stroke={n.stroke ?? (n.isTrue ? accent : line)}
             strokeWidth={n.strokeWidth ?? (n.isTrue ? 2 : 1)}
             strokeOpacity={n.strokeOpacity ?? 1}
+            strokeDasharray={n.strokeDash}
           />
           <text
             x={n.x}

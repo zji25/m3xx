@@ -1,4 +1,3 @@
-import { framesToEdges } from '../../../model/frame'
 import { type ModelInput } from '../../../model/model'
 import { type FocusRegress } from '../../../model/regress'
 import { type TargetProfile } from '../../../model/target'
@@ -65,7 +64,8 @@ export function WorldView(props: {
         ) : (
           <FrameView
             model={model}
-            edges={framesToEdges(frames, model.worlds)}
+            frames={frames}
+            shown={view === 'graph' ? null : view}
             round={round}
             targetProfile={targetProfile}
             coord={coord}

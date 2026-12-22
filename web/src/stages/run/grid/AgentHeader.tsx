@@ -7,10 +7,10 @@ import { sub, type FrameInfo, type Round } from '../../../model/trace'
 import { FONT } from '../../../theme/styles'
 import { AgentSwatch } from '../../../ui/AgentSwatch'
 import { SteadyLabel } from '../../../ui/SteadyLabel'
+import { ViewSwitch } from '../../../ui/ViewSwitch'
 import { ownedBy, povOf } from '../../../lens/pov'
 import { Reserve } from '../../../lens/Reserve'
 import type { View } from '../../../runState'
-import { ViewSwitch } from '../ViewSwitch'
 import { colW, gap, leftW, rowGap } from './layout'
 
 // the agent's frame class; hovering lists the axioms it holds
@@ -105,7 +105,7 @@ export function AgentHeader(props: {
           <span style={{ textAlign: 'center', padding: '0 4px' }}>{sigma} p(ω')</span>
         </span>
       </div>
-      <ViewSwitch view={view} onSelect={onSelectView} />
+      <ViewSwitch view={view} frames={frames} grid onSelect={onSelectView} />
     </div>
     <div style={{ marginTop: rowGap / 2 }}>
       <div

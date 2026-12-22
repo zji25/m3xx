@@ -12,12 +12,12 @@ import { RunPosition } from '../shell/RunPosition'
 import { StageColumn } from '../shell/StageColumn'
 import { StageSwitcher } from '../shell/StageSwitcher'
 import { TopBar } from '../shell/TopBar'
-import { framesToEdges } from '../model/frame'
 import { DepthControl } from '../lens/DepthControl'
 import { PovPicker } from '../lens/PovPicker'
 import { CellList } from '../ui/CellList'
 import { FrameView } from '../ui/FrameView'
 import { TargetTable } from '../ui/TargetTable'
+import { ViewSwitch } from '../ui/ViewSwitch'
 import { AxiomMatrix } from '../stages/setup/AxiomMatrix'
 import { RunScene } from '../stages/run/RunScene'
 import { focusRegress } from '../model/regress'
@@ -230,6 +230,8 @@ export function RunPage(props: {
   const targetProfile = buildTargetProfile(segment.model, example.coords)
   const round = segment.rounds[state.round]
   const canShift = shiftModel !== null
+  // the grid belongs to the run
+  const setupView = state.view === 'grid' ? 'graph' : state.view
   // read once, so the rail, the graph and the grid light the same worlds
   const regress =
     focus === null
@@ -421,15 +423,19 @@ export function RunPage(props: {
             style={{ flex: 1, minWidth: '33%' }}
           >
             {stage === 'setup' && (
-              <FrameView
-                model={model}
-                edges={framesToEdges(segment.frames, model.worlds)}
-                round={round}
-                targetProfile={targetProfile}
-                coord={state.coord}
-                focus={focus}
-                regress={regress}
-              />
+              <>
+                <ViewSwitch view={setupView} frames={segment.frames} onSelect={selectView} />
+                <FrameView
+                  model={model}
+                  frames={segment.frames}
+                  shown={setupView === 'graph' ? null : setupView}
+                  round={round}
+                  targetProfile={targetProfile}
+                  coord={state.coord}
+                  focus={focus}
+                  regress={regress}
+                />
+              </>
             )}
             {stage === 'run' && (
               <RunScene

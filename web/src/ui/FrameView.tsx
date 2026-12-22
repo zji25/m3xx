@@ -1,14 +1,22 @@
-import { agentColor, ink, inkFaint, inkMuted, surfaceRaised } from '../theme/colors'
-import { type FrameEdge, layersFromTrue } from '../model/frame'
+import { agentColor, ink, inkDim, inkFaint, inkMuted, outS, surfaceRaised } from '../theme/colors'
+import {
+  cellsOfFrame,
+  framesToEdges,
+  heldAt,
+  infoParts,
+  posteriorOn,
+  type FrameEdge,
+} from '../model/frame'
 import { type ModelInput } from '../model/model'
 import { readRound } from '../model/reading'
 import type { FocusRegress } from '../model/regress'
 import { type TargetProfile } from '../model/target'
-import { parseQ, sub, type Round } from '../model/trace'
+import { parseQ, sub, type FrameInfo, type Round } from '../model/trace'
 import { fTint } from '../theme/tint'
 import { FONT } from '../theme/styles'
 import { WorldGraph, type GraphLink, type GraphNode } from './WorldGraph'
-import { layeredLayout } from '../lib/graph-layout'
+import { groupedLayout } from '../lib/graph-layout'
+import { roundedHull } from '../lib/hull'
 import { useSize, type Size } from '../lib/useSize'
 
 // how far the graph grows to fill its pane, and how far it shrinks before the
@@ -19,9 +27,40 @@ const minScale = 0.6
 // the least height the graph's pane takes
 export const minPaneHeight = 160
 
+// the graph at scale 1. a cell's region reaches a little past its worlds
+const natural = {
+  nodeR: 12,
+  outlineR: 19,
+  colGap: 72,
+  rowGap: 48,
+  padX: 28,
+  padY: 30,
+}
+
+const layouts = new Map<string, ReturnType<typeof groupedLayout>>()
+
+// the worlds placed so that each agent's cells lie apart, for every agent at
+// once. it reads the relations over Ω alone, never ω* or Sₜ, so the worlds stay
+// put through a run and their places give nothing away under the lens
+function layoutOf(frames: FrameInfo[], worlds: string[]) {
+  const key = JSON.stringify([worlds, frames.map((f) => [f.class === 'S5', f.successors])])
+  const known = layouts.get(key)
+  if (known) return known
+  const layout = groupedLayout(
+    worlds,
+    frames.filter((f) => f.class === 'S5').map(cellsOfFrame),
+    framesToEdges(frames, worlds),
+    natural,
+  )
+  layouts.set(key, layout)
+  return layout
+}
+
 interface FrameViewProps {
   model: ModelInput
-  edges: FrameEdge[]
+  frames: FrameInfo[]
+  // the one agent whose information is drawn, null for every agent's links
+  shown: number | null
   round: Round
   targetProfile: TargetProfile
   coord: number
@@ -38,6 +77,10 @@ interface FrameViewProps {
 // and worlds out of Sₜ fade and strike through — the same round facts the grid
 // shows, laid out as a graph instead of columns
 //
+// with one agent shown, its partition Pᵢ is drawn as areas instead: a region
+// per cell with the agent's posterior on it. off S5 it is that agent's links
+// alone
+//
 // with no agent focused this is the omniscient view. focusing an agent turns on
 // the same perspective lens the grid rides, reading the graph through that
 // agent's knowledge regress out from Pᵢ(ω*) ∩ Sₜ
@@ -51,37 +94,27 @@ export function FrameView(props: FrameViewProps) {
 }
 
 function FrameGraph(props: FrameViewProps & Size) {
-  const { model, edges, round, targetProfile, coord, focus, regress } = props
+  const { model, frames, shown, round, targetProfile, coord, focus, regress } = props
   const numAgents = model.partitions.length
   const { inS, inM, reached, linkLit } = readRound(round, regress)
 
-  // layered left-to-right by distance from ω*
-  const layer = layersFromTrue(model.worlds, model.true_world, edges)
+  const allEdges = framesToEdges(frames, model.worlds)
+  const asRegions = shown !== null && frames[shown].class === 'S5'
+  const edges = asRegions ? [] : allEdges.filter((e) => shown === null || e.agent === shown)
 
-  // natural geometry, then a single scale to fit the pane
-  const nodeR0 = 12
-  const geom0 = { nodeR: nodeR0, layerGap: 104, rowGap: 46, padX: 28, padY: 30 }
-  const natural = layeredLayout(model.worlds, layer, geom0)
-  const fit = Math.min(props.width / natural.width, props.height / natural.height)
+  // one scale to fit the pane, centred in it
+  const layout = layoutOf(frames, model.worlds)
+  const fit = Math.min(props.width / layout.width, props.height / layout.height)
   const s = Math.max(minScale, Math.min(maxScale, fit))
-  const nodeR = nodeR0 * s
+  const nodeR = natural.nodeR * s
   const linkWidth = 1.5 * Math.max(1, s)
   const labelSize = Math.max(8, FONT.small * s)
-
-  const scaled = layeredLayout(model.worlds, layer, {
-    nodeR,
-    layerGap: geom0.layerGap * s,
-    rowGap: geom0.rowGap * s,
-    padX: geom0.padX * s,
-    padY: geom0.padY * s,
-  })
-  const width = Math.max(props.width, scaled.width)
-  const height = Math.max(props.height, scaled.height)
-  // insets that centre the scaled layers in the pane
-  const offsetX = (width - scaled.width) / 2
-  const offsetY = (height - scaled.height) / 2
+  const width = Math.max(props.width, layout.width * s)
+  const height = Math.max(props.height, layout.height * s)
+  const offsetX = (width - layout.width * s) / 2
+  const offsetY = (height - layout.height * s) / 2
   const pos = new Map(
-    [...scaled.pos].map(([w, p]) => [w, { x: p.x + offsetX, y: p.y + offsetY }]),
+    [...layout.pos].map(([w, p]) => [w, { x: p.x * s + offsetX, y: p.y * s + offsetY }]),
   )
 
   const { range, hue } = targetProfile.coords[coord]
@@ -97,8 +130,12 @@ function FrameGraph(props: FrameViewProps & Size) {
     return inS(w) ? 0.3 : 0.2
   }
 
+  // still in Sₜ, but no longer commonly thought possible
+  const outsideM = (w: string) => inS(w) && !inM(w)
+
   const nodes: GraphNode[] = model.worlds.map((w) => {
     const p = pos.get(w)!
+    const marked = focus === null && w === model.true_world
     return {
       label: w,
       x: p.x,
@@ -107,16 +144,15 @@ function FrameGraph(props: FrameViewProps & Size) {
       fill: fillOf(w),
       // ω* marked only in the omniscient view; a focused agent cannot tell it
       // from the rest of its info cell
-      isTrue: focus === null && w === model.true_world,
-      stroke: focus === null && w === model.true_world ? ink : undefined,
+      isTrue: marked,
+      stroke: marked ? ink : outsideM(w) ? inkDim : undefined,
+      strokeDash: outsideM(w) ? '3 3' : undefined,
       struck: !inS(w),
       alpha: nodeAlpha(w),
     }
   })
 
-  // one link per agent per pair, agent-coloured; an undirected pair is a plain
-  // line, a one-way link Rᵢ carries an arrowhead toward `to`. links over one
-  // pair fan out regardless of direction, and an unlit link fades
+  // links over one pair fan out regardless of direction; an unlit link fades
   const pairEdges = edges.filter((e) => e.from !== e.to)
   const byPair = new Map<string, FrameEdge[]>()
   pairEdges.forEach((e) => {
@@ -136,9 +172,7 @@ function FrameGraph(props: FrameViewProps & Size) {
     })),
   )
 
-  // the reflexive loops ω Rᵢ ω, drawn only where the relation holds them and in
-  // the agent's hue; several agents' loops at one world fan apart. an S5 world
-  // self-links for everyone, a general relation may drop its own link
+  // several agents' loops at one world fan apart
   const selfEdges = edges.filter((e) => e.from === e.to)
   const byWorld = new Map<string, FrameEdge[]>()
   selfEdges.forEach((e) => {
@@ -158,6 +192,33 @@ function FrameGraph(props: FrameViewProps & Size) {
 
   const links: GraphLink[] = [...pairLinks, ...loopLinks]
 
+  // a region spans its whole cell, so it keeps its shape as Sₜ shrinks, and
+  // greys once no world of it is left
+  const regionR = natural.outlineR * s
+  const regions = !asRegions
+    ? []
+    : infoParts(frames[shown], model.worlds).map((part) => {
+        const points = part.cell.map((w) => pos.get(w)!)
+        const bottom = Math.max(...points.map((p) => p.y))
+        const lowest = points.filter((p) => bottom - p.y < 1)
+        return {
+          key: part.cell.join('\u0000'),
+          path: roundedHull(points, regionR),
+          alive: heldAt(part).some(inS),
+          posterior: posteriorOn(part, shown, round, model.worlds)?.[coord] ?? '—',
+          // on the lower edge, clear of the depth numbers
+          labelX: lowest.reduce((sum, p) => sum + p.x, 0) / lowest.length,
+          labelY: bottom + regionR,
+        }
+      })
+
+  const caption = [
+    ...(shown === null ? [`ring = M${sub(round.round)}`] : []),
+    ...(model.worlds.some(outsideM)
+      ? [`dashed = in S${sub(round.round)}, outside M${sub(round.round)}`]
+      : []),
+  ].join('   ')
+
   return (
     <WorldGraph
       width={width}
@@ -167,12 +228,25 @@ function FrameGraph(props: FrameViewProps & Size) {
       links={links}
       fanSpacing={5 * s}
       labelSize={labelSize}
+      underlay={regions.map(({ key, path, alive }) => {
+        const hue = alive ? agentColor(shown!, numAgents) : outS
+        return (
+          <path
+            key={key}
+            d={path}
+            fill={hue}
+            fillOpacity={alive ? 0.22 : 0.06}
+            stroke={hue}
+            strokeOpacity={alive ? 0.9 : 0.45}
+            strokeWidth={linkWidth}
+          />
+        )
+      })}
       nodeUnderlay={(n) => {
         const d = regress?.depthOf(n.label) ?? null
         return (
           <>
-            {/* a ring on each world of Mₜ */}
-            {inM(n.label) && (
+            {shown === null && inM(n.label) && (
               <circle cx={n.x} cy={n.y} r={nodeR + 4 * s} fill="none" stroke={ink} strokeOpacity={0.5} />
             )}
             {/* the regress depth: at what nesting the focused agent's knowledge
@@ -192,9 +266,26 @@ function FrameGraph(props: FrameViewProps & Size) {
         )
       }}
       overlay={
-        <text x={0} y={height - 8} fontSize={FONT.small} fill={inkMuted}>
-          ring = M{sub(round.round)}
-        </text>
+        <>
+          {regions.map(({ key, alive, posterior, labelX, labelY }) => (
+            <text
+              key={key}
+              x={labelX}
+              y={labelY + labelSize / 3}
+              textAnchor="middle"
+              fontSize={labelSize}
+              fill={alive ? ink : inkMuted}
+              stroke={surfaceRaised}
+              strokeWidth={4}
+              paintOrder="stroke"
+            >
+              {posterior}
+            </text>
+          ))}
+          <text x={0} y={height - 8} fontSize={FONT.small} fill={inkMuted} xmlSpace="preserve">
+            {caption}
+          </text>
+        </>
       }
     />
   )

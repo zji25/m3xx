@@ -1,14 +1,11 @@
 import { Fragment, type ReactNode } from 'react'
 
-import { infoParts, type InfoPart } from '../model/frame'
+import { heldAt, infoParts, posteriorOn, type InfoPart } from '../model/frame'
 import type { ModelInput } from '../model/model'
 import { sub, type FrameInfo, type Q, type Round } from '../model/trace'
 import { ink, inkMuted } from '../theme/colors'
 import { panelBox, struck } from '../theme/styles'
 import { AgentSwatch } from './AgentSwatch'
-
-// the worlds at which the agent holds this piece of information
-const heldAt = ({ at, cell }: InfoPart) => (at === null ? cell : [at])
 
 // one piece of an agent's information written out: a cell {ω, …}, or ω→Rᵢ(ω)
 // off S5, with ∅ where the agent considers nothing possible. worlds out of Sₜ
@@ -81,12 +78,6 @@ export function CellList(props: {
   const publicSet = new Set(round.public_set)
   const inS = (w: string) => publicSet.has(w)
 
-  // a cell has one posterior, so any of its worlds left in Sₜ gives it
-  const posteriorOf = (r: Round, agent: number, part: InfoPart): Q[] | null => {
-    const w = heldAt(part).find((v) => r.public_set.includes(v))
-    return w === undefined ? null : r.world_posteriors[agent][model.worlds.indexOf(w)]
-  }
-
   return (
     <div
       style={{
@@ -130,7 +121,7 @@ export function CellList(props: {
                         aria-hidden={r !== round}
                         style={{ gridArea: '1 / 1', visibility: r === round ? undefined : 'hidden' }}
                       >
-                        <Posterior value={posteriorOf(r, agent, part)} coord={coord} />
+                        <Posterior value={posteriorOn(part, agent, r, model.worlds)} coord={coord} />
                       </span>
                     ))}
                   </span>

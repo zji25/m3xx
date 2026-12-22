@@ -6,7 +6,7 @@
 // or a general relation (one-way links, worlds missing their own reflexive
 // link)
 
-import { type FrameInfo } from './trace'
+import { type FrameInfo, type Q, type Round } from './trace'
 
 // a property of Rᵢ, the frame condition of one modal axiom
 export interface Axiom {
@@ -121,6 +121,21 @@ export function infoParts(frame: FrameInfo, worlds: string[]): InfoPart[] {
   return frame.class === 'S5'
     ? cellsOfFrame(frame).map((cell) => ({ at: null, cell }))
     : frame.successors.map((cell, i) => ({ at: worlds[i], cell }))
+}
+
+// the worlds at which the agent holds this piece of information
+export const heldAt = ({ at, cell }: InfoPart) => (at === null ? cell : [at])
+
+// the agent's posterior on this piece of information, or null where it has
+// none. a cell has one posterior, so any of its worlds left in Sₜ gives it
+export function posteriorOn(
+  part: InfoPart,
+  agent: number,
+  round: Round,
+  worlds: string[],
+): Q[] | null {
+  const w = heldAt(part).find((v) => round.public_set.includes(v))
+  return w === undefined ? null : round.world_posteriors[agent][worlds.indexOf(w)]
 }
 
 // the undirected neighbours of each world under the union relation ⋃ᵢ Rᵢ,

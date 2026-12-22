@@ -11,10 +11,9 @@ import { readJson, removeLocal, writeJson } from './lib/storage'
 export const STAGES = ['setup', 'run', 'shift'] as const
 export type Stage = (typeof STAGES)[number]
 
-// how the run stage draws the worlds: Pᵢ as columns of cells, or every Rᵢ as
-// links between worlds
-export const VIEWS = ['grid', 'graph'] as const
-export type View = (typeof VIEWS)[number]
+// how the worlds are drawn: every Pᵢ as a column of cells (the run stage only),
+// every Rᵢ as links between worlds, or agent i's Pᵢ or Rᵢ alone, by its index
+export type View = 'grid' | 'graph' | number
 
 // `round` is within segment `seg`. `agent` is null for god's view; `depth` is
 // Infinity for common knowledge (∞), a finite k for a lens depth below the
@@ -150,8 +149,15 @@ function parseStage(raw: unknown): Stage {
   return STAGES.find((s) => s === raw) ?? 'run'
 }
 
-function parseView(raw: unknown): View {
-  return VIEWS.find((v) => v === raw) ?? 'grid'
+function clampView(view: View, numAgents: number): View {
+  return typeof view === 'number' ? Math.min(view, numAgents - 1) : view
+}
+
+function parseView(raw: string | undefined, numAgents: number): View {
+  if (raw === 'graph') return 'graph'
+  const oneBased = Number(raw)
+  if (!Number.isInteger(oneBased) || oneBased < 1) return 'grid'
+  return clampView(oneBased - 1, numAgents)
 }
 
 // read the state out of a link, clamped against the segments
@@ -167,7 +173,7 @@ export function parseRunState(
   const depth = parseDepth(params[LINK_KEY.depth], agent, segment.rounds[round])
   const coord = clampCoord(params[LINK_KEY.coord], arity(segment.model))
   const stage = clampStage(parseStage(params[LINK_KEY.stage]), segments, seg, round)
-  const view = parseView(params[LINK_KEY.view])
+  const view = parseView(params[LINK_KEY.view], segment.model.partitions.length)
   return { ex, stage, seg, round, agent, depth, coord, view }
 }
 
@@ -184,13 +190,14 @@ export function toRouteParams(state: RunState): Record<string, string> {
     if (state.depth !== Infinity) params[LINK_KEY.depth] = String(state.depth)
   }
   if (state.coord > 0) params[LINK_KEY.coord] = String(state.coord + 1)
-  if (state.view !== 'grid') params[LINK_KEY.view] = state.view
+  if (state.view !== 'grid') {
+    params[LINK_KEY.view] = String(state.view === 'graph' ? 'graph' : state.view + 1)
+  }
   return params
 }
 
-// change example: start over, but never unfocus, and keep the grid or graph. a
-// fresh run has nothing to shift yet, so the shift stage falls back to the run
-// stage
+// change example: start over, but never unfocus, and keep the view. a fresh run
+// has nothing to shift yet, so the shift stage falls back to the run stage
 export function withExample(state: RunState, nextExample: Example): RunState {
   const numAgents = nextExample.model.partitions.length
   return {
@@ -201,7 +208,7 @@ export function withExample(state: RunState, nextExample: Example): RunState {
     agent: state.agent === null ? null : Math.min(state.agent, numAgents - 1),
     depth: Infinity,
     coord: 0,
-    view: state.view,
+    view: clampView(state.view, numAgents),
   }
 }
 
@@ -306,6 +313,7 @@ export function loadSavedRunState(): RunState | null {
   const agent = typeof value.agent === 'number' ? value.agent : null
   const depth = typeof value.depth === 'number' ? value.depth : Infinity
   const coord = typeof value.coord === 'number' ? value.coord : 0
+  const view = value.view === 'graph' || typeof value.view === 'number' ? value.view : 'grid'
   return {
     ex: value.ex,
     stage: parseStage(value.stage),
@@ -314,7 +322,7 @@ export function loadSavedRunState(): RunState | null {
     agent,
     depth,
     coord,
-    view: parseView(value.view),
+    view,
   }
 }
 
