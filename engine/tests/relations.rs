@@ -279,6 +279,122 @@ fn an_agent_with_no_possible_world_is_silent_and_cannot_agree() {
     assert!(silent.removed.is_empty());
 }
 
+const BLIND_SPOT: &str = r#"{
+    "worlds": ["1","2","3"],
+    "prior": ["1/3","1/3","1/3"],
+    "partitions": [[["1","2","3"]], []],
+    "relations": [null, [
+        ["1","1"],["1","2"],["1","3"],
+        ["2","2"],["2","3"],
+        ["3","2"],["3","3"]
+    ]],
+    "target": [["1"],["0"],["1"]],
+    "true_world": "1"
+}"#;
+
+#[test]
+fn an_s4_speaker_learns_from_its_own_announcement() {
+    let input = model(BLIND_SPOT);
+    assert_eq!(classes(&input)[1], FrameClass::S4);
+    let trace = run(&input).unwrap();
+
+    let r0 = &trace.rounds[0];
+    assert_eq!(show(&r0.posteriors[0]), ["2/3"]);
+    assert_eq!(show(&r0.posteriors[1]), ["2/3"]);
+    assert!(!r0.stable);
+
+    let first = trace.rounds[1].announcement.as_ref().unwrap();
+    assert_eq!(first.agent, 0);
+    assert!(first.removed.is_empty());
+
+    let own = &trace.rounds[2];
+    assert_eq!(own.announcement.as_ref().unwrap().agent, 1);
+    assert_eq!(own.announcement.as_ref().unwrap().removed, labels(&["2", "3"]));
+    assert_eq!(trace.rounds[1].info_cells[1], labels(&["1", "2", "3"]));
+    assert_eq!(own.info_cells[1], labels(&["1"]));
+    assert_eq!(show(&own.posteriors[1]), ["1"]);
+    assert!(trace.agreed);
+}
+
+#[test]
+fn cutting_one_transitive_link_makes_the_disagreement_last() {
+    let mut input = model(BLIND_SPOT);
+    input.relations[1]
+        .as_mut()
+        .unwrap()
+        .retain(|pair| *pair != (s("1"), s("3")));
+    let frame = Engine::new(&input).unwrap().frames()[1].frame;
+    assert!(frame.reflexive && frame.serial);
+    assert!(!frame.transitive && !frame.symmetric && !frame.euclidean);
+
+    let trace = run(&input).unwrap();
+    assert!(!trace.agreed);
+    let last = trace.rounds.last().unwrap();
+    assert!(last.stable);
+    assert_eq!(last.public_set, labels(&["1", "2", "3"]));
+    assert_eq!(show(&last.posteriors[0]), ["2/3"]);
+    assert_eq!(show(&last.posteriors[1]), ["1/2"]);
+}
+
+const REFUTED_BELIEF: &str = r#"{
+    "worlds": ["1","2","3"],
+    "prior": ["1/3","1/3","1/3"],
+    "partitions": [[["1"],["2","3"]], []],
+    "relations": [null, [
+        ["1","2"],["1","3"],["2","2"],["2","3"],["3","2"],["3","3"]
+    ]],
+    "target": [["0"],["1"],["0"]],
+    "true_world": "1"
+}"#;
+
+#[test]
+fn a_false_belief_is_refuted_into_silence() {
+    let input = model(REFUTED_BELIEF);
+    assert_eq!(classes(&input)[1], FrameClass::KD45);
+    let trace = run(&input).unwrap();
+    assert_eq!(show(&trace.rounds[0].posteriors[1]), ["1/2"]);
+    assert_eq!(trace.rounds[0].info_cells[1], labels(&["2", "3"]));
+
+    let last = trace.rounds.last().unwrap();
+    assert_eq!(last.public_set, labels(&["1"]));
+    assert_eq!(show(&last.posteriors[0]), ["0"]);
+    assert!(last.posteriors[1].is_empty());
+    assert!(!trace.agreed);
+}
+
+#[test]
+fn a_false_belief_is_harmless_where_it_happens_to_be_true() {
+    for world in ["2", "3"] {
+        let trace = run(&model_with_true(&model(REFUTED_BELIEF), world)).unwrap();
+        assert!(trace.agreed);
+        assert_eq!(show(&trace.rounds.last().unwrap().posteriors[1]), ["1/2"]);
+    }
+}
+
+#[test]
+fn a_belief_chain_and_a_false_believer_both_fall_silent() {
+    let input = model(
+        r#"{
+            "worlds": ["1","2","3"],
+            "prior": ["1/3","1/3","1/3"],
+            "partitions": [[], []],
+            "relations": [
+                [["1","2"],["2","3"]],
+                [["1","2"],["1","3"],["2","2"],["2","3"],["3","2"],["3","3"]]
+            ],
+            "target": [["0"],["1"],["0"]],
+            "true_world": "1"
+        }"#,
+    );
+    assert_eq!(classes(&input), vec![FrameClass::K, FrameClass::KD45]);
+    let trace = run(&input).unwrap();
+    assert_eq!(show(&trace.rounds[0].posteriors[0]), ["1"]);
+    let last = trace.rounds.last().unwrap();
+    assert_eq!(last.public_set, labels(&["1"]));
+    assert!(last.posteriors.iter().all(|p| p.is_empty()));
+    assert!(!trace.agreed);
+}
+
 #[test]
 fn a_world_with_no_successors_is_ruled_out_by_the_speaker() {
     // agent 1 has no successor at world 3, so it has no posterior there and
@@ -545,6 +661,58 @@ mod random {
                     true_world: labels[true_world].clone(),
                 }
             })
+    }
+
+    fn s4_pairs(mut links: Vec<Vec<bool>>, labels: &[String]) -> Vec<(String, String)> {
+        let n = links.len();
+        for w in 0..n {
+            links[w][w] = true;
+        }
+        for via in 0..n {
+            for a in 0..n {
+                for b in 0..n {
+                    links[a][b] |= links[a][via] && links[via][b];
+                }
+            }
+        }
+        (0..n)
+            .flat_map(|a| (0..n).map(move |b| (a, b)))
+            .filter(|&(a, b)| links[a][b])
+            .map(|(a, b)| (labels[a].clone(), labels[b].clone()))
+            .collect()
+    }
+
+    fn s4_strategy() -> impl Strategy<Value = ModelInput> {
+        strategy().prop_flat_map(|input| {
+            let n = input.worlds.len();
+            let sparse = prop::collection::vec(
+                prop::collection::vec(prop::bool::weighted(0.25), n),
+                n,
+            );
+            (Just(input), sparse.clone(), sparse).prop_map(|(input, a, b)| ModelInput {
+                partitions: vec![vec![], vec![]],
+                relations: vec![
+                    Some(s4_pairs(a, &input.worlds)),
+                    Some(s4_pairs(b, &input.worlds)),
+                ],
+                ..input
+            })
+        })
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(2000))]
+
+        #[test]
+        fn s4_relations_still_agree(input in s4_strategy()) {
+            let trace = run(&input).unwrap();
+            for info in &trace.frames {
+                prop_assert!(info.frame.reflexive && info.frame.transitive);
+            }
+            prop_assert!(trace.agreed);
+            let last = trace.rounds.last().unwrap();
+            prop_assert_eq!(&last.posteriors[0], &last.posteriors[1]);
+        }
     }
 
     proptest! {

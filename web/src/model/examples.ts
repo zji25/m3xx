@@ -276,11 +276,11 @@ export const EXAMPLE_VECTOR_FOUR = def({
   true_world: '3',
 })
 
-// off S5: agent 1's relation Rᵢ (the accessibility relation beneath a
-// partition) sends both worlds only to world 1, so agent 1 forever considers
-// just f(1) = 1 possible and holds 1, while agent 0 sees {1, 2} and holds 1/2.
-// the two never reach Aumann's equal posteriors: persistent disagreement,
-// which general K permits and S5 forbids
+// off S5, a stubborn believer (KD45): agent 2's relation R₂ (the accessibility
+// relation beneath a partition) sends both worlds only to world 1, so it holds
+// f(1) = 1 whatever the truth. it is right at ω* = 1, but it would say the same
+// at 2, so its word tells agent 1 nothing and agent 1 stays at 1/2: persistent
+// disagreement, which S5 forbids
 export const EXAMPLE_PERSISTENT_DISAGREEMENT = def({
   worlds: ['1', '2'],
   prior: ['1/2', '1/2'],
@@ -290,12 +290,64 @@ export const EXAMPLE_PERSISTENT_DISAGREEMENT = def({
   true_world: '1',
 })
 
-// off S5: two broken frames. agent 0's relation is the one-way belief chain
+// off S5, a blind spot (S4): an alarm rings at 2 and 3. agent 2 knows it when
+// it rings, but at ω* = 1 fails to notice the silence and holds all three
+// worlds possible. both agents start at 2/3, yet it isn't settled: agent 2
+// would say 1/2 had the alarm rung, so its own 2/3 reveals the silence, to
+// itself too, and both move to 1. on a partition a speaker never learns from
+// its own words
+export const EXAMPLE_BLIND_SPOT = def({
+  worlds: ['1', '2', '3'],
+  prior: ['1/3', '1/3', '1/3'],
+  partitions: [[['1', '2', '3']], []],
+  relations: [
+    null,
+    [['1', '1'], ['1', '2'], ['1', '3'], ['2', '2'], ['2', '3'], ['3', '2'], ['3', '3']],
+  ],
+  f: [indicator(['1', '3'])],
+  true_world: '1',
+})
+
+// off S5, tacit knowledge (K): the blind spot with one link cut, 1 → 3. what
+// agent 2 knows is still true, but R₂ is no longer transitive: at ω* = 1 it
+// rules out 3 without knowing that it does. now it says 1/2 at every world, so
+// its word reveals nothing and the two stay at 2/3 and 1/2: true knowledge
+// alone does not force agreement
+export const EXAMPLE_TACIT_KNOWLEDGE = def({
+  worlds: ['1', '2', '3'],
+  prior: ['1/3', '1/3', '1/3'],
+  partitions: [[['1', '2', '3']], []],
+  relations: [
+    null,
+    [['1', '1'], ['1', '2'], ['2', '2'], ['2', '3'], ['3', '2'], ['3', '3']],
+  ],
+  f: [indicator(['1', '3'])],
+  true_world: '1',
+})
+
+// off S5, confidently wrong (KD45): agent 2 believes {2, 3} whatever the truth,
+// which matches agent 1's cell everywhere but at ω* = 1. there agent 1's word
+// rules out all that agent 2 held possible. announcements only remove worlds,
+// so agent 2 can't take the truth up instead: it has no posterior and falls
+// silent
+export const EXAMPLE_REFUTED_BELIEF = def({
+  worlds: ['1', '2', '3'],
+  prior: ['1/3', '1/3', '1/3'],
+  partitions: [[['1'], ['2', '3']], []],
+  relations: [
+    null,
+    [['1', '2'], ['1', '3'], ['2', '2'], ['2', '3'], ['3', '2'], ['3', '3']],
+  ],
+  f: [indicator(['2'])],
+  true_world: '1',
+})
+
+// off S5: two broken frames. agent 1's relation is the one-way belief chain
 // 1 → 2 → 3 — each world sees only the next, no world sees itself, 3 is a dead
-// end (frame class K). agent 1's relation is a KD45 cluster: every world points
-// into the closed set {2, 3}, consistent belief without knowing it holds. no
-// agent is a partition, so the meet is the directed forward cone, not a
-// partition, and agreement is not guaranteed
+// end (frame class K). agent 2's relation is a KD45 cluster: every world points
+// into the closed set {2, 3}. no agent is a partition, so the meet is the
+// directed forward cone, not a partition. at ω* = 1 neither considers the truth
+// possible: agent 1's first word leaves only world 1, and both fall silent
 export const EXAMPLE_BELIEF_CHAIN = def({
   worlds: ['1', '2', '3'],
   prior: ['1/3', '1/3', '1/3'],
@@ -332,6 +384,9 @@ const PRESETS: ExampleDef[] = [
   EXAMPLE_VECTOR_THREE,
   EXAMPLE_VECTOR_FOUR,
   EXAMPLE_PERSISTENT_DISAGREEMENT,
+  EXAMPLE_BLIND_SPOT,
+  EXAMPLE_TACIT_KNOWLEDGE,
+  EXAMPLE_REFUTED_BELIEF,
   EXAMPLE_BELIEF_CHAIN,
 ]
 
