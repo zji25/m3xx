@@ -34,8 +34,7 @@ export const logDetailSize = FONT.tiny
 // the ground-shift editor's hints
 export const shiftHintSize = FONT.tiny
 
-// the shared frame for bordered blocks: the conversation log and the
-// ground-shift console (add/reprice + drop chart)
+// the shared frame for bordered blocks
 export const panelBox: CSSProperties = {
   border: `1px solid ${line}`,
   padding: '6px',

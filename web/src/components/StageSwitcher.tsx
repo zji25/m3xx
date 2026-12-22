@@ -1,14 +1,27 @@
 import { accent, ink, inkDim, inkFaint } from '../lib/colors'
+import { KEY, useArrowKeys } from '../lib/useKeys'
+import { describeShiftPoint, type Segment } from '../model/shift'
 import { STAGES, type Stage } from '../runState'
+import { PairHint } from './KeyHint'
 import { topBarPad } from './TopBar'
 
 // the stages of one run as top-bar tabs, in dependency order
 export function StageSwitcher(props: {
   stage: Stage
   canShift: boolean
+  segments: Segment[]
   onSelect: (stage: Stage) => void
 }) {
-  const { stage, canShift, onSelect } = props
+  const { stage, canShift, segments, onSelect } = props
+
+  const locked = (s: Stage) => s === 'shift' && !canShift
+
+  // left / right walks the stages, stopping at a locked one
+  const step = (delta: number) => {
+    const next = STAGES[STAGES.indexOf(stage) + delta]
+    if (next && !locked(next)) onSelect(next)
+  }
+  useArrowKeys({ onLeft: () => step(-1), onRight: () => step(1) })
 
   return (
     <nav
@@ -23,14 +36,18 @@ export function StageSwitcher(props: {
     >
       {STAGES.map((s) => {
         const active = s === stage
-        const disabled = s === 'shift' && !canShift
+        const disabled = locked(s)
         return (
           <button
             key={s}
             type="button"
             disabled={disabled}
             aria-current={active ? 'step' : undefined}
-            title={disabled ? 'the ground can shift once the run is stable' : undefined}
+            title={
+              disabled
+                ? `the ground can shift once the run is stable, at ${describeShiftPoint(segments)}`
+                : undefined
+            }
             onClick={() => {
               if (!active) onSelect(s)
             }}
@@ -49,6 +66,7 @@ export function StageSwitcher(props: {
           </button>
         )
       })}
+      <PairHint dir="h" a={KEY.left} b={KEY.right} style={{ paddingLeft: 6 }} />
     </nav>
   )
 }

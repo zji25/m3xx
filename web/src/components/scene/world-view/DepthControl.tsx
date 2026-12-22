@@ -1,6 +1,6 @@
 import { accent, agentColor, ink, inkDim, inkFaint, inkMuted, surface } from '../../../lib/colors'
 import { type Round } from '../../../model/trace'
-import { KEY, useArrowKeys } from '../../../lib/useKeys'
+import { KEY, useKeyDown } from '../../../lib/useKeys'
 import { FONT } from '../../../styles'
 import { PairHint } from '../../KeyHint'
 import { leftW } from './layout'
@@ -24,15 +24,15 @@ export function DepthControl(props: {
 }) {
   const { focus, setDepth, numAgents, round, regress } = props
 
-  // left / right arrows step the lens depth k through the chips, only while an
-  // agent is focused
-  const stepDepth = (delta: number) => {
-    if (regress === null) return
+  // comma / period steps the lens depth k through the chips, only while an agent
+  // is focused
+  useKeyDown((e) => {
+    if (regress === null || (e.key !== KEY.comma && e.key !== KEY.period)) return false
     const { maxDepth, k } = regress
-    const next = Math.max(1, Math.min(maxDepth, k + delta))
+    const next = Math.max(1, Math.min(maxDepth, k + (e.key === KEY.comma ? -1 : 1)))
     if (next !== k) setDepth(next)
-  }
-  useArrowKeys({ onLeft: () => stepDepth(-1), onRight: () => stepDepth(1) })
+    return true
+  })
 
   // width of one hue band in the ownerless chips' stripe
   const stripeW = 4.5
@@ -241,17 +241,19 @@ export function DepthControl(props: {
 
           return (
             <>
-              {/* left / right steps the lens depth through the chips; 
-                  hidden if common knowledge is the only chip */}
+              {/* hidden if common knowledge is the only chip */}
               {maxDepth > 1 && (
                 <PairHint
                   dir="h"
-                  a={KEY.left}
-                  b={KEY.right}
+                  a={KEY.comma}
+                  b={KEY.period}
                   style={{
+                    fontSize: 14,
+                    gap: 2,
                     marginRight: 8,
                     alignSelf: 'center',
-                    transform: 'translateY(-18px)',
+                    // both glyphs sit on the baseline, so lift them to the chips
+                    transform: 'translateY(-21px)',
                   }}
                 />
               )}

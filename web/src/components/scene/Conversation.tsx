@@ -1,27 +1,13 @@
-import type { CSSProperties } from 'react'
-
 import { asSet } from '../../model/model'
 import { successorsOf } from '../../model/frame'
 import { buildTargetProfile, targetClause, type CoordDecl } from '../../model/target'
-import { accent, event, inkMuted, shiftAccent } from '../../lib/colors'
-import { describeShifts, type Segment } from '../../model/shift'
+import { event, inkMuted, shiftAccent } from '../../lib/colors'
+import { describeOutcome, describeShifts, type Segment } from '../../model/shift'
 import { formatVector, sameVector, type Round } from '../../model/trace'
-import { FONT, logDetailSize, panelBox } from '../../styles'
+import { logDetailSize, panelBox } from '../../styles'
 import { ownedBy, povOf } from '../../pov'
 import { Reserve } from '../Reserve'
 import { colW, gap } from './world-view/layout'
-
-// the ⏮ control that unwinds shifts: a bare green glyph button
-const revertButton: CSSProperties = {
-  background: 'transparent',
-  border: 'none',
-  padding: 0,
-  fontFamily: 'inherit',
-  fontSize: `${FONT.small}px`,
-  lineHeight: 1,
-  color: accent,
-  cursor: 'pointer',
-}
 
 // the faded dashed rule framing a ground-shift block
 const shiftRule = `1px dashed ${shiftAccent}`
@@ -38,15 +24,10 @@ export function Conversation(props: {
   // the prior/ω gutter width: announcements shift right by it so each speaker's
   // block sits under its column in the stage, which begins past that gutter
   columnInset: number
-  // undo the shift that opened segment and every shift after it
-  onResetShiftsFrom: (seg: number) => void
-  // drop every shift and rewind segment 0 to its first round
-  onRevertAll: () => void
   // the focused agent, or null for god's omniscient view
   focus: number | null
 }) {
   const { segments, segmentIndex, currentIndex, columnInset, coords, focus } = props
-  const { onResetShiftsFrom, onRevertAll } = props
   const pov = povOf(focus)
   const tiny = { fontSize: `${logDetailSize}px` } as const
 
@@ -104,7 +85,6 @@ export function Conversation(props: {
         }))
     }
 
-    // line each speaker's announcements up under its column in the stage above
     const columnStyle = (agent: number) =>
       ({
         width: colW,
@@ -116,13 +96,7 @@ export function Conversation(props: {
       <div key={segIdx} style={segIdx < segmentIndex ? { marginTop: '8px' } : undefined}>
         {atEnd && last?.stable && (
           <div style={{ fontStyle: 'italic' }}>
-            <div>
-              {numAgents === 1
-                ? `stable at ${formatVector(last.posteriors[0])}`
-                : agreed
-                ? `agents agree on ${formatVector(last.posteriors[0])}`
-                : 'stable, but the agents disagree'}
-            </div>
+            <div>{describeOutcome(seg)}</div>
             {(numAgents === 1 || agreed) && (
               <div style={tiny}>
                 {formatVector(last.posteriors[0])} = E[<span style={{ color: event }}>f</span> | Sₜ]
@@ -161,21 +135,7 @@ export function Conversation(props: {
         })}
 
         <div style={{ fontStyle: 'italic', marginTop: '6px' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
-            <span style={{ flex: 1 }}>round 0</span>
-            {/* revert the whole chain to the start; lives on segment 0 only;
-                hidden at the very first state */}
-            {segIdx === 0 && !(segmentIndex === 0 && currentIndex === 0) && (
-              <button
-                type="button"
-                onClick={onRevertAll}
-                title="revert every shift and return to the start"
-                style={revertButton}
-              >
-                ⏮
-              </button>
-            )}
-          </div>
+          <div>round 0</div>
           <div style={tiny}>
             {targetUnchanged ? (
               <>
@@ -211,22 +171,9 @@ export function Conversation(props: {
               paddingBottom: '6px',
               borderTop: shiftRule,
               borderBottom: shiftRule,
-              display: 'flex',
-              alignItems: 'baseline',
-              gap: '6px',
             }}
           >
-            <div style={{ flex: 1 }}>
-              ground shift: {describeShifts(shifts, prevSeg?.rounds.at(-1)?.public_set ?? [])}
-            </div>
-            <button
-              type="button"
-              onClick={() => onResetShiftsFrom(segIdx)}
-              title="undo this shift and every shift after it"
-              style={revertButton}
-            >
-              ⏮
-            </button>
+            ground shift: {describeShifts(shifts, prevSeg?.rounds.at(-1)?.public_set ?? [])}
           </div>
         )}
       </div>

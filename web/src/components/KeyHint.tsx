@@ -10,8 +10,7 @@ export function KeyHint(props: { children: ReactNode; style?: CSSProperties }) {
   )
 }
 
-// a pair of opposed arrow keys fused into one compact glyph: a vertical
-// up/down or a horizontal left/right
+// a pair of opposed keys fused into one compact glyph, stacked or side by side
 export function PairHint(props: {
   dir: 'v' | 'h'
   a: string

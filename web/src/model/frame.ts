@@ -8,6 +8,54 @@
 
 import { type FrameInfo } from './trace'
 
+// a property of Rᵢ, the frame condition of one modal axiom
+export interface Axiom {
+  property: 'reflexive' | 'symmetric' | 'transitive' | 'euclidean' | 'serial'
+  letter: string
+  gives: string
+  reads: string
+}
+
+export const AXIOMS: Axiom[] = [
+  {
+    property: 'reflexive',
+    letter: 'T',
+    gives: 'what i knows is true',
+    reads: 'if i know something, it is true',
+  },
+  {
+    property: 'symmetric',
+    letter: 'B',
+    gives: 'the link graph is undirected',
+    reads: "if it's true, i know i consider it possible",
+  },
+  {
+    property: 'transitive',
+    letter: '4',
+    gives: 'positive introspection',
+    reads: 'if i know something, i know that i know it',
+  },
+  {
+    property: 'euclidean',
+    letter: '5',
+    gives: 'negative introspection',
+    reads: "if i don't know something, i know that i don't",
+  },
+  {
+    property: 'serial',
+    letter: 'D',
+    gives: 'beliefs are consistent',
+    reads: 'what i know never contradicts itself',
+  },
+]
+
+// the axioms an agent's relation satisfies, in words
+export function heldAxioms(frame: FrameInfo): string[] {
+  return AXIOMS.filter(({ property }) => frame[property]).map(
+    ({ property, letter, gives }) => `[${letter}] ${property}: ${gives}`,
+  )
+}
+
 // one edge of an agent's relation Rᵢ: "at `from`, agent `agent` considers `to`
 // possible". `directed` is false for a symmetric pair, where the reverse link
 // holds too and the view draws one plain line; a one-way link sets it true
@@ -21,8 +69,7 @@ export interface FrameEdge {
 // the engine's successor sets as edges: one edge per pair ω Rᵢ ω′ with ω ≠ ω′,
 // `directed` unless the reverse pair ω′ Rᵢ ω also holds (then one plain line
 // emitted once in world order), and a self-link only where ω Rᵢ ω is listed.
-// an S5 relation yields symmetric pairs and every world self-looping, so a
-// partition reads exactly as before
+// an S5 relation yields symmetric pairs and every world self-looping
 export function framesToEdges(frames: FrameInfo[], worlds: string[]): FrameEdge[] {
   const order = new Map(worlds.map((w, i) => [w, i]))
   const edges: FrameEdge[] = []

@@ -1,8 +1,6 @@
 import { event, ink, inkMuted } from '../../lib/colors'
-import { type ModelInput } from '../../model/model'
 import { axisTicks, coordLabel, type TargetProfile } from '../../model/target'
-import type { Flow } from '../../model/shift'
-import type { FrameInfo, Round } from '../../model/trace'
+import type { Round } from '../../model/trace'
 import type { RoundAxis } from '../../runState'
 import type { EngineCall } from '../../model/useEngine'
 import { FONT, placeholderStyle } from '../../styles'
@@ -12,46 +10,19 @@ import { Reserve } from '../Reserve'
 import { ConvergenceFunnel } from './convergence/ConvergenceFunnel'
 import { RoundControls } from './convergence/RoundControls'
 import { RawDump } from './RawDump'
-import { ShiftConsole, type ShiftKind } from './ShiftConsole'
-import { chartWidth } from '../../chart'
-import { useKeyDown } from '../../lib/useKeys'
-
-// room for the round rail beside three convergence funnels, so a k = 3 vector
-// reads without scrolling the column sideways: the rail column is ~67px (its
-// margin, svg and border); each funnel is a chart plus its border and the 12px
-// row gap; the column pads 12px on each side
-const railWidth = 67
-const gap = 12
-export const controlsPad = 12
-export const controlsWidth = railWidth + 3 * (chartWidth + 2 + gap) + 2 * controlsPad
-
-// the panel and drop chart share this, filling the column's inner width
-const shiftConsoleWidth = controlsWidth - 2 * controlsPad - 2 * (6 + 1)
 
 // coordinate label row
 const coordLabelHeight = 18
 
-// the ground-shift editor's state and handlers
-export interface ShiftConsole {
-  kind: ShiftKind | null
-  onSelectKind: (kind: ShiftKind | null) => void
-  reprice: string[]
-  onChangeReprice: (index: number, value: string) => void
-  onResetReprice: () => void
-  onApply: () => void
-  error: string | null
-}
-
-// the right column: the round rail beside one posterior-by-round chart per
-// coordinate fⱼ, the ground-shift console at a terminal state, the mode switch,
-// and the raw engine dump. focusing an agent narrows the charts to its own line
-// and hides the god-only blocks, each keeping its space so nothing reflows
+// the run by round: the round rail beside one posterior-by-round chart per
+// coordinate fⱼ, the mode switch, and the raw engine dump. focusing an agent
+// narrows the charts to its own line and hides the god-only dump, which keeps
+// its space so nothing reflows
 export function Controls(props: {
   rounds: Round[]
   roundIndex: number
   axis: RoundAxis
-  model: ModelInput
-  frames: FrameInfo[]
+  numAgents: number
   targetProfile: TargetProfile
   coord: number
   onSelectCoord: (c: number) => void
@@ -60,13 +31,6 @@ export function Controls(props: {
   onSelect: (round: number) => void
   dumpOpen: boolean
   onToggleDump: (open: boolean) => void
-  canShift: boolean
-  // each world's nearest counterpart labels, for the drop chart's links
-  neighbors: string[][] | null
-  onDropWorld: (label: string, flow: Flow, toward?: string) => string | null
-  addLabel: string
-  onAddWorld: (mass: string, target: string[], join: (string | null)[], flow: Flow) => string | null
-  shiftConsole: ShiftConsole
   // the focused agent, or null for god's omniscient view
   focus: number | null
 }) {
@@ -74,8 +38,7 @@ export function Controls(props: {
     rounds,
     roundIndex,
     axis,
-    model,
-    frames,
+    numAgents,
     targetProfile,
     coord,
     onSelectCoord,
@@ -84,27 +47,13 @@ export function Controls(props: {
     onSelect,
     dumpOpen,
     onToggleDump,
-    canShift,
-    neighbors,
-    onDropWorld,
-    addLabel,
-    onAddWorld,
-    shiftConsole,
     focus,
   } = props
 
   const { coords } = targetProfile
 
   const pov = povOf(focus)
-  const drawnAgents = agentsSeenBy(pov, model.partitions.length)
-
-  // Enter applies the active reprice / add edit; their input fields have their
-  // own Enter handler, so this is the fallback when focus sits outside one
-  useKeyDown((e) => {
-    if (e.key !== 'Enter' || !canShift || shiftConsole.kind === null) return false
-    shiftConsole.onApply()
-    return true
-  })
+  const drawnAgents = agentsSeenBy(pov, numAgents)
 
   return (
     <div
@@ -170,33 +119,6 @@ export function Controls(props: {
           )
         })}
       </div>
-
-      {/* the ground-shift console: authored only at a segment's terminal stable
-          round, but rendered always — dimmed and inert otherwise — so stepping
-          rounds never reflows the column. god-only: moving the shared ground is
-          not a focused agent's to do */}
-      <Reserve pov={pov} seenBy={godOnly}>
-        <div
-          aria-disabled={!canShift}
-          style={{
-            pointerEvents: canShift ? 'auto' : 'none',
-            opacity: canShift ? 1 : 0.4,
-          }}
-        >
-          <ShiftConsole
-            model={model}
-            frames={frames}
-            width={shiftConsoleWidth}
-            neighbors={neighbors ?? model.worlds.map(() => [])}
-            onDrop={onDropWorld}
-            targetProfile={targetProfile}
-            addLabel={addLabel}
-            onAdd={onAddWorld}
-            available={canShift}
-            {...shiftConsole}
-          />
-        </div>
-      </Reserve>
 
       {/* mode switch: read-only. auto is fixed, manual is out of scope in v1 */}
       <span style={{ fontSize: `${FONT.small}px` }}>

@@ -8,13 +8,18 @@ import { nextWorldLabel, type Flow, type Segment, type Shift } from '../model/sh
 import type { Navigate } from '../lib/useRoute'
 import { useEngine, useTrace, type EngineCall, type ShiftResult } from '../model/useEngine'
 import { ExamplePicker } from '../components/ExamplePicker'
+import { StageSummaries } from '../components/StageSummaries'
 import { StageSwitcher } from '../components/StageSwitcher'
 import { TopBar } from '../components/TopBar'
 import { bottomSpace } from '../styles'
+import { framesToEdges } from '../model/frame'
+import { FramePanel } from '../components/scene/FramePanel'
+import { FrameView } from '../components/scene/FrameView'
 import { Scene } from '../components/scene/Scene'
-import type { ShiftKind } from '../components/controls/ShiftConsole'
 import { leftW, stageWidth } from '../components/scene/world-view/layout'
-import { Controls, controlsPad } from '../components/controls/Controls'
+import { Controls } from '../components/controls/Controls'
+import { ShiftConsole, type ShiftKind } from '../components/controls/ShiftConsole'
+import { ShiftLog } from '../components/controls/ShiftLog'
 import {
   LINK_KEY,
   canShiftAt,
@@ -35,6 +40,8 @@ import {
   saveShifts,
   type Stage,
 } from '../runState'
+
+const shiftConsoleWidth = 425
 
 function ScrollColumn(props: { style?: CSSProperties; children: ReactNode }) {
   return (
@@ -115,7 +122,7 @@ export function RunPage(props: {
     shifts: loadSavedShifts(example.id),
   }))
 
-  // the reprice / add edit in progress, null until one starts
+  // the reprice in progress, null until one starts
   const [rawDraft, setRawDraft] = useState<ShiftDraft | null>(null)
 
   const [dumpOpen, setDumpOpen] = useState(false)
@@ -192,13 +199,20 @@ export function RunPage(props: {
 
   const error = traceError ?? engineError ?? built?.error
 
+  // moving the shared ground is god's alone, so the shift stage sets the lens
+  // aside; the other stages pick it up again
+  const focus =
+    state?.stage === 'shift'
+      ? null
+      : parseAgent(sourceParams[LINK_KEY.agent], example.model.partitions.length)
+
   // the bar's summary is the picked preset, not a recomputed trace
   const topBar = (tabs?: ReactNode) => (
     <TopBar
       page="run"
       model={example.model}
       coords={example.coords}
-      focus={parseAgent(sourceParams[LINK_KEY.agent], example.model.partitions.length)}
+      focus={focus}
     >
       {tabs}
     </TopBar>
@@ -222,6 +236,7 @@ export function RunPage(props: {
   }
 
   const { segments, calls } = built
+  const { stage } = state
   const segment = segments[state.seg]
   const targetProfile = buildTargetProfile(segment.model, example.coords)
   const round = segment.rounds[state.round]
@@ -240,8 +255,8 @@ export function RunPage(props: {
     navigate('/', toRouteParams(withExample(state, next)))
   }
 
-  const selectStage = (stage: Stage) => {
-    navigate('/', toRouteParams(withStage(state, stage, segments)))
+  const selectStage = (next: Stage) => {
+    navigate('/', toRouteParams(withStage(state, next, segments)))
   }
 
   const selectGlobalRound = (globalIdx: number) => {
@@ -355,9 +370,16 @@ export function RunPage(props: {
 
   return (
     // the top bar over one row: the example picker (its border joins the bar's),
-    // then the scene and the right column, each scrolling on its own
+    // then the open stage's two columns, each scrolling on its own
     <>
-      {topBar(<StageSwitcher stage={state.stage} canShift={canShift} onSelect={selectStage} />)}
+      {topBar(
+        <StageSwitcher
+          stage={stage}
+          canShift={canShift}
+          segments={segments}
+          onSelect={selectStage}
+        />,
+      )}
       <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', alignItems: 'stretch' }}>
         <div style={{ flexShrink: 0, alignSelf: 'flex-start' }}>
           <ExamplePicker
@@ -367,66 +389,111 @@ export function RunPage(props: {
           />
         </div>
 
-        <ScrollColumn style={{ background: surfaceRaised, padding: '12px 32px 0' }}>
-          <Scene
-            frameWidth={frameWidth}
-            segments={segments}
-            segmentIndex={state.seg}
-            model={model}
-            frames={segment.frames}
-            targetProfile={targetProfile}
-            coords={example.coords}
-            round={round}
-            currentIndex={state.round}
-            focus={state.agent}
-            depth={state.depth}
-            coord={state.coord}
-            onToggleFocus={toggleFocus}
-            onSetDepth={setDepth}
-            onSelectCoord={selectCoord}
-            onResetShiftsFrom={resetShiftsFrom}
-            onRevertAll={revertAll}
-          />
-        </ScrollColumn>
-
+        {/* keyed by stage, so each opens scrolled to its top */}
         <ScrollColumn
-          style={{ padding: `${controlsPad}px`, background: surface, borderLeft: `1px solid ${line}` }}
+          key={`main-${stage}`}
+          style={{ background: surfaceRaised, padding: '12px 32px 0' }}
         >
-          <Controls
-            rounds={allRounds}
-            roundIndex={globalRoundIndex}
-            axis={axis}
-            model={model}
-            frames={segment.frames}
-            targetProfile={targetProfile}
-            coord={state.coord}
-            onSelectCoord={selectCoord}
-            segmentRoundIndex={state.round}
-            calls={calls[state.seg]}
-            onSelect={selectGlobalRound}
-            focus={state.agent}
-            dumpOpen={dumpOpen}
-            onToggleDump={setDumpOpen}
+          <StageSummaries
+            stage={stage}
             canShift={canShift}
-            neighbors={neighbors}
-            onDropWorld={dropWorld}
-            addLabel={addedLabel}
-            onAddWorld={addWorldFromChart}
-            shiftConsole={{
-              kind: draft.kind,
-              onSelectKind: selectShiftKind,
-              reprice: draft.reprice,
-              onChangeReprice: (i, val) =>
+            segments={segments}
+            seg={state.seg}
+            round={state.round}
+            onSelect={selectStage}
+          />
+          {stage === 'setup' && (
+            <FrameView
+              model={model}
+              frames={segment.frames}
+              edges={framesToEdges(segment.frames, model.worlds)}
+              round={round}
+              targetProfile={targetProfile}
+              coord={state.coord}
+              focus={focus}
+              depth={state.depth}
+              width={frameWidth}
+            />
+          )}
+          {stage === 'converse' && (
+            <Scene
+              frameWidth={frameWidth}
+              segments={segments}
+              segmentIndex={state.seg}
+              model={model}
+              frames={segment.frames}
+              targetProfile={targetProfile}
+              coords={example.coords}
+              round={round}
+              currentIndex={state.round}
+              focus={focus}
+              depth={state.depth}
+              coord={state.coord}
+              onToggleFocus={toggleFocus}
+              onSetDepth={setDepth}
+              onSelectCoord={selectCoord}
+            />
+          )}
+          {stage === 'shift' && neighbors && (
+            <ShiftConsole
+              model={model}
+              frames={segment.frames}
+              width={shiftConsoleWidth}
+              neighbors={neighbors}
+              onDrop={dropWorld}
+              targetProfile={targetProfile}
+              addLabel={addedLabel}
+              onAdd={addWorldFromChart}
+              kind={draft.kind}
+              onSelectKind={selectShiftKind}
+              reprice={draft.reprice}
+              onChangeReprice={(i, val) =>
                 setRawDraft({
                   ...draft,
                   reprice: draft.reprice.map((v, idx) => (idx === i ? val : v)),
                   error: null,
-                }),
-              onResetReprice: () => setRawDraft({ ...draft, reprice: [...model.prior], error: null }),
-              onApply: applyDraft,
-              error: draft.error,
-            }}
-          />
+                })
+              }
+              onResetReprice={() =>
+                setRawDraft({ ...draft, reprice: [...model.prior], error: null })
+              }
+              onApply={applyDraft}
+              error={draft.error}
+            />
+          )}
+        </ScrollColumn>
+
+        <ScrollColumn
+          key={`side-${stage}`}
+          style={{ padding: '12px', background: surface, borderLeft: `1px solid ${line}` }}
+        >
+          {stage === 'setup' && (
+            <FramePanel frames={segment.frames} focus={focus} onToggleFocus={toggleFocus} />
+          )}
+          {stage === 'converse' && (
+            <Controls
+              rounds={allRounds}
+              roundIndex={globalRoundIndex}
+              axis={axis}
+              numAgents={model.partitions.length}
+              targetProfile={targetProfile}
+              coord={state.coord}
+              onSelectCoord={selectCoord}
+              segmentRoundIndex={state.round}
+              calls={calls[state.seg]}
+              onSelect={selectGlobalRound}
+              focus={focus}
+              dumpOpen={dumpOpen}
+              onToggleDump={setDumpOpen}
+            />
+          )}
+          {stage === 'shift' && (
+            <ShiftLog
+              segments={segments}
+              onResetShiftsFrom={resetShiftsFrom}
+              onRevertAll={revertAll}
+            />
+          )}
         </ScrollColumn>
       </div>
     </>

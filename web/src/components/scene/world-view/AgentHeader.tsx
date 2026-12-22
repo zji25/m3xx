@@ -1,28 +1,19 @@
 import { Fragment, useState } from 'react'
 
-import { accent, agentColor, event, ink, inkMuted, line, surface } from '../../../lib/colors'
+import { accent, event, ink, inkMuted, line, surface } from '../../../lib/colors'
+import { heldAxioms } from '../../../model/frame'
 import { type ModelInput } from '../../../model/model'
 import { sub, type FrameInfo, type Round } from '../../../model/trace'
-import { FONT, selectedControl } from '../../../styles'
-import { KeyHint } from '../../KeyHint'
+import { FONT } from '../../../styles'
+import { AgentButton } from '../../AgentButton'
 import { ownedBy, povOf } from '../../../pov'
 import { Reserve } from '../../Reserve'
 import { absGlyph, colW, gap, leftW, omegaX, priorGlyphX, rowGap, type Layout } from './layout'
 
-// the properties of Rᵢ, each the frame condition of one modal axiom
-const PROPERTIES: { key: keyof FrameInfo; axiom: string }[] = [
-  { key: 'reflexive', axiom: '[T] reflexive: what i knows is true' },
-  { key: 'symmetric', axiom: '[B] symmetric: the link graph is undirected' },
-  { key: 'transitive', axiom: '[4] transitive: positive introspection' },
-  { key: 'euclidean', axiom: '[5] euclidean: negative introspection' },
-  { key: 'serial', axiom: '[D] serial: beliefs are consistent' },
-]
-
-// the agent's frame class, keyed by the agent colour
-// hovering lists the axioms it holds
+// the agent's frame class; hovering lists the axioms it holds
 function FrameTag({ frame }: { frame: FrameInfo }) {
   const [open, setOpen] = useState(false)
-  const held = PROPERTIES.filter(({ key }) => frame[key]).map(({ axiom }) => axiom)
+  const held = heldAxioms(frame)
   return (
     <div
       style={{ position: 'relative', fontSize: `${FONT.tiny}px`, color: inkMuted, lineHeight: 1.1, marginTop: 1 }}
@@ -114,7 +105,6 @@ export function AgentHeader(props: {
       </div>
     </div>
     <div style={{ position: 'relative', marginTop: rowGap / 2 }}>
-      {/* a focus button per agent over its qᵢ */}
       <div
         style={{
           marginLeft: leftW,
@@ -126,28 +116,12 @@ export function AgentHeader(props: {
       >
         {agents.map((a) => (
           <div key={a} style={{ textAlign: 'center' }}>
-            <div style={{ position: 'relative' }}>
-              {/* number key a+1 focuses this agent */}
-              <KeyHint
-                style={{ position: 'absolute', bottom: '100%', left: 0, right: 0, fontSize: 8 }}
-              >
-                {a + 1}
-              </KeyHint>
-              <button
-                onClick={() => onToggle(a)}
-                style={{
-                  color: ink,
-                  background: agentColor(a, numAgents),
-                  border: `1px solid ${ink}`,
-                  borderRadius: '3px',
-                  padding: '2px 8px',
-                  cursor: 'pointer',
-                  ...(focus === a ? selectedControl('center') : null),
-                }}
-              >
-                agent {a + 1}
-              </button>
-            </div>
+            <AgentButton
+              agent={a}
+              numAgents={numAgents}
+              focused={focus === a}
+              onToggle={onToggle}
+            />
             <FrameTag frame={frames[a]} />
             <Reserve pov={pov} seenBy={ownedBy(a)}>
               <div style={{ fontSize: `${FONT.label}px` }}>

@@ -12,6 +12,7 @@ import type { FrameInfo } from '../../model/trace'
 import { Popup } from '../Popup'
 import { WorldGraph } from '../WorldGraph'
 import { layeredLayout } from '../../lib/graph-layout'
+import { useKeyDown } from '../../lib/useKeys'
 
 // the panel authors reprice only; drops and adds are made on the chart itself
 export type ShiftKind = 'reprice'
@@ -36,7 +37,6 @@ const addButton: CSSProperties = {
   cursor: 'pointer',
 }
 
-// the accented "apply" button that commits a staged reprice
 const applyButton: CSSProperties = { ...addButton, borderColor: accent }
 
 // the reprice body, stacked under the chart
@@ -138,8 +138,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 // ground-shift editor, authored at a segment's terminal stable round (awareness
 // / reverse bayesianism). on a drop the flow is the gesture: a click spreads, a
 // drag onto a nearest counterpart morphs; on an add it is a toggle in the add
-// popup. the reprice mode and its apply sit in the corner. the frame rings
-// accent while a shift is available
+// popup
 export function ShiftConsole(props: {
   model: ModelInput
   frames: FrameInfo[]
@@ -153,7 +152,6 @@ export function ShiftConsole(props: {
   // add a world at mass m and f with the given flow, joining the given cell per
   // agent (null is a singleton)
   onAdd: (mass: string, target: string[], join: (string | null)[], flow: Flow) => string | null
-  available: boolean
   kind: ShiftKind | null
   onSelectKind: (kind: ShiftKind | null) => void
   reprice: string[]
@@ -171,7 +169,6 @@ export function ShiftConsole(props: {
     targetProfile,
     addLabel,
     onAdd,
-    available,
     kind,
     onSelectKind,
     reprice,
@@ -181,6 +178,15 @@ export function ShiftConsole(props: {
     error,
   } = props
   const trueWorld = model.true_world
+
+  // the inputs handle Enter themselves; this covers focus outside one, except on
+  // a button or link, which Enter presses
+  useKeyDown((e) => {
+    if (e.key !== 'Enter' || kind === null) return false
+    if (e.target instanceof Element && e.target.closest('button, a')) return false
+    onApply()
+    return true
+  })
 
   const nodesRef = useRef<Map<string, Node>>(new Map())
   const adjacencyRef = useRef<Map<string, Set<string>>>(new Map())
@@ -483,8 +489,7 @@ export function ShiftConsole(props: {
 
   return (
     // the box hugs the chart's own width, so the drop surface stays compact
-    // rather than stretching across the column; a green frame marks a round
-    // where a shift is available
+    // rather than stretching across the column
     <div
       ref={containerRef}
       style={{
@@ -492,7 +497,7 @@ export function ShiftConsole(props: {
         width: W,
         boxSizing: 'content-box',
         position: 'relative',
-        borderColor: available ? accent : line,
+        borderColor: accent,
       }}
     >
       <div style={{ fontSize: `${FONT.small}px`, color: ink, marginBottom: '4px' }}>
@@ -500,13 +505,13 @@ export function ShiftConsole(props: {
       </div>
       <div style={{ fontSize: `${FONT.tiny}px`, color: inkDim, marginBottom: '6px' }}>
         right-click a world to spread (p renormalizes over the survivors); drag it onto its nearest
-        by f to morph (its mass flows there, S&#7596; follows); right-click empty space to add a
+        by f to morph (its mass flows there, Sₜ follows); right-click empty space to add a
         world. &omega;* cannot be dropped
       </div>
       {/* the km class and its Sₜ consequence, so the carry reads off the edit
           rather than the gesture that made it */}
       <div style={{ fontSize: `${FONT.tiny}px`, color: inkFaint, marginBottom: '6px' }}>
-        drop, add &middot; update, S&#7596; carries &nbsp;|&nbsp; reprice &middot; revise, S&#7596;
+        drop, add &middot; update, Sₜ carries &nbsp;|&nbsp; reprice &middot; revise, Sₜ
         resets to &Omega;
       </div>
       <WorldGraph
@@ -732,7 +737,7 @@ export function ShiftConsole(props: {
           prior, resetting Sₜ = Ω */}
       {kind === 'reprice' && (
         <div style={shiftSection}>
-          <div style={{ ...shiftHint, color: inkDim }}>revise &middot; S&#7596; resets to &Omega;</div>
+          <div style={{ ...shiftHint, color: inkDim }}>revise &middot; Sₜ resets to &Omega;</div>
           <div style={shiftRow}>
             <span style={shiftHint}>type an exact p(&omega;) per world — they must sum to 1</span>
             <span style={{ display: 'inline-flex', gap: '4px', marginLeft: 'auto' }}>
@@ -756,6 +761,7 @@ export function ShiftConsole(props: {
                 </span>
                 <input
                   type="text"
+                  autoFocus={i === 0}
                   aria-label={`prior for world ${w}`}
                   value={reprice[i] ?? ''}
                   onChange={(e) => onChangeReprice(i, e.target.value)}
@@ -777,7 +783,6 @@ export function ShiftConsole(props: {
         </div>
       )}
 
-      {/* reprice mode toggle, in the panel's bottom-right corner */}
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}>
         <button
           type="button"

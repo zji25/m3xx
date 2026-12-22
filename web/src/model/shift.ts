@@ -2,7 +2,7 @@
 // model (Ω, p, every Pᵢ, f) between runs
 
 import type { ModelInput } from './model'
-import type { FrameInfo, Q, Round } from './trace'
+import { formatVector, type FrameInfo, type Q, type Round } from './trace'
 
 // how an update edit (drop, add) moves mass, god's declaration of what kind of
 // change happened. spread keeps ratios — plain conditioning, within gp; morph
@@ -35,6 +35,21 @@ export interface Segment {
   frames: FrameInfo[]
 }
 
+// how a segment ends, in words: the value agreed on, or that there is none
+export function describeOutcome({ rounds, agreed }: Segment): string {
+  const { posteriors } = rounds[rounds.length - 1]
+  if (posteriors.length === 1) return `stable at ${formatVector(posteriors[0])}`
+  return agreed
+    ? `agents agree on ${formatVector(posteriors[0])}`
+    : 'stable, but the agents disagree'
+}
+
+// where the next ground shift can start, in words
+export function describeShiftPoint(segments: Segment[]): string {
+  const last = segments.length - 1
+  return last === 0 ? 'the last round' : `the last round of segment ${last}`
+}
+
 // a drop flow's effect on p, in words. a morph names the counterpart its mass
 // goes to: the chosen one, else the nearest by f
 function dropFlowPhrase(flow: Flow, toward?: string): string {
@@ -43,16 +58,18 @@ function dropFlowPhrase(flow: Flow, toward?: string): string {
 }
 
 // the caption for dropping `labels` under `flow` onto terminal Sₜ `publicSet`.
-// a morph drop revives the counterpart its mass moved to into Sₜ, but only when
-// a dropped world was still live; one already ruled out has none to revive.
-// `toward` names that counterpart for a single morph drop
+// a morph drop of a still-live world revives the counterpart its mass moved to,
+// if that one was ruled out. `toward` names it for a single morph drop; without
+// it the caption covers both cases
 function dropCaption(labels: string[], flow: Flow, publicSet: string[], toward?: string): string {
   const list = labels.join(', ')
   const removed = labels.length > 1 ? `{${list}}` : list
   const noun = labels.length > 1 ? 'worlds' : 'world'
   const chosen = labels.length === 1 ? toward : undefined
-  const revives = flow === 'morph' && labels.some((l) => publicSet.includes(l))
-  const revive = revives ? `, ${chosen ?? 'nearest ω'} rejoins Sₜ` : ''
+  const live = flow === 'morph' && labels.some((l) => publicSet.includes(l))
+  let revive = ''
+  if (live && chosen === undefined) revive = ', nearest ω stays in or rejoins Sₜ'
+  else if (live && !publicSet.includes(chosen!)) revive = `, ${chosen} rejoins Sₜ`
   const carries = `−${removed}${revive}; ${dropFlowPhrase(flow, chosen)}`
   return `drop ${noun} ${list} · update, Sₜ carries (${carries})`
 }

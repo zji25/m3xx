@@ -10,6 +10,8 @@ export const KEY = {
   down: '\u25be',
   left: '\u25c2',
   right: '\u25b8',
+  comma: ',',
+  period: '.',
   command: onMac ? '\u2318' : '\u2303',
 } as const
 
