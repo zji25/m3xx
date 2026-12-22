@@ -2,13 +2,13 @@ import { agentColor, ink, inkFaint, inkMuted, surfaceRaised } from '../../lib/co
 import { type FrameEdge, layersFromTrue } from '../../model/frame'
 import { type ModelInput } from '../../model/model'
 import { type TargetProfile } from '../../model/target'
-import { parseQ, sub, type FrameInfo, type Round } from '../../model/trace'
+import { parseQ, sub, type Round } from '../../model/trace'
 import { gutterTint } from '../../tint'
 import { FONT } from '../../styles'
 import { WorldGraph, type GraphLink, type GraphNode } from '../WorldGraph'
 import { layeredLayout } from '../../lib/graph-layout'
 import { useSize, type Size } from '../../lib/useSize'
-import { focusRegress } from './world-view/regress'
+import type { FocusRegress } from './world-view/regress'
 
 // how far the graph grows to fill its pane, and how far it shrinks before the
 // pane scrolls instead
@@ -17,15 +17,12 @@ const minScale = 0.6
 
 interface FrameViewProps {
   model: ModelInput
-  frames: FrameInfo[]
   edges: FrameEdge[]
   round: Round
   targetProfile: TargetProfile
   coord: number
-  // the focused agent and lens depth, shared with the grid so both light the
-  // same worlds at the same depth; null focus is the omniscient view
   focus: number | null
-  depth: number
+  regress: FocusRegress | null
 }
 
 // the world-relation view: the Kripke picture of a round. worlds are nodes,
@@ -50,12 +47,10 @@ export function FrameView(props: FrameViewProps) {
 }
 
 function FrameGraph(props: FrameViewProps & Size) {
-  const { model, frames, edges, round, targetProfile, coord, focus, depth } = props
+  const { model, edges, round, targetProfile, coord, focus, regress } = props
   const numAgents = model.partitions.length
   const inS = new Set(round.public_set)
   const inM = new Set(round.common_knowledge)
-
-  const regress = focus === null ? null : focusRegress(model, frames, round, focus, depth)
 
   // layered left-to-right by distance from ω*
   const layer = layersFromTrue(model.worlds, model.true_world, edges)

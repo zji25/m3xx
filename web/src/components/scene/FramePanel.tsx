@@ -1,5 +1,4 @@
 import { ink, inkMuted } from '../../lib/colors'
-import { useNumberKeys } from '../../lib/useKeys'
 import { AXIOMS } from '../../model/frame'
 import type { FrameInfo } from '../../model/trace'
 import { ownedBy, povOf } from '../../pov'
@@ -15,7 +14,6 @@ export function FramePanel(props: {
   onToggleFocus: (a: number) => void
 }) {
   const { frames, focus, onToggleFocus } = props
-  useNumberKeys(frames.length, onToggleFocus)
   const pov = povOf(focus)
   // an axiom's name dims when no agent in view holds it
   const inView = focus === null ? frames : [frames[focus]]

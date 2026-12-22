@@ -4,6 +4,7 @@ import type { Segment } from '../../model/shift'
 import type { FrameInfo, Round } from '../../model/trace'
 import { WorldView } from './world-view/WorldView'
 import { leftW } from './world-view/layout'
+import type { FocusRegress } from './world-view/regress'
 import { Conversation } from './Conversation'
 
 // one round of the run over the conversation that led to it
@@ -18,15 +19,14 @@ export function Scene(props: {
   round: Round
   currentIndex: number
   focus: number | null
-  depth: number
+  regress: FocusRegress | null
   coord: number
   onToggleFocus: (a: number) => void
-  onSetDepth: (d: number) => void
   onSelectCoord: (c: number) => void
 }) {
   const { frameWidth, segments, segmentIndex, model, frames, targetProfile, coords } = props
-  const { round, currentIndex, focus, depth, coord } = props
-  const { onToggleFocus, onSetDepth, onSelectCoord } = props
+  const { round, currentIndex, focus, regress, coord } = props
+  const { onToggleFocus, onSelectCoord } = props
 
   return (
     <div style={{ width: frameWidth }}>
@@ -37,9 +37,8 @@ export function Scene(props: {
         targetProfile={targetProfile}
         coord={coord}
         focus={focus}
-        depth={depth}
+        regress={regress}
         onToggleFocus={onToggleFocus}
-        onSetDepth={onSetDepth}
         onSelectCoord={onSelectCoord}
       />
 

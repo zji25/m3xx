@@ -340,8 +340,6 @@ export const EXAMPLES: Example[] = PRESETS.map(({ model, coords }, i) => {
   return { id: letter, name: `example ${letter}`, model, coords }
 })
 
-export const MAX_AGENTS = Math.max(...EXAMPLES.map((e) => e.model.partitions.length))
-
 export function exampleById(id: string | undefined): Example {
   return EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0]
 }

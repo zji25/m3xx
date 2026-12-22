@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { buildTargetProfile } from '../model/target'
 import { EXAMPLES, exampleById } from '../model/examples'
@@ -8,16 +8,19 @@ import { nextWorldLabel, type Flow, type Segment, type Shift } from '../model/sh
 import type { Navigate } from '../lib/useRoute'
 import { useEngine, useTrace, type EngineCall, type ShiftResult } from '../model/useEngine'
 import { ExamplePicker } from '../components/ExamplePicker'
+import { StageColumn } from '../components/StageColumn'
 import { StageSummaries } from '../components/StageSummaries'
 import { StageSwitcher } from '../components/StageSwitcher'
 import { TopBar } from '../components/TopBar'
-import { bottomSpace } from '../styles'
 import { framesToEdges } from '../model/frame'
+import { DepthControl } from '../components/lens/DepthControl'
+import { PovPicker } from '../components/lens/PovPicker'
 import { FramePanel } from '../components/scene/FramePanel'
 import { FrameView } from '../components/scene/FrameView'
 import { ModelSheet } from '../components/scene/ModelSheet'
 import { Scene } from '../components/scene/Scene'
 import { leftW, stageWidth } from '../components/scene/world-view/layout'
+import { focusRegress } from '../components/scene/world-view/regress'
 import { Controls } from '../components/controls/Controls'
 import { ShiftConsole, type ShiftKind } from '../components/controls/ShiftConsole'
 import { ShiftLog } from '../components/controls/ShiftLog'
@@ -43,29 +46,7 @@ import {
 } from '../runState'
 
 const shiftConsoleWidth = 425
-// room for the widest preset's axiom matrix, the same for every example
-const setupSheetWidth = 505
-
-// `fill` hands the column's height to its content instead of leaving space
-// below it
-function ScrollColumn(props: { fill?: boolean; style?: CSSProperties; children: ReactNode }) {
-  return (
-    <div
-      style={{
-        flex: 1,
-        minWidth: 0,
-        minHeight: 0,
-        overflow: 'auto',
-        boxSizing: 'border-box',
-        ...(props.fill ? { display: 'flex', flexDirection: 'column' } : null),
-        ...props.style,
-      }}
-    >
-      {props.children}
-      {!props.fill && <div style={{ height: bottomSpace }} />}
-    </div>
-  )
-}
+const sideWidth = 584
 
 interface ShiftDraft {
   model: ModelInput
@@ -247,6 +228,11 @@ export function RunPage(props: {
   const targetProfile = buildTargetProfile(segment.model, example.coords)
   const round = segment.rounds[state.round]
   const canShift = shiftModel !== null
+  // read once, so the rail, the graph and the grid light the same worlds
+  const regress =
+    focus === null
+      ? null
+      : focusRegress(segment.model, segment.frames, round, focus, state.depth)
 
   // flatten segments onto one continuous round axis for the rail and charts
   const axis = roundAxis(segments.map((s) => s.rounds.length))
@@ -375,8 +361,9 @@ export function RunPage(props: {
   const frameWidth = stageWidth(model.partitions.length) + leftW
 
   return (
-    // the top bar over one row: the example picker (its border joins the bar's),
-    // then the open stage's two columns, each scrolling on its own
+    // the top bar over one row: the example picker, its border joining the
+    // bar's, then the open stage's two columns, each under its part of the
+    // lens: how deep on the left, whose eyes on the right
     <>
       {topBar(
         <StageSwitcher
@@ -395,132 +382,147 @@ export function RunPage(props: {
           />
         </div>
 
-        {/* keyed by stage, so each opens scrolled to its top */}
-        <ScrollColumn
-          key={`main-${stage}`}
-          fill={stage === 'setup'}
-          style={{
-            background: surfaceRaised,
-            padding: '12px 32px 0',
-            ...(stage === 'setup' ? { minWidth: '33%' } : null),
-          }}
-        >
-          <StageSummaries
-            stage={stage}
-            canShift={canShift}
-            segments={segments}
-            seg={state.seg}
-            round={state.round}
-            onSelect={selectStage}
-          />
-          {stage === 'setup' && (
-            <FrameView
-              model={model}
-              frames={segment.frames}
-              edges={framesToEdges(segment.frames, model.worlds)}
-              round={round}
-              targetProfile={targetProfile}
-              coord={state.coord}
-              focus={focus}
-              depth={state.depth}
-            />
-          )}
-          {stage === 'converse' && (
-            <Scene
-              frameWidth={frameWidth}
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'stretch' }}>
+          <StageColumn
+            head={
+              focus !== null &&
+              regress !== null && (
+                <DepthControl
+                  focus={focus}
+                  setDepth={setDepth}
+                  numAgents={model.partitions.length}
+                  round={round}
+                  regress={regress}
+                />
+              )
+            }
+            inset={32}
+            background={surfaceRaised}
+            bodyKey={stage}
+            fill={stage === 'setup'}
+            style={{ flex: 1, minWidth: '33%' }}
+          >
+            <StageSummaries
+              stage={stage}
+              canShift={canShift}
               segments={segments}
-              segmentIndex={state.seg}
-              model={model}
-              frames={segment.frames}
-              targetProfile={targetProfile}
-              coords={example.coords}
-              round={round}
-              currentIndex={state.round}
-              focus={focus}
-              depth={state.depth}
-              coord={state.coord}
-              onToggleFocus={toggleFocus}
-              onSetDepth={setDepth}
-              onSelectCoord={selectCoord}
+              seg={state.seg}
+              round={state.round}
+              onSelect={selectStage}
             />
-          )}
-          {stage === 'shift' && neighbors && (
-            <ShiftConsole
-              model={model}
-              frames={segment.frames}
-              width={shiftConsoleWidth}
-              neighbors={neighbors}
-              onDrop={dropWorld}
-              targetProfile={targetProfile}
-              addLabel={addedLabel}
-              onAdd={addWorldFromChart}
-              kind={draft.kind}
-              onSelectKind={selectShiftKind}
-              reprice={draft.reprice}
-              onChangeReprice={(i, val) =>
-                setRawDraft({
-                  ...draft,
-                  reprice: draft.reprice.map((v, idx) => (idx === i ? val : v)),
-                  error: null,
-                })
-              }
-              onResetReprice={() =>
-                setRawDraft({ ...draft, reprice: [...model.prior], error: null })
-              }
-              onApply={applyDraft}
-              error={draft.error}
-            />
-          )}
-        </ScrollColumn>
-
-        <ScrollColumn
-          key={`side-${stage}`}
-          style={{
-            padding: '12px',
-            background: surface,
-            borderLeft: `1px solid ${line}`,
-            ...(stage === 'setup' ? { flex: `0 1 ${setupSheetWidth}px` } : null),
-          }}
-        >
-          {stage === 'setup' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <ModelSheet
+            {stage === 'setup' && (
+              <FrameView
                 model={model}
-                frames={segment.frames}
+                edges={framesToEdges(segment.frames, model.worlds)}
                 round={round}
                 targetProfile={targetProfile}
                 coord={state.coord}
                 focus={focus}
+                regress={regress}
+              />
+            )}
+            {stage === 'run' && (
+              <Scene
+                frameWidth={frameWidth}
+                segments={segments}
+                segmentIndex={state.seg}
+                model={model}
+                frames={segment.frames}
+                targetProfile={targetProfile}
+                coords={example.coords}
+                round={round}
+                currentIndex={state.round}
+                focus={focus}
+                regress={regress}
+                coord={state.coord}
+                onToggleFocus={toggleFocus}
                 onSelectCoord={selectCoord}
               />
-              <FramePanel frames={segment.frames} focus={focus} onToggleFocus={toggleFocus} />
-            </div>
-          )}
-          {stage === 'converse' && (
-            <Controls
-              rounds={allRounds}
-              roundIndex={globalRoundIndex}
-              axis={axis}
-              numAgents={model.partitions.length}
-              targetProfile={targetProfile}
-              coord={state.coord}
-              onSelectCoord={selectCoord}
-              segmentRoundIndex={state.round}
-              calls={calls[state.seg]}
-              onSelect={selectGlobalRound}
-              focus={focus}
-              dumpOpen={dumpOpen}
-              onToggleDump={setDumpOpen}
-            />
-          )}
-          {stage === 'shift' && (
-            <ShiftLog
-              segments={segments}
-              onResetShiftsFrom={resetShiftsFrom}
-              onRevertAll={revertAll}
-            />
-          )}
-        </ScrollColumn>
+            )}
+            {stage === 'shift' && neighbors && (
+              <ShiftConsole
+                model={model}
+                frames={segment.frames}
+                width={shiftConsoleWidth}
+                neighbors={neighbors}
+                onDrop={dropWorld}
+                targetProfile={targetProfile}
+                addLabel={addedLabel}
+                onAdd={addWorldFromChart}
+                kind={draft.kind}
+                onSelectKind={selectShiftKind}
+                reprice={draft.reprice}
+                onChangeReprice={(i, val) =>
+                  setRawDraft({
+                    ...draft,
+                    reprice: draft.reprice.map((v, idx) => (idx === i ? val : v)),
+                    error: null,
+                  })
+                }
+                onResetReprice={() =>
+                  setRawDraft({ ...draft, reprice: [...model.prior], error: null })
+                }
+                onApply={applyDraft}
+                error={draft.error}
+              />
+            )}
+          </StageColumn>
+
+          <StageColumn
+            head={
+              stage !== 'shift' && (
+                <PovPicker
+                  numAgents={model.partitions.length}
+                  focus={focus}
+                  onToggleFocus={toggleFocus}
+                />
+              )
+            }
+            inset={12}
+            background={surface}
+            bodyKey={stage}
+            style={{ flex: `0 1 ${sideWidth}px`, borderLeft: `1px solid ${line}` }}
+          >
+            {stage === 'setup' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <ModelSheet
+                  model={model}
+                  frames={segment.frames}
+                  round={round}
+                  targetProfile={targetProfile}
+                  coord={state.coord}
+                  focus={focus}
+                  onSelectCoord={selectCoord}
+                />
+                <FramePanel frames={segment.frames} focus={focus} onToggleFocus={toggleFocus} />
+              </div>
+            )}
+            {stage === 'run' && (
+              <Controls
+                rounds={allRounds}
+                roundIndex={globalRoundIndex}
+                axis={axis}
+                numAgents={model.partitions.length}
+                targetProfile={targetProfile}
+                coord={state.coord}
+                onSelectCoord={selectCoord}
+                segmentRoundIndex={state.round}
+                calls={calls[state.seg]}
+                onSelect={selectGlobalRound}
+                focus={focus}
+                dumpOpen={dumpOpen}
+                onToggleDump={setDumpOpen}
+              />
+            )}
+            {stage === 'shift' && (
+              <ShiftLog
+                segments={segments}
+                onResetShiftsFrom={resetShiftsFrom}
+                onRevertAll={revertAll}
+              />
+            )}
+          </StageColumn>
+        </div>
       </div>
     </>
   )

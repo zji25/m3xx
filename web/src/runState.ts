@@ -8,7 +8,7 @@ import { readJson, removeLocal, writeJson } from './lib/storage'
 
 // the layers of one run in dependency order: the static model, the
 // announce-and-revise dynamics on it, the ground shift between runs
-export const STAGES = ['setup', 'converse', 'shift'] as const
+export const STAGES = ['setup', 'run', 'shift'] as const
 export type Stage = (typeof STAGES)[number]
 
 // `round` is within segment `seg`. `agent` is null for god's view; `depth` is
@@ -128,14 +128,14 @@ export function canShiftAt(segments: Segment[], seg: number, round: number): boo
   return seg === segments.length - 1 && round === rounds.length - 1 && rounds[round].stable
 }
 
-// the shift stage gives way to converse wherever no shift can start
+// the shift stage gives way to the run stage wherever no shift can start
 function clampStage(stage: Stage, segments: Segment[], seg: number, round: number): Stage {
-  return stage === 'shift' && !canShiftAt(segments, seg, round) ? 'converse' : stage
+  return stage === 'shift' && !canShiftAt(segments, seg, round) ? 'run' : stage
 }
 
-// a view that names no stage is a run being read, so it opens on converse
+// a view that names no stage is a run being read, so it opens on the run stage
 function parseStage(raw: unknown): Stage {
-  return STAGES.find((s) => s === raw) ?? 'converse'
+  return STAGES.find((s) => s === raw) ?? 'run'
 }
 
 // read the state out of a link, clamped against the segments
@@ -159,7 +159,7 @@ export function toRouteParams(state: RunState): Record<string, string> {
   const params: Record<string, string> = {
     [LINK_KEY.ex]: state.ex,
   }
-  if (state.stage !== 'converse') params[LINK_KEY.stage] = state.stage
+  if (state.stage !== 'run') params[LINK_KEY.stage] = state.stage
   if (state.seg > 0) params[LINK_KEY.seg] = String(state.seg)
   params[LINK_KEY.round] = String(state.round)
   if (state.agent !== null) {
@@ -171,12 +171,12 @@ export function toRouteParams(state: RunState): Record<string, string> {
 }
 
 // change example: start over, but never unfocus. a fresh run has nothing to
-// shift yet, so the shift stage falls back to converse
+// shift yet, so the shift stage falls back to the run stage
 export function withExample(state: RunState, nextExample: Example): RunState {
   const numAgents = nextExample.model.partitions.length
   return {
     ex: nextExample.id,
-    stage: state.stage === 'shift' ? 'converse' : state.stage,
+    stage: state.stage === 'shift' ? 'run' : state.stage,
     seg: 0,
     round: 0,
     agent: state.agent === null ? null : Math.min(state.agent, numAgents - 1),

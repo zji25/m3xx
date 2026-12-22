@@ -75,8 +75,10 @@ export function ModelSheet(props: {
             <tr key={w} style={{ color: inS.has(w) ? ink : inkMuted }}>
               <th scope="row" style={{ ...cellStyle, fontWeight: 'normal' }}>
                 {world(w)}
-                {/* a focused agent does not know ω* */}
-                {focus === null && w === model.true_world && '*'}
+                {/* a focused agent does not know ω*; the mark keeps room */}
+                {w === model.true_world && (
+                  <span style={{ visibility: focus === null ? undefined : 'hidden' }}>*</span>
+                )}
               </th>
               <td style={cellStyle}>{model.prior[i]}</td>
               {model.target[i].map((value, c) => (

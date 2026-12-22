@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { accent, line } from './lib/colors'
+import { accent, ink, inkDim, inkFaint, line, mix, surface } from './lib/colors'
 
 // dimmed style marking out-of-scope "(tbd)" placeholders
 export const placeholderStyle: CSSProperties = { opacity: 0.5 }
@@ -17,6 +17,18 @@ export const selectedControl = (origin: 'left' | 'center'): CSSProperties => ({
   transform: 'scale(1.06)',
   transformOrigin: `${origin} center`,
   borderColor: accent,
+})
+
+// a button that takes up a point of view, god's or an agent's
+export const povControl = (selected: boolean, hue: string): CSSProperties => ({
+  color: selected ? ink : inkDim,
+  background: selected ? hue : mix(hue, surface, 0.6),
+  border: '1px solid',
+  borderColor: inkFaint,
+  borderRadius: '3px',
+  padding: '2px 8px',
+  cursor: 'pointer',
+  ...(selected ? selectedControl('center') : null),
 })
 
 export const FONT = {

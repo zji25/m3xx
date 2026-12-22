@@ -65,7 +65,7 @@ export function Controls(props: {
     >
       {/* the round rail beside one chart per coordinate; scrolls sideways on
           overflow */}
-      <div style={{ display: 'flex', gap: '12px', overflowX: 'auto' }}>
+      <div style={{ display: 'flex', gap: '8px', overflowX: 'auto' }}>
         <div style={{ flexShrink: 0 }}>
           <div style={{ height: coordLabelHeight }} />
           <RoundControls

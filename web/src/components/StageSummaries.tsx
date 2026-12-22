@@ -8,7 +8,7 @@ function setupLine({ model, frames }: Segment): string {
   return `${model.worlds.length} worlds · ${classes}`
 }
 
-function converseLine(segments: Segment[], seg: number, round: number): string {
+function runLine(segments: Segment[], seg: number, round: number): string {
   const segment = segments[seg]
   const last = segment.rounds.length - 1
   const parts = [`round ${round} of ${last}`]
@@ -24,7 +24,8 @@ function shiftLine(segments: Segment[], canShift: boolean): string {
 }
 
 // the stages out of view, one line each: where the run stands in the layers
-// the open stage does not show
+// the open stage does not show. a line too long is cut, never wrapped, so
+// changing the round moves nothing below
 export function StageSummaries(props: {
   stage: Stage
   canShift: boolean
@@ -36,7 +37,7 @@ export function StageSummaries(props: {
   const { stage, canShift, segments, seg, round, onSelect } = props
   const lines: Record<Stage, string> = {
     setup: setupLine(segments[seg]),
-    converse: converseLine(segments, seg, round),
+    run: runLine(segments, seg, round),
     shift: shiftLine(segments, canShift),
   }
 
@@ -49,9 +50,12 @@ export function StageSummaries(props: {
             key={s}
             type="button"
             disabled={disabled}
+            title={lines[s]}
             onClick={() => onSelect(s)}
             style={{
               display: 'flex',
+              maxWidth: '100%',
+              whiteSpace: 'nowrap',
               gap: '1ch',
               background: 'transparent',
               border: 'none',
@@ -63,10 +67,10 @@ export function StageSummaries(props: {
               cursor: disabled ? 'default' : 'pointer',
             }}
           >
-            <span style={{ width: '9ch', flexShrink: 0, color: disabled ? inkMuted : inkDim }}>
+            <span style={{ width: '6ch', flexShrink: 0, color: disabled ? inkMuted : inkDim }}>
               {s}
             </span>
-            <span>{lines[s]}</span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{lines[s]}</span>
           </button>
         )
       })}
