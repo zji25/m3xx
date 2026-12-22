@@ -15,9 +15,10 @@ import { TopBar } from '../shell/TopBar'
 import { framesToEdges } from '../model/frame'
 import { DepthControl } from '../lens/DepthControl'
 import { PovPicker } from '../lens/PovPicker'
+import { CellList } from '../ui/CellList'
 import { FrameView } from '../ui/FrameView'
+import { TargetTable } from '../ui/TargetTable'
 import { AxiomMatrix } from '../stages/setup/AxiomMatrix'
-import { ModelSheet } from '../stages/setup/ModelSheet'
 import { RunScene } from '../stages/run/RunScene'
 import { focusRegress } from '../model/regress'
 import { RunControls } from '../stages/run/RunControls'
@@ -488,29 +489,39 @@ export function RunPage(props: {
             }
             inset={12}
             background={surface}
-            // setup and run share the target table, so its scroll carries over
+            // setup and run share the target table and the cell list, so the
+            // scroll carries over
             bodyKey={stage === 'shift' ? 'shift' : 'table'}
             style={{ flex: `0 1 ${sideWidth}px` }}
           >
             {stage === 'setup' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <AxiomMatrix frames={segment.frames} focus={focus} />
-                <ModelSheet
+                <TargetTable
                   model={model}
-                  frames={segment.frames}
                   round={round}
                   targetProfile={targetProfile}
                   coord={state.coord}
                   focus={focus}
                   onSelectCoord={selectCoord}
                 />
+                <CellList
+                  model={model}
+                  frames={segment.frames}
+                  round={round}
+                  rounds={segment.rounds}
+                  coord={state.coord}
+                  focus={focus}
+                />
               </div>
             )}
             {stage === 'run' && (
               <RunControls
                 model={model}
+                frames={segment.frames}
                 round={round}
                 rounds={allRounds}
+                segmentRounds={segment.rounds}
                 roundIndex={globalRoundIndex}
                 axis={axis}
                 numAgents={model.partitions.length}

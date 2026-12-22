@@ -1,13 +1,14 @@
 import { event, ink, inkMuted } from '../../theme/colors'
 import type { ModelInput } from '../../model/model'
 import { axisTicks, coordLabel, type TargetProfile } from '../../model/target'
-import type { Round } from '../../model/trace'
+import type { FrameInfo, Round } from '../../model/trace'
 import type { RoundAxis } from '../../runState'
 import type { EngineCall } from '../../model/useEngine'
 import { FONT, placeholderStyle, tableLead } from '../../theme/styles'
 import { washStepped, washTint } from '../../theme/tint'
 import { agentsSeenBy, godOnly, povOf } from '../../lens/pov'
 import { Reserve } from '../../lens/Reserve'
+import { CellList } from '../../ui/CellList'
 import { TargetTable } from '../../ui/TargetTable'
 import { ConvergenceFunnel } from './convergence/ConvergenceFunnel'
 import { RoundRail } from './convergence/RoundRail'
@@ -17,14 +18,16 @@ import { RawDump } from './RawDump'
 const coordLabelHeight = 18
 
 // the run by round: the round rail beside one posterior-by-round chart per
-// coordinate fⱼ, the target table, the mode switch, and the raw engine dump.
-// focusing an agent narrows the charts to its own line and hides the god-only
-// dump, which keeps its space so nothing reflows
+// coordinate fⱼ, the target table, the cell list, the mode switch, and the raw
+// engine dump. focusing an agent narrows the charts to its own line and hides
+// the god-only dump, which keeps its space so nothing reflows
 export function RunControls(props: {
   model: ModelInput
+  frames: FrameInfo[]
   // the round on screen, at `roundIndex` of `rounds`
   round: Round
   rounds: Round[]
+  segmentRounds: Round[]
   roundIndex: number
   axis: RoundAxis
   numAgents: number
@@ -41,8 +44,10 @@ export function RunControls(props: {
 }) {
   const {
     model,
+    frames,
     round,
     rounds,
+    segmentRounds,
     roundIndex,
     axis,
     numAgents,
@@ -134,6 +139,14 @@ export function RunControls(props: {
         coord={coord}
         focus={focus}
         onSelectCoord={onSelectCoord}
+      />
+      <CellList
+        model={model}
+        frames={frames}
+        round={round}
+        rounds={segmentRounds}
+        coord={coord}
+        focus={focus}
       />
 
       {/* mode switch: read-only. auto is fixed, manual is out of scope in v1 */}

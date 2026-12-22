@@ -48,9 +48,6 @@ export function Conversation(props: {
     const atEnd = !isCurrent || currentIndex === rounds.length - 1
     const last = shown[shown.length - 1]
 
-    const cellIndexOf = (agent: number, label: string) =>
-      model.partitions[agent].findIndex((cell) => cell.includes(label))
-
     // why an announcement rules its worlds out: in each removed world the
     // speaker's estimate vector differs from what it announced on some
     // coordinate, grouped by that estimate
@@ -61,11 +58,11 @@ export function Conversation(props: {
       if (!prev) return `rules out ${asSet(a.removed)}`
       const byValue = new Map<string, string[]>()
       a.removed.forEach((w) => {
-        const q = prev.cell_posteriors[a.agent][cellIndexOf(a.agent, w)]
-        const key = q ? formatVector(q) : '?'
+        const q = prev.world_posteriors[a.agent][model.worlds.indexOf(w)]
+        const key = q ? `estimate ${formatVector(q)}` : 'no estimate'
         byValue.set(key, [...(byValue.get(key) ?? []), w])
       })
-      const parts = [...byValue].map(([q, ws]) => `${asSet(ws)} (estimate ${q} there)`)
+      const parts = [...byValue].map(([q, ws]) => `${asSet(ws)} (${q} there)`)
       return `rules out ${parts.join('; ')}`
     }
 

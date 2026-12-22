@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties } from 'react'
 
 import { event, fWellBg, ink, inkMuted, surfaceRaised } from '../theme/colors'
 import type { ModelInput } from '../model/model'
@@ -25,16 +25,14 @@ export function TargetTable(props: {
   coord: number
   focus: number | null
   onSelectCoord: (c: number) => void
-  // shares the table's panel, below it
-  children?: ReactNode
 }) {
-  const { model, round, targetProfile, coord, focus, onSelectCoord, children } = props
+  const { model, round, targetProfile, coord, focus, onSelectCoord } = props
   const { coords } = targetProfile
   const inS = new Set(round.public_set)
   const tints = coords.map(({ hue, range }) => fTint(hue, range, surfaceRaised, inkFloor))
 
   return (
-    <div style={{ ...panelBox, boxSizing: 'border-box', minWidth: 'min-content', padding: '10px' }}>
+    <div style={{ ...panelBox, boxSizing: 'border-box', minWidth: 'min-content', padding: '5px 10px' }}>
       <table style={{ borderCollapse: 'collapse', fontSize: 'inherit', color: ink }}>
         <thead>
           <tr>
@@ -72,7 +70,6 @@ export function TargetTable(props: {
           ))}
         </tbody>
       </table>
-      {children}
     </div>
   )
 }

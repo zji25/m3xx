@@ -110,6 +110,19 @@ export function cellsOfFrame(frame: FrameInfo): string[][] {
   return [...new Map(frame.successors.map((cell) => [cell.join('\u0000'), cell])).values()]
 }
 
+// one piece of an agent's information: a cell of Pᵢ, or off S5 the set Rᵢ(ω) at
+// the world `at`
+export interface InfoPart {
+  at: string | null
+  cell: string[]
+}
+
+export function infoParts(frame: FrameInfo, worlds: string[]): InfoPart[] {
+  return frame.class === 'S5'
+    ? cellsOfFrame(frame).map((cell) => ({ at: null, cell }))
+    : frame.successors.map((cell, i) => ({ at: worlds[i], cell }))
+}
+
 // the undirected neighbours of each world under the union relation ⋃ᵢ Rᵢ,
 // self-links dropped: the link graph whose components are the meet. a view lays
 // worlds out by distance from ω* along it. a one-way link still joins both
