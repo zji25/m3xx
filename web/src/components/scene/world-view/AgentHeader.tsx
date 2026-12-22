@@ -1,11 +1,12 @@
 import { Fragment, useState } from 'react'
 
-import { accent, event, ink, inkMuted, line, surface } from '../../../lib/colors'
+import { event, ink, inkMuted, line, surface } from '../../../lib/colors'
 import { heldAxioms } from '../../../model/frame'
 import { type ModelInput } from '../../../model/model'
 import { sub, type FrameInfo, type Round } from '../../../model/trace'
 import { FONT } from '../../../styles'
 import { AgentButton } from '../../AgentButton'
+import { CoordButton } from '../../CoordButton'
 import { ownedBy, povOf } from '../../../pov'
 import { Reserve } from '../../Reserve'
 import { absGlyph, colW, gap, leftW, omegaX, priorGlyphX, rowGap, type Layout } from './layout'
@@ -134,9 +135,8 @@ export function AgentHeader(props: {
       </div>
       {/* p(ω) over the prior gutter */}
       {absGlyph(priorGlyphX, <>p(&omega;)</>)}
-      {/* ω over the left label column; f(ω) over its gutter — a scalar centres
-          one f(ω), a vector gives each fⱼ an accent button selecting the
-          coordinate shown in depth */}
+      {/* ω over the left label column; f(ω) over its gutter, or each fⱼ of a
+          vector over its own */}
       {absGlyph(omegaX, <>&omega;</>)}
       {layout.arity === 1
         ? absGlyph(layout.fX, <span style={{ color: event }}>f(&omega;)</span>)
@@ -144,28 +144,7 @@ export function AgentHeader(props: {
             <Fragment key={c}>
               {absGlyph(
                 layout.fColCenter(c),
-                <button
-                  type="button"
-                  onClick={() => onSelectCoord(c)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '1px 3px',
-                    lineHeight: 1,
-                    cursor: 'pointer',
-                    fontFamily: 'inherit',
-                    fontSize: 'inherit',
-                    fontWeight: c === coord ? 'bold' : 'normal',
-                    border: `1px solid ${accent}`,
-                    borderRadius: 4,
-                    background: c === coord ? accent : 'transparent',
-                    color: c === coord ? surface : accent,
-                    opacity: c === coord ? 1 : 0.7,
-                  }}
-                >
-                  f{sub(c + 1)}
-                </button>,
+                <CoordButton coord={c} selected={c === coord} onSelect={onSelectCoord} />,
               )}
             </Fragment>
           ))}

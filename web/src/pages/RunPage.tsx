@@ -15,6 +15,7 @@ import { bottomSpace } from '../styles'
 import { framesToEdges } from '../model/frame'
 import { FramePanel } from '../components/scene/FramePanel'
 import { FrameView } from '../components/scene/FrameView'
+import { ModelSheet } from '../components/scene/ModelSheet'
 import { Scene } from '../components/scene/Scene'
 import { leftW, stageWidth } from '../components/scene/world-view/layout'
 import { Controls } from '../components/controls/Controls'
@@ -42,8 +43,12 @@ import {
 } from '../runState'
 
 const shiftConsoleWidth = 425
+// room for the widest preset's axiom matrix, the same for every example
+const setupSheetWidth = 505
 
-function ScrollColumn(props: { style?: CSSProperties; children: ReactNode }) {
+// `fill` hands the column's height to its content instead of leaving space
+// below it
+function ScrollColumn(props: { fill?: boolean; style?: CSSProperties; children: ReactNode }) {
   return (
     <div
       style={{
@@ -52,11 +57,12 @@ function ScrollColumn(props: { style?: CSSProperties; children: ReactNode }) {
         minHeight: 0,
         overflow: 'auto',
         boxSizing: 'border-box',
+        ...(props.fill ? { display: 'flex', flexDirection: 'column' } : null),
         ...props.style,
       }}
     >
       {props.children}
-      <div style={{ height: bottomSpace }} />
+      {!props.fill && <div style={{ height: bottomSpace }} />}
     </div>
   )
 }
@@ -392,7 +398,12 @@ export function RunPage(props: {
         {/* keyed by stage, so each opens scrolled to its top */}
         <ScrollColumn
           key={`main-${stage}`}
-          style={{ background: surfaceRaised, padding: '12px 32px 0' }}
+          fill={stage === 'setup'}
+          style={{
+            background: surfaceRaised,
+            padding: '12px 32px 0',
+            ...(stage === 'setup' ? { minWidth: '33%' } : null),
+          }}
         >
           <StageSummaries
             stage={stage}
@@ -412,7 +423,6 @@ export function RunPage(props: {
               coord={state.coord}
               focus={focus}
               depth={state.depth}
-              width={frameWidth}
             />
           )}
           {stage === 'converse' && (
@@ -465,10 +475,26 @@ export function RunPage(props: {
 
         <ScrollColumn
           key={`side-${stage}`}
-          style={{ padding: '12px', background: surface, borderLeft: `1px solid ${line}` }}
+          style={{
+            padding: '12px',
+            background: surface,
+            borderLeft: `1px solid ${line}`,
+            ...(stage === 'setup' ? { flex: `0 1 ${setupSheetWidth}px` } : null),
+          }}
         >
           {stage === 'setup' && (
-            <FramePanel frames={segment.frames} focus={focus} onToggleFocus={toggleFocus} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <ModelSheet
+                model={model}
+                frames={segment.frames}
+                round={round}
+                targetProfile={targetProfile}
+                coord={state.coord}
+                focus={focus}
+                onSelectCoord={selectCoord}
+              />
+              <FramePanel frames={segment.frames} focus={focus} onToggleFocus={toggleFocus} />
+            </div>
           )}
           {stage === 'converse' && (
             <Controls

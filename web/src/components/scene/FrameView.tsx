@@ -7,23 +7,15 @@ import { gutterTint } from '../../tint'
 import { FONT } from '../../styles'
 import { WorldGraph, type GraphLink, type GraphNode } from '../WorldGraph'
 import { layeredLayout } from '../../lib/graph-layout'
+import { useSize, type Size } from '../../lib/useSize'
 import { focusRegress } from './world-view/regress'
 
-// the world-relation view: the Kripke picture of a round. worlds are nodes,
-// each agent's information relation Rᵢ its coloured links — a symmetric pair a
-// plain line, a one-way link an arrowhead toward the world it reaches, and a
-// loop only where ω Rᵢ ω holds. the partitions read as an S5 frame, so every
-// link is symmetric and every world loops; a world's node is tinted by the
-// selected coordinate's f value. the
-// common-knowledge meet Mₜ at ω* is ringed and worlds out of Sₜ fade and strike
-// through — the same round facts the grid stage shows, laid out as a graph
-// instead of columns. `width` is the slot it fills. the edges are the relation
-// to draw, supplied by the caller.
-//
-// with no agent focused this is the omniscient view. focusing an agent turns on
-// the same perspective lens the grid rides, reading the graph through that
-// agent's knowledge regress out from Pᵢ(ω*) ∩ Sₜ
-export function FrameView(props: {
+// how far the graph grows to fill its pane, and how far it shrinks before the
+// pane scrolls instead
+const maxScale = 1.5
+const minScale = 0.6
+
+interface FrameViewProps {
   model: ModelInput
   frames: FrameInfo[]
   edges: FrameEdge[]
@@ -34,9 +26,31 @@ export function FrameView(props: {
   // same worlds at the same depth; null focus is the omniscient view
   focus: number | null
   depth: number
-  width: number
-}) {
-  const { model, frames, edges, round, targetProfile, coord, focus, depth, width } = props
+}
+
+// the world-relation view: the Kripke picture of a round. worlds are nodes,
+// each agent's information relation Rᵢ its coloured links — a symmetric pair a
+// plain line, a one-way link an arrowhead toward the world it reaches, and a
+// loop only where ω Rᵢ ω holds. the partitions read as an S5 frame, so every
+// link is symmetric and every world loops; a world's node is tinted by the
+// selected coordinate's f value. the common-knowledge meet Mₜ at ω* is ringed
+// and worlds out of Sₜ fade and strike through — the same round facts the grid
+// stage shows, laid out as a graph instead of columns
+//
+// with no agent focused this is the omniscient view. focusing an agent turns on
+// the same perspective lens the grid rides, reading the graph through that
+// agent's knowledge regress out from Pᵢ(ω*) ∩ Sₜ
+export function FrameView(props: FrameViewProps) {
+  const [paneRef, size] = useSize<HTMLDivElement>()
+  return (
+    <div ref={paneRef} style={{ flex: '1 1 0', minHeight: '160px', overflow: 'auto' }}>
+      {size && <FrameGraph {...props} {...size} />}
+    </div>
+  )
+}
+
+function FrameGraph(props: FrameViewProps & Size) {
+  const { model, frames, edges, round, targetProfile, coord, focus, depth } = props
   const numAgents = model.partitions.length
   const inS = new Set(round.public_set)
   const inM = new Set(round.common_knowledge)
@@ -46,28 +60,30 @@ export function FrameView(props: {
   // layered left-to-right by distance from ω*
   const layer = layersFromTrue(model.worlds, model.true_world, edges)
 
-  // natural geometry, then a single scale to fit the slot width
+  // natural geometry, then a single scale to fit the pane
   const nodeR0 = 12
   const geom0 = { nodeR: nodeR0, layerGap: 104, rowGap: 46, padX: 28, padY: 30 }
-  const naturalW = layeredLayout(model.worlds, layer, geom0).width
-  const s = Math.min(1, width / naturalW)
+  const natural = layeredLayout(model.worlds, layer, geom0)
+  const fit = Math.min(props.width / natural.width, props.height / natural.height)
+  const s = Math.max(minScale, Math.min(maxScale, fit))
   const nodeR = nodeR0 * s
-  const padX = geom0.padX * s
+  const linkWidth = 1.5 * Math.max(1, s)
   const labelSize = Math.max(8, FONT.small * s)
 
   const scaled = layeredLayout(model.worlds, layer, {
     nodeR,
     layerGap: geom0.layerGap * s,
     rowGap: geom0.rowGap * s,
-    padX,
+    padX: geom0.padX * s,
     padY: geom0.padY * s,
   })
-  const svgW = width
-  const svgH = scaled.height
-  // left inset that centres the scaled layers in the slot
+  const width = Math.max(props.width, scaled.width)
+  const height = Math.max(props.height, scaled.height)
+  // insets that centre the scaled layers in the pane
   const offsetX = (width - scaled.width) / 2
+  const offsetY = (height - scaled.height) / 2
   const pos = new Map(
-    [...scaled.pos].map(([w, p]) => [w, { x: p.x + offsetX, y: p.y }]),
+    [...scaled.pos].map(([w, p]) => [w, { x: p.x + offsetX, y: p.y + offsetY }]),
   )
 
   const { range, hue } = targetProfile.coords[coord]
@@ -126,7 +142,7 @@ export function FrameView(props: {
       to: e.to,
       stroke: agentColor(e.agent, numAgents),
       opacity: linkLit(e) ? 0.75 : 0.18,
-      width: 1.5,
+      width: linkWidth,
       directed: e.directed,
       fan: { index: gi, count: group.length },
     })),
@@ -147,7 +163,7 @@ export function FrameView(props: {
       to: e.to,
       stroke: agentColor(e.agent, numAgents),
       opacity: linkLit(e) ? 0.75 : 0.18,
-      width: 1.5,
+      width: linkWidth,
       fan: { index: gi, count: group.length },
     })),
   )
@@ -156,8 +172,9 @@ export function FrameView(props: {
 
   return (
     <WorldGraph
-      width={svgW}
-      height={svgH}
+      width={width}
+      height={height}
+      svgProps={{ style: { display: 'block' } }}
       nodes={nodes}
       links={links}
       fanSpacing={5 * s}
@@ -187,7 +204,7 @@ export function FrameView(props: {
         )
       }}
       overlay={
-        <text x={padX} y={svgH - 8} fontSize={FONT.small} fill={inkMuted}>
+        <text x={0} y={height - 8} fontSize={FONT.small} fill={inkMuted}>
           ring = M{sub(round.round)}
         </text>
       }

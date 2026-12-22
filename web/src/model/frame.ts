@@ -104,6 +104,12 @@ export function successorsOf(
   return frames[agent].successors[worlds.indexOf(world)] ?? []
 }
 
+// the distinct sets Rᵢ(ω) in world order. on an S5 frame these are the cells of
+// Pᵢ
+export function cellsOfFrame(frame: FrameInfo): string[][] {
+  return [...new Map(frame.successors.map((cell) => [cell.join('\u0000'), cell])).values()]
+}
+
 // the undirected neighbours of each world under the union relation ⋃ᵢ Rᵢ,
 // self-links dropped: the link graph whose components are the meet. a view lays
 // worlds out by distance from ω* along it. a one-way link still joins both
