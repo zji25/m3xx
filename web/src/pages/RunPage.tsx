@@ -17,7 +17,7 @@ import { PovPicker } from '../lens/PovPicker'
 import { FrameView } from '../ui/FrameView'
 import { TargetTable } from '../ui/TargetTable'
 import { AxiomMatrix } from '../stages/setup/AxiomMatrix'
-import { RunScene } from '../stages/run/RunScene'
+import { RunLog } from '../stages/run/RunLog'
 import { focusRegress } from '../model/regress'
 import { RunControls } from '../stages/run/RunControls'
 import { ShiftConsole, type ShiftKind } from '../stages/shift/ShiftConsole'
@@ -407,25 +407,27 @@ export function RunPage(props: {
                 />
               )
             }
+            // one graph for setup and run, so the switch moves no world
+            pinned={
+              stage !== 'shift' && (
+                <FrameView
+                  model={model}
+                  frames={segment.frames}
+                  round={round}
+                  targetProfile={targetProfile}
+                  coord={state.coord}
+                  focus={focus}
+                  regress={regress}
+                />
+              )
+            }
             inset={32}
             background={surfaceRaised}
             bodyKey={stage}
-            fill={stage === 'setup'}
             style={{ flex: 1, minWidth: '33%' }}
           >
-            {stage === 'setup' && (
-              <FrameView
-                model={model}
-                frames={segment.frames}
-                round={round}
-                targetProfile={targetProfile}
-                coord={state.coord}
-                focus={focus}
-                regress={regress}
-              />
-            )}
             {stage === 'run' && (
-              <RunScene
+              <RunLog
                 segments={segments}
                 segmentIndex={state.seg}
                 model={model}
@@ -435,7 +437,6 @@ export function RunPage(props: {
                 round={round}
                 currentIndex={state.round}
                 focus={focus}
-                regress={regress}
                 coord={state.coord}
               />
             )}

@@ -34,8 +34,9 @@ import { useSize, type Size } from '../lib/useSize'
 const maxScale = 1.5
 const minScale = 0.6
 
-// the least height the graph's pane takes
-export const minPaneHeight = 160
+// the pane's share of the window. it ignores the stage, the round and the
+// example, so none of them resizes the graph's pane
+const paneHeight = 'max(160px, 40vh)'
 
 // the graph at scale 1. a cell's region reaches a little past its worlds
 const natural = {
@@ -92,7 +93,7 @@ interface FrameViewProps {
 export function FrameView(props: FrameViewProps) {
   const [paneRef, size] = useSize<HTMLDivElement>()
   return (
-    <div ref={paneRef} style={{ flex: '1 1 0', minHeight: minPaneHeight, overflow: 'auto' }}>
+    <div ref={paneRef} style={{ height: paneHeight, overflow: 'auto' }}>
       {size && <FrameGraph {...props} {...size} />}
     </div>
   )

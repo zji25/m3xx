@@ -12,17 +12,18 @@ const headHeight = 64
 // switching stage moves nothing below it
 export function StageColumn(props: {
   head: ReactNode
-  // the left padding head and body share, so the two start at the same x
+  // what stays in place between the head and the body, however far the body
+  // scrolls
+  pinned?: ReactNode
+  // the left padding all three share, so they start at the same x
   inset: number
   background: string
-  // a new key opens the body scrolled to its top; the head stays mounted
+  // a new key opens the body scrolled to its top; the rest stays mounted
   bodyKey: string
-  // hands the body's height to its content instead of leaving space below it
-  fill?: boolean
   style?: CSSProperties
   children: ReactNode
 }) {
-  const { head, inset, background, bodyKey, fill, style, children } = props
+  const { head, pinned, inset, background, bodyKey, style, children } = props
   return (
     <div
       style={{
@@ -46,6 +47,11 @@ export function StageColumn(props: {
       >
         {head}
       </div>
+      {pinned && (
+        <div style={{ flexShrink: 0, padding: `12px 12px 10px ${inset}px`, background }}>
+          {pinned}
+        </div>
+      )}
       <div
         key={bodyKey}
         style={{
@@ -55,11 +61,10 @@ export function StageColumn(props: {
           padding: `12px 12px 0 ${inset}px`,
           background,
           overflow: 'auto',
-          ...(fill ? { display: 'flex', flexDirection: 'column' } : null),
         }}
       >
         {children}
-        {!fill && <div style={{ height: bottomSpace, overflowAnchor: 'none' }} />}
+        <div style={{ height: bottomSpace, overflowAnchor: 'none' }} />
       </div>
     </div>
   )
