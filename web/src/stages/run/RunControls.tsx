@@ -1,26 +1,22 @@
-import { event, ink, inkMuted } from '../../theme/colors'
+import { ink, inkMuted } from '../../theme/colors'
 import type { ModelInput } from '../../model/model'
 import { axisTicks, coordLabel, type TargetProfile } from '../../model/target'
 import type { FrameInfo, Round } from '../../model/trace'
 import type { RoundAxis } from '../../runState'
-import type { EngineCall } from '../../model/useEngine'
 import { FONT, placeholderStyle, tableLead } from '../../theme/styles'
 import { washStepped, washTint } from '../../theme/tint'
-import { agentsSeenBy, godOnly, povOf } from '../../lens/pov'
-import { Reserve } from '../../lens/Reserve'
+import { agentsSeenBy, povOf } from '../../lens/pov'
 import { TargetTable } from '../../ui/TargetTable'
 import { CellList } from './CellList'
 import { ConvergenceFunnel } from './convergence/ConvergenceFunnel'
 import { RoundRail } from './convergence/RoundRail'
-import { RawDump } from './RawDump'
 
 // coordinate label row
 const coordLabelHeight = 18
 
 // the run by round: the round rail beside one posterior-by-round chart per
-// coordinate fⱼ, the target table, the cell list, the mode switch, and the raw
-// engine dump. focusing an agent narrows the charts to its own line and hides
-// the god-only dump, which keeps its space so nothing reflows
+// coordinate fⱼ, the target table, the cell list, and the mode switch.
+// focusing an agent narrows the charts to its own line
 export function RunControls(props: {
   model: ModelInput
   frames: FrameInfo[]
@@ -34,11 +30,7 @@ export function RunControls(props: {
   targetProfile: TargetProfile
   coord: number
   onSelectCoord: (c: number) => void
-  segmentRoundIndex: number
-  calls: EngineCall[]
   onSelect: (round: number) => void
-  dumpOpen: boolean
-  onToggleDump: (open: boolean) => void
   // the focused agent, or null for god's omniscient view
   focus: number | null
 }) {
@@ -54,11 +46,7 @@ export function RunControls(props: {
     targetProfile,
     coord,
     onSelectCoord,
-    segmentRoundIndex,
-    calls,
     onSelect,
-    dumpOpen,
-    onToggleDump,
     focus,
   } = props
 
@@ -112,7 +100,7 @@ export function RunControls(props: {
                     textAlign: 'left',
                   }}
                 >
-                  <span style={{ color: event }}>{coordLabel(cp, j)}</span>
+                  {coordLabel(cp, j)}
                 </button>
               </div>
               <ConvergenceFunnel
@@ -161,19 +149,6 @@ export function RunControls(props: {
           manual (tbd)
         </label>
       </span>
-
-      {/* raw engine json, collapsed by default; expand to inspect the trace.
-          god-only: the full trace, beyond a focused agent's reach */}
-      <Reserve pov={pov} seenBy={godOnly}>
-        <details open={dumpOpen} onToggle={(e) => onToggleDump(e.currentTarget.open)}>
-          <summary
-            style={{ fontSize: `${FONT.tiny}px`, color: inkMuted, cursor: 'pointer' }}
-          >
-            raw dump
-          </summary>
-          <RawDump calls={calls} roundIndex={segmentRoundIndex} />
-        </details>
-      </Reserve>
     </div>
   )
 }

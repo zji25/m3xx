@@ -1,13 +1,13 @@
 import { useState } from 'react'
 
-import { ink, inkMuted, line, surface } from '../../theme/colors'
+import { ink, inkDim, inkMuted, line, surface } from '../../theme/colors'
 import { heldAxioms } from '../../model/frame'
 import { type ModelInput } from '../../model/model'
 import type { TargetProfile } from '../../model/target'
 import { sub, type FrameInfo, type Round } from '../../model/trace'
 import { FONT } from '../../theme/styles'
 import { valueInk } from '../../theme/tint'
-import { AgentSwatch } from '../../ui/AgentSwatch'
+import { AgentTag } from '../../ui/AgentTag'
 import { SteadyLabel } from '../../ui/SteadyLabel'
 import { ownedBy, povOf } from '../../lens/pov'
 import { Reserve } from '../../lens/Reserve'
@@ -80,11 +80,12 @@ export function AgentHeader(props: {
               style={{
                 fontSize: `${FONT.label}px`,
                 fontWeight: focus === a ? 'bold' : 'normal',
-                color: focus === null || focus === a ? ink : inkMuted,
+                color: focus === null || focus === a ? ink : inkDim,
               }}
             >
-              <AgentSwatch agent={a} numAgents={numAgents} />
-              <SteadyLabel>agent {a + 1}</SteadyLabel>
+              <AgentTag agent={a} numAgents={numAgents}>
+                <SteadyLabel>agent {a + 1}</SteadyLabel>
+              </AgentTag>
             </div>
             <FrameTag frame={frames[a]} />
             <Reserve pov={pov} seenBy={ownedBy(a)}>

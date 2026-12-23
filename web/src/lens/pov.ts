@@ -8,9 +8,6 @@ export const povOf = (focus: number | null): Pov =>
 // which povs may see a component; a hidden one keeps its space (see Reserve)
 export type SeenBy = (pov: Pov) => boolean
 
-// seen only by god
-export const godOnly: SeenBy = (pov) => pov.kind === 'god'
-
 // god or agent i: the slot for content that is i's own
 export const ownedBy =
   (agent: number): SeenBy =>

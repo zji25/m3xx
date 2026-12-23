@@ -6,7 +6,7 @@ import type { CoordProfile } from '../../model/target'
 import { sub, type FrameInfo, type Round } from '../../model/trace'
 import { ink, inkMuted } from '../../theme/colors'
 import { panelBox, struck } from '../../theme/styles'
-import { AgentSwatch } from '../../ui/AgentSwatch'
+import { AgentTag } from '../../ui/AgentTag'
 import { Posterior } from '../../ui/Posterior'
 
 // one piece of an agent's information written out: a cell {ω, …}, or ω→Rᵢ(ω)
@@ -71,15 +71,16 @@ export function CellList(props: {
         display: 'grid',
         gridTemplateColumns: 'auto 1fr',
         columnGap: 10,
-        rowGap: 2,
+        rowGap: 4,
       }}
     >
       {frames.map((frame, agent) => (
         <Fragment key={agent}>
           <span style={{ whiteSpace: 'nowrap' }}>
-            <AgentSwatch agent={agent} numAgents={frames.length} />
-            {frame.class === 'S5' ? 'P' : 'R'}
-            {sub(agent + 1)}
+            <AgentTag agent={agent} numAgents={frames.length}>
+              {frame.class === 'S5' ? 'P' : 'R'}
+              {sub(agent + 1)}
+            </AgentTag>
           </span>
           <span style={{ display: 'flex', flexWrap: 'wrap', columnGap: 20 }}>
             {infoParts(frame, model.worlds).map((part, i) => {

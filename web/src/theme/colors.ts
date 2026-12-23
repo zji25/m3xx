@@ -78,3 +78,6 @@ export function applyTheme(root: HTMLElement = document.documentElement) {
 // a linear sRGB blend of two hues, t in [0, 1]: 0 is `from`, 1 is `to`
 export const mix = (from: string, to: string, t: number) =>
   formatHex(interpolate([from, to], 'rgb')(clamp01(t)))
+
+// an agent's hue sunk toward the page, quiet enough to sit behind text
+export const softHue = (hue: string) => mix(hue, surface, 0.6)

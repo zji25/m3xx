@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { accent, ink, inkDim, inkFaint, line, mix, surface } from './colors'
+import { accent, ink, inkDim, inkFaint, line, softHue } from './colors'
 
 // dimmed style marking out-of-scope "(tbd)" placeholders
 export const placeholderStyle: CSSProperties = { opacity: 0.5 }
@@ -22,7 +22,7 @@ export const selectedControl = (origin: 'left' | 'center'): CSSProperties => ({
 // a button that takes up an agent's point of view
 export const povControl = (selected: boolean, hue: string): CSSProperties => ({
   color: selected ? ink : inkDim,
-  background: selected ? hue : mix(hue, surface, 0.6),
+  background: selected ? hue : softHue(hue),
   border: '1px solid',
   borderColor: inkFaint,
   borderRadius: '3px',

@@ -9,45 +9,25 @@ import type { ModelInput } from './model'
 import type { Shift } from './shift'
 import type { FrameInfo, Round, Trace } from './trace'
 
-// one engine call as made by the ui: the exported function name and the raw
-// json it returned
-export interface EngineCall {
-  fn: string
-  response: string
-}
-
 // loads the wasm engine once, runs the whole dynamics for `model` with
-// `run_json`, and returns the parsed trace plus the raw calls behind it. auto
-// mode only: the trace is computed a single time and the ui just chooses which
-// round to show
+// `run_json`, and returns the parsed trace. auto mode only: the trace is
+// computed a single time and the ui just chooses which round to show
 export function useTrace(model: ModelInput): {
   trace: Trace | null
-  calls: EngineCall[]
   error: string | null
 } {
-  const [result, setResult] = useState<{
-    model: ModelInput
-    trace: Trace
-    calls: EngineCall[]
-  } | null>(null)
+  const [result, setResult] = useState<{ model: ModelInput; trace: Trace } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     init()
-      .then(() => {
-        const json = run_json(JSON.stringify(model))
-        setResult({
-          model,
-          trace: JSON.parse(json) as Trace,
-          calls: [{ fn: 'run_json', response: json }],
-        })
-      })
+      .then(() => setResult({ model, trace: JSON.parse(run_json(JSON.stringify(model))) as Trace }))
       .catch((e) => setError(String(e)))
   }, [model])
 
   // a stale trace may not fit the new model
   const fresh = result?.model === model ? result : null
-  return { trace: fresh?.trace ?? null, calls: fresh?.calls ?? [], error }
+  return { trace: fresh?.trace ?? null, error }
 }
 
 // the shifted model and the rounds of the segment that runs on it
@@ -56,7 +36,6 @@ export interface ShiftResult {
   rounds: Round[]
   agreed: boolean
   frames: FrameInfo[]
-  call: EngineCall
 }
 
 // the engine entry points a segmented run needs. `resumeShifted` binds a fresh
@@ -88,8 +67,7 @@ const api: EngineApi = {
     // the carry of Sₜ live in the engine, so the whole batch runs on `model`
     return withEngine(model, (engine) => {
       const response = engine.resumeShifted(JSON.stringify(prevPublicSet), JSON.stringify(shifts))
-      const parsed = JSON.parse(response) as Omit<ShiftResult, 'call'>
-      return { ...parsed, call: { fn: 'resumeShifted', response } }
+      return JSON.parse(response) as ShiftResult
     })
   },
 }

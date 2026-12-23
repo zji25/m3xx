@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-import { event, fWellBg, ink, inkMuted } from '../theme/colors'
+import { fWellBg, ink, inkMuted } from '../theme/colors'
 import type { ModelInput } from '../model/model'
 import type { TargetProfile } from '../model/target'
 import type { Round } from '../model/trace'
@@ -37,9 +37,7 @@ export function TargetTable(props: {
             <th scope="col" style={headStyle}>p(ω)</th>
             {coords.map((_, c) => (
               <th key={c} scope="col" style={{ ...headStyle, ...targetColumn }}>
-                {coords.length === 1 ? (
-                  <span style={{ color: event }}>f(ω)</span>
-                ) : (
+                {coords.length === 1 ? 'f(ω)' : (
                   <CoordButton coord={c} selected={c === coord} onSelect={onSelectCoord} />
                 )}
               </th>

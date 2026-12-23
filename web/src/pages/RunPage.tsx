@@ -6,7 +6,7 @@ import { errorInk, surface, surfaceRaised } from '../theme/colors'
 import type { ModelInput } from '../model/model'
 import { nextWorldLabel, type Flow, type Segment, type Shift } from '../model/shift'
 import type { Navigate } from '../lib/useRoute'
-import { useEngine, useTrace, type EngineCall, type ShiftResult } from '../model/useEngine'
+import { useEngine, useTrace, type ShiftResult } from '../model/useEngine'
 import { ExamplePicker } from '../shell/ExamplePicker'
 import { RunPosition } from '../shell/RunPosition'
 import { StageColumn } from '../shell/StageColumn'
@@ -74,11 +74,9 @@ function toSegment(resumed: ShiftResult, batch: Shift[]): Segment {
   }
 }
 
-// the segment chain, the engine calls behind each segment, and the error that
-// cut the chain short, if any
+// the segment chain and the error that cut it short, if any
 interface Built {
   segments: Segment[]
-  calls: EngineCall[][]
   error: string | null
 }
 
@@ -98,7 +96,7 @@ export function RunPage(props: {
   const sourceParams = hasParams ? params : saved ? toRouteParams(saved) : { [LINK_KEY.stage]: 'setup' }
 
   const example = exampleById(sourceParams[LINK_KEY.ex])
-  const { trace, calls: baseCalls, error: traceError } = useTrace(example.model)
+  const { trace, error: traceError } = useTrace(example.model)
   const { engine, error: engineError } = useEngine()
 
   // authored ground shifts for the current example
@@ -109,8 +107,6 @@ export function RunPage(props: {
 
   // the reprice in progress, null until one starts
   const [rawDraft, setRawDraft] = useState<ShiftDraft | null>(null)
-
-  const [dumpOpen, setDumpOpen] = useState(false)
 
   const activeShifts = useMemo(
     () => (shiftLog.ex === example.id ? shiftLog.shifts : loadSavedShifts(example.id)),
@@ -136,7 +132,6 @@ export function RunPage(props: {
         frames: trace.frames,
       },
     ]
-    const calls: EngineCall[][] = [baseCalls]
     let error: string | null = null
     if (engine) {
       for (const batch of activeShifts) {
@@ -145,15 +140,14 @@ export function RunPage(props: {
         try {
           const resumed = engine.resumeShifted(prev.model, prevLast.public_set, batch)
           segments.push(toSegment(resumed, batch))
-          calls.push([resumed.call])
         } catch (e) {
           error = String(e)
           break
         }
       }
     }
-    return { segments, calls, error }
-  }, [trace, baseCalls, engine, example.model, activeShifts, committed])
+    return { segments, error }
+  }, [trace, engine, example.model, activeShifts, committed])
 
   // null only until the segments are ready
   const state = built ? parseRunState(sourceParams, built.segments) : null
@@ -220,7 +214,7 @@ export function RunPage(props: {
     )
   }
 
-  const { segments, calls } = built
+  const { segments } = built
   const { stage } = state
   const segment = segments[state.seg]
   const targetProfile = buildTargetProfile(segment.model, example.coords)
@@ -289,11 +283,10 @@ export function RunPage(props: {
     }
     const nextSegment = toSegment(resumed, batch)
     const nextSegments = [...segments, nextSegment]
-    const nextCalls = [...calls, [resumed.call]]
     const nextShifts = [...activeShifts, batch]
     setCommitted({
       shifts: nextShifts,
-      value: { segments: nextSegments, calls: nextCalls, error: null },
+      value: { segments: nextSegments, error: null },
     })
     saveShifts(example.id, nextShifts)
     setShiftLog({ ex: example.id, shifts: nextShifts })
@@ -511,12 +504,8 @@ export function RunPage(props: {
                 targetProfile={targetProfile}
                 coord={state.coord}
                 onSelectCoord={selectCoord}
-                segmentRoundIndex={state.round}
-                calls={calls[state.seg]}
                 onSelect={selectGlobalRound}
                 focus={focus}
-                dumpOpen={dumpOpen}
-                onToggleDump={setDumpOpen}
               />
             )}
             {stage === 'shift' && (

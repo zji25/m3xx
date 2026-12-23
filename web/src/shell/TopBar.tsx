@@ -3,7 +3,7 @@ import { Link } from 'wouter'
 
 import type { ModelInput } from '../model/model'
 import { buildTargetProfile, targetSummary, type CoordDecl } from '../model/target'
-import { event, line } from '../theme/colors'
+import { line } from '../theme/colors'
 import { povOf } from '../lens/pov'
 import { FONT } from '../theme/styles'
 
@@ -39,7 +39,7 @@ export function TopBar(props: {
       >
         <div>
           {knowsTrueWorld && <span style={{ marginLeft: '2ch' }}>&omega;* = {model.true_world}</span>}
-          <span style={{ color: event }}> f {target.signature}</span>
+          {' '}f {target.signature}
         </div>
       </div>
     ) : null

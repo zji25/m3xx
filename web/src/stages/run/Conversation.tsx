@@ -3,13 +3,12 @@ import { Fragment, type ReactNode } from 'react'
 import { asSet } from '../../model/model'
 import { successorsOf } from '../../model/frame'
 import { buildTargetProfile, targetClause, type CoordDecl } from '../../model/target'
-import { event, inkMuted, shiftAccent } from '../../theme/colors'
+import { inkMuted, shiftAccent } from '../../theme/colors'
 import { describeShifts, outcomeOf, type Segment } from '../../model/shift'
 import { formatVector, sameVector, sub, type Q, type Round } from '../../model/trace'
 import { logDetailSize, panelBox } from '../../theme/styles'
 import { ownedBy, povOf } from '../../lens/pov'
 import { Reserve } from '../../lens/Reserve'
-import { AgentSwatch } from '../../ui/AgentSwatch'
 import { Posterior } from '../../ui/Posterior'
 import { PosteriorFormula } from './PosteriorFormula'
 import { speakerColumns } from './columns'
@@ -106,7 +105,7 @@ export function Conversation(props: {
             </div>
             {(numAgents === 1 || agreed) && (
               <div style={tiny}>
-                {posterior(last.posteriors[0])} = E[<span style={{ color: event }}>f</span> | Sₜ]
+                {posterior(last.posteriors[0])} = E[f | Sₜ]
                 on Sₜ = {asSet(last.public_set)}
               </div>
             )}
@@ -127,7 +126,6 @@ export function Conversation(props: {
             <div key={r.round} style={{ ...speakerColumns(numAgents), marginTop: '6px' }}>
               <div style={{ gridColumn: a.agent + 1, textAlign: 'center', overflowWrap: 'anywhere' }}>
                 <div>
-                  <AgentSwatch agent={a.agent} numAgents={numAgents} />
                   agent {a.agent + 1}{' '}
                   {a.value.length === 0 ? 'stays silent' : <>announces {posterior(a.value)}</>}
                 </div>
@@ -148,15 +146,7 @@ export function Conversation(props: {
         <div style={{ fontStyle: 'italic', marginTop: '6px' }}>
           <div>round 0</div>
           <div style={tiny}>
-            {targetUnchanged ? (
-              <>
-                target <span style={{ color: event }}>f</span> unchanged
-              </>
-            ) : (
-              <>
-                target <span style={{ color: event }}>{clause}</span>
-              </>
-            )}
+            {targetUnchanged ? 'target f unchanged' : `target ${clause}`}
           </div>
           <div style={tiny}>
             shared prior p over{' '}
