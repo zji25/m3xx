@@ -6,11 +6,10 @@ import type { ModelInput } from '../../model/model'
 import type { Flow } from '../../model/shift'
 import { parseQ } from '../../model/trace'
 import { FONT } from '../../theme/styles'
-import { framesToEdges, layersFromTrue } from '../../model/frame'
 import type { FrameInfo } from '../../model/trace'
 import { Popup } from './Popup'
 import { WorldGraph } from '../../ui/WorldGraph'
-import { layeredLayout } from '../../lib/graph-layout'
+import { worldGeometry, worldLayout } from '../../ui/worldLayout'
 
 // worlds as circles linked to their nearest counterparts by d over f.
 // spread, morph, or add a world; ω* can only be morphed into
@@ -88,6 +87,26 @@ interface LinkView {
 
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by)
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+
+// the frame view's layout, spaced so that two heaviest circles clear each other
+// and shrunk to fit the box. the circles shrink with it, but not below R_MIN
+function chartLayout(model: ModelInput, frames: FrameInfo[], W: number) {
+  const natural = worldLayout(frames, model.worlds)
+  const spread = (2 * R_MAX + 8) / worldGeometry.rowGap
+  const scale = Math.min(spread, W / natural.width, HEIGHT / natural.height)
+  const shrink = scale / spread
+  const offsetX = (W - natural.width * scale) / 2
+  const offsetY = (HEIGHT - natural.height * scale) / 2
+  const placed = (w: string): { x: number; y: number } => {
+    const p = natural.pos.get(w)!
+    return { x: offsetX + p.x * scale, y: offsetY + p.y * scale }
+  }
+  const priors = model.worlds.map((_, i) => parseQ(model.prior[i]))
+  const pMax = Math.max(...priors, 1e-9)
+  const radiusFor = (p: number) =>
+    Math.max(R_MIN, shrink * (R_MIN + (R_MAX - R_MIN) * (Math.max(p, 0) / pMax) ** R_GAMMA))
+  return { placed, priors, radiusFor, rMax: radiusFor(pMax) }
+}
 
 // the drop surface. on a drop the flow is the gesture: a click spreads, a drag
 // onto a nearest counterpart morphs. its popups anchor in `boxRef`, the
@@ -222,31 +241,11 @@ export function ShiftChart(props: {
     [],
   )
 
-  // resting spots from each world's prior and its place in the layers out from ω*
+  // resting spots from each world's prior and its place in the frame view
   useLayoutEffect(() => {
     const nodes = nodesRef.current
     committedRef.current = false
-
-    const priors = model.worlds.map((_, i) => parseQ(model.prior[i]))
-    const pMax = Math.max(...priors, 1e-9)
-    const radiusFor = (p: number) => R_MIN + (R_MAX - R_MIN) * (Math.max(p, 0) / pMax) ** R_GAMMA
-
-    // scaled and centred to the box
-    const layer = layersFromTrue(model.worlds, model.true_world, framesToEdges(frames, model.worlds))
-    const natural = layeredLayout(model.worlds, layer, {
-      nodeR: R_MAX,
-      layerGap: 2 * R_MAX + 22,
-      rowGap: 2 * R_MAX + 8,
-      padX: R_MAX + 6,
-      padY: R_MAX + 6,
-    })
-    const scale = Math.min(1, W / natural.width, HEIGHT / natural.height)
-    const offsetX = (W - natural.width * scale) / 2
-    const offsetY = (HEIGHT - natural.height * scale) / 2
-    const placed = (w: string): { x: number; y: number } => {
-      const p = natural.pos.get(w)!
-      return { x: offsetX + p.x * scale, y: offsetY + p.y * scale }
-    }
+    const { placed, priors, radiusFor } = chartLayout(model, frames, W)
 
     model.worlds.forEach((w, i) => {
       const { x, y } = placed(w)
@@ -316,12 +315,8 @@ export function ShiftChart(props: {
   }, [W])
 
   // the staged m, on the same area scale as the resting circles
-  const previewRadius = (mass: string) => {
-    const m = parseQ(mass) || 0
-    const priors = model.worlds.map((_, i) => parseQ(model.prior[i]))
-    const pMax = Math.max(...priors, 1e-9)
-    return R_MIN + (R_MAX - R_MIN) * (Math.max(m, 0) / pMax) ** R_GAMMA
-  }
+  const { radiusFor, rMax } = chartLayout(model, frames, W)
+  const previewRadius = (mass: string) => radiusFor(parseQ(mass) || 0)
 
   // ω* cannot be dropped, so it has no spread menu
   const onContextMenu = (label: string) => (e: React.MouseEvent) => {
@@ -412,7 +407,10 @@ export function ShiftChart(props: {
           // fill deepens with size; ω* is solid because it is fixed
           fill: withAlpha(
             ink,
-            Math.max(0, 0.1 + (0.24 * (node.r - R_MIN)) / (R_MAX - R_MIN) + (node.isTrue ? 0.22 : 0)),
+            Math.max(
+              0,
+              0.1 + (0.24 * (node.r - R_MIN)) / Math.max(rMax - R_MIN, 1) + (node.isTrue ? 0.22 : 0),
+            ),
           ),
           isTrue: node.isTrue,
           alpha: node.alpha,

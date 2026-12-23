@@ -9,7 +9,6 @@ import {
   surfaceRaised,
 } from '../theme/colors'
 import {
-  cellsOfFrame,
   framesToEdges,
   heldAt,
   infoParts,
@@ -25,7 +24,7 @@ import { parseQ, sub, type FrameInfo, type Round } from '../model/trace'
 import { fTint, valueInk } from '../theme/tint'
 import { FONT } from '../theme/styles'
 import { WorldGraph, type GraphLink, type GraphNode } from './WorldGraph'
-import { groupedLayout } from '../lib/graph-layout'
+import { worldGeometry as natural, worldLayout } from './worldLayout'
 import { roundedHull } from '../lib/hull'
 import { useSize, type Size } from '../lib/useSize'
 
@@ -37,35 +36,6 @@ const minScale = 0.6
 // the pane's share of the window. it ignores the stage, the round and the
 // example, so none of them resizes the graph's pane
 const paneHeight = 'max(160px, 40vh)'
-
-// the graph at scale 1. a cell's region reaches a little past its worlds
-const natural = {
-  nodeR: 12,
-  outlineR: 19,
-  colGap: 72,
-  rowGap: 48,
-  padX: 28,
-  padY: 30,
-}
-
-const layouts = new Map<string, ReturnType<typeof groupedLayout>>()
-
-// the worlds placed so that each agent's cells lie apart, for every agent at
-// once. it reads the relations over Ω alone, never ω* or Sₜ, so the worlds stay
-// put through a run and their places give nothing away under the lens
-function layoutOf(frames: FrameInfo[], worlds: string[]) {
-  const key = JSON.stringify([worlds, frames.map((f) => [f.class === 'S5', f.successors])])
-  const known = layouts.get(key)
-  if (known) return known
-  const layout = groupedLayout(
-    worlds,
-    frames.filter((f) => f.class === 'S5').map(cellsOfFrame),
-    framesToEdges(frames, worlds),
-    natural,
-  )
-  layouts.set(key, layout)
-  return layout
-}
 
 interface FrameViewProps {
   model: ModelInput
@@ -109,7 +79,7 @@ function FrameGraph(props: FrameViewProps & Size) {
   const edges = framesToEdges(frames, model.worlds)
 
   // one scale to fit the pane, centred in it
-  const layout = layoutOf(frames, model.worlds)
+  const layout = worldLayout(frames, model.worlds)
   const fit = Math.min(props.width / layout.width, props.height / layout.height)
   const s = Math.max(minScale, Math.min(maxScale, fit))
   const nodeR = natural.nodeR * s
