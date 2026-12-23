@@ -1,11 +1,16 @@
 [https://zji25.github.io/m3xx](https://zji25.github.io/m3xx)
 
-building on top of two classical results:
+agents share a prior but have different information. they take turns announcing what they believe, learn from each other and revise. m3xx computes these runs and draws them: who knows what, what they know about each other, and whether they end in agreement
 
-1. Aumann, Agreeing to Disagree (1976), is the static theorem: if posteriors are common knowledge, they are equal.
-2. Geanakoplos and Polemarchakis, We Can't Disagree Forever (1982), is the announce-and-revise dynamics that reach that state.
+the core is extended with vector targets, information that is not a partition, and shifts of the shared model between runs. where an extension loses a core guarantee, the model section says so
 
-Aumann conjectures the process; the engine implements the dynamics on top of the static theorem. they are the ground the project stands on, building extensions on top: ground shifts draw on the awareness and belief-revision work of Karni and Vierø (reverse bayesianism), Heifetz, Meier and Schipper (interactive unawareness), and Katsuno and Mendelzon (updating vs revising). where an extension changes something the papers guarantee, the model section says so.
+related sources:
+
+1. [Aumann, Agreeing to Disagree (1976)](https://ma.huji.ac.il/raumann/pdf/Agreeing%20to%20Disagree.pdf): if posteriors are common knowledge, they are equal
+2. [Geanakoplos and Polemarchakis, We Can't Disagree Forever (1982)](https://www.polemarchakis.org/a16-cdf.pdf): announcing and revising in turns reaches agreement
+3. Katsuno and Mendelzon, On the Difference between Updating a Knowledge Base and Revising It (1991): which "ground shifts" keep what the agents learned and which reset it
+4. Winslett, Reasoning about Action Using a Possible Models Approach (1988): when the worlds change, mass moves as little as possible, only to or from the nearest counterpart
+5. Karni and Vierø, "Reverse Bayesianism": A Choice-Based Theory of Growing Awareness (2013): a new world preserves the ratios between the existing ones
 
 ## formal model
 
@@ -44,7 +49,7 @@ M(ω) := (P₁ ∧ … ∧ Pₙ)(ω) is ω's component
 
 > formally, if at ω* it is common knowledge that q₁ = v₁ and q₂ = v₂, then v₁ = v₂
 
-### dynamic model (~Geanakoplos and Polemarchakis)
+### dynamics (~Geanakoplos and Polemarchakis)
 
 ┌─→ agents take turns announcing their posterior  
 │   the others rule out the worlds it contradicts  
@@ -159,6 +164,16 @@ so the possible edits:
 1. drop a world (not ω*): removes the world from Ω and every Pᵢ, drops its f value (f is not renormalized), and carries Sₜ minus that world. under morph, if the dropped world was still live the counterpart its mass moved to returns to Sₜ even where an earlier announcement had ruled it out
 2. add a world: appends a new world at mass m ∈ (0, 1), gives it an f vector, places it in each agent's partition (joining an existing cell or forming a singleton), and injects it into the carried Sₜ. under spread existing weights scale by 1 − m to preserve their ratios (reverse bayesianism); under morph the new mass is taken off the nearest existing world(s)
 3. reprice the shared prior p: replaces p with a new common prior over the same Ω and resets Sₜ = Ω
+
+## temporal logic [in progress]
+
+temporal logic is a language for talking about whole runs. knowledge compares worlds, time compares rounds, so a statement φ is read at a pair (ω, t):
+- Kᵢφ: agent i knows φ
+- Xφ: φ holds after the next announcement
+- Gφ: φ holds now and in every later round
+- Fφ: φ holds now or in some later round
+
+combined, they ask what a single round can't show: K₁ F K₂ A reads "agent 1 knows that agent 2 will find out A". answering it takes more than the run at ω*, since agent 1 also considers other worlds possible, and there the announcements could have gone differently
 
 ## architecture
 
