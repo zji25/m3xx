@@ -1,47 +1,51 @@
-import type { ModelInput } from '../../model/model'
-import type { CoordDecl, TargetProfile } from '../../model/target'
+import type { CoordDecl } from '../../model/target'
 import type { Segment } from '../../model/shift'
-import type { FrameInfo, Round } from '../../model/trace'
-import { panelInset } from '../../theme/styles'
+import { surfaceRaised } from '../../theme/colors'
+import { panelInset, topSpace } from '../../theme/styles'
 import { AgentHeader } from './AgentHeader'
 import { Conversation } from './Conversation'
-import { speakerColumnsWidth } from './columns'
+import { LogFormulas } from './LogFormulas'
+import { logColumnsWidth, logHeadHeight } from './columns'
 
-// where the agents stand at one round, over the conversation that led to it
+// the conversation up to one round, under the heads of its columns
 export function RunLog(props: {
   segments: Segment[]
   segmentIndex: number
-  model: ModelInput
-  frames: FrameInfo[]
-  targetProfile: TargetProfile
-  coords: CoordDecl[]
-  round: Round
   currentIndex: number
-  focus: number | null
+  coords: CoordDecl[]
   coord: number
+  focus: number | null
 }) {
-  const { segments, segmentIndex, model, frames, targetProfile, coords } = props
-  const { round, currentIndex, focus, coord } = props
+  const { segments, segmentIndex, currentIndex, coords, coord, focus } = props
+  const { frames } = segments[segmentIndex]
 
   return (
-    <div style={{ minWidth: speakerColumnsWidth(model.partitions.length) + 2 * panelInset }}>
-      <div style={{ padding: `0 ${panelInset}px 8px` }}>
-        <AgentHeader
-          model={model}
-          frames={frames}
-          round={round}
-          targetProfile={targetProfile}
-          coord={coord}
-          focus={focus}
-        />
+    <div style={{ minWidth: logColumnsWidth(frames.length) + 2 * panelInset }}>
+      {/* the heads stay in place as the conversation scrolls, along with the
+          space above them, so no row shows over them */}
+      <div
+        style={{
+          position: 'sticky',
+          top: -topSpace,
+          zIndex: 2,
+          boxSizing: 'border-box',
+          height: topSpace + logHeadHeight,
+          marginTop: -topSpace,
+          padding: `${topSpace}px ${panelInset}px 0`,
+          background: surfaceRaised,
+        }}
+      >
+        <AgentHeader frames={frames} focus={focus} />
       </div>
       <Conversation
         segments={segments}
         segmentIndex={segmentIndex}
         currentIndex={currentIndex}
         coords={coords}
+        coord={coord}
         focus={focus}
       />
+      <LogFormulas numAgents={frames.length} />
     </div>
   )
 }

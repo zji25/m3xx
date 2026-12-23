@@ -1,10 +1,9 @@
 import { ink, inkMuted } from '../../theme/colors'
-import type { ModelInput } from '../../model/model'
-import { axisTicks, coordLabel, type TargetProfile } from '../../model/target'
-import type { FrameInfo, Round } from '../../model/trace'
+import type { Segment } from '../../model/shift'
+import { coordLabel, type TargetProfile } from '../../model/target'
+import type { Round } from '../../model/trace'
 import type { RoundAxis } from '../../runState'
 import { FONT, placeholderStyle, tableLead } from '../../theme/styles'
-import { washStepped, washTint } from '../../theme/tint'
 import { agentsSeenBy, povOf } from '../../lens/pov'
 import { TargetTable } from '../../ui/TargetTable'
 import { CellList } from './CellList'
@@ -18,15 +17,12 @@ const coordLabelHeight = 18
 // coordinate fⱼ, the target table, the cell list, and the mode switch.
 // focusing an agent narrows the charts to its own line
 export function RunControls(props: {
-  model: ModelInput
-  frames: FrameInfo[]
-  // the round on screen, at `roundIndex` of `rounds`
-  round: Round
+  // the segment on screen
+  segment: Segment
+  // the rounds of every segment, with the one on screen at `roundIndex`
   rounds: Round[]
-  segmentRounds: Round[]
   roundIndex: number
   axis: RoundAxis
-  numAgents: number
   targetProfile: TargetProfile
   coord: number
   onSelectCoord: (c: number) => void
@@ -34,26 +30,13 @@ export function RunControls(props: {
   // the focused agent, or null for god's omniscient view
   focus: number | null
 }) {
-  const {
-    model,
-    frames,
-    round,
-    rounds,
-    segmentRounds,
-    roundIndex,
-    axis,
-    numAgents,
-    targetProfile,
-    coord,
-    onSelectCoord,
-    onSelect,
-    focus,
-  } = props
+  const { segment, rounds, roundIndex, axis, targetProfile, coord, focus } = props
+  const { onSelectCoord, onSelect } = props
 
+  const { model, frames } = segment
   const { coords } = targetProfile
-
-  const pov = povOf(focus)
-  const drawnAgents = agentsSeenBy(pov, numAgents)
+  const round = rounds[roundIndex]
+  const drawnAgents = agentsSeenBy(povOf(focus), frames.length)
 
   return (
     <div
@@ -108,11 +91,7 @@ export function RunControls(props: {
                 roundIndex={roundIndex}
                 segmentStarts={axis.starts}
                 coord={j}
-                range={cp.range}
-                tint={washTint(cp.hue, cp.range)}
-                ticks={axisTicks(cp)}
-                stepped={washStepped(cp.hue)}
-                noun={cp.noun}
+                profile={cp}
                 agents={drawnAgents}
               />
             </div>
@@ -132,7 +111,7 @@ export function RunControls(props: {
         model={model}
         frames={frames}
         round={round}
-        rounds={segmentRounds}
+        rounds={segment.rounds}
         coords={coords}
         coord={coord}
         focus={focus}

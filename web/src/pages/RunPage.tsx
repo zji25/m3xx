@@ -423,14 +423,10 @@ export function RunPage(props: {
               <RunLog
                 segments={segments}
                 segmentIndex={state.seg}
-                model={model}
-                frames={segment.frames}
-                targetProfile={targetProfile}
-                coords={example.coords}
-                round={round}
                 currentIndex={state.round}
-                focus={focus}
+                coords={example.coords}
                 coord={state.coord}
+                focus={focus}
               />
             )}
             {stage === 'shift' && neighbors && (
@@ -493,14 +489,10 @@ export function RunPage(props: {
             )}
             {stage === 'run' && (
               <RunControls
-                model={model}
-                frames={segment.frames}
-                round={round}
+                segment={segment}
                 rounds={allRounds}
-                segmentRounds={segment.rounds}
                 roundIndex={globalRoundIndex}
                 axis={axis}
-                numAgents={model.partitions.length}
                 targetProfile={targetProfile}
                 coord={state.coord}
                 onSelectCoord={selectCoord}

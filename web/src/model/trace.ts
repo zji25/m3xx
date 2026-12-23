@@ -67,10 +67,36 @@ export interface StateInput {
   public_set: string[]
 }
 
+// numerator and denominator, a whole number over 1
+function fracParts(q: Q): [number, number] {
+  const [n, d = '1'] = q.split('/')
+  return [Number(n), Number(d)]
+}
+
 // "a/b" -> a/b, "n" -> n. only for the chart; display uses the string as is
 export function parseQ(q: Q): number {
-  const [n, d] = q.split('/')
-  return d === undefined ? Number(n) : Number(n) / Number(d)
+  const [n, d] = fracParts(q)
+  return n / d
+}
+
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b)
+}
+
+// num/den in lowest terms
+export function frac(num: number, den: number): Q {
+  if (num === 0) return '0'
+  const g = gcd(Math.abs(num), Math.abs(den))
+  const p = num / g
+  const q = den / g
+  return q === 1 ? `${p}` : `${p}/${q}`
+}
+
+// a − b, exact
+export function subQ(a: Q, b: Q): Q {
+  const [an, ad] = fracParts(a)
+  const [bn, bd] = fracParts(b)
+  return frac(an * bd - bn * ad, ad * bd)
 }
 
 // a posterior or announcement vector as a readable value: the bare scalar when

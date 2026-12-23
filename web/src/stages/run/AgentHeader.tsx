@@ -2,16 +2,11 @@ import { useState } from 'react'
 
 import { ink, inkDim, inkMuted, line, surface } from '../../theme/colors'
 import { heldAxioms } from '../../model/frame'
-import { type ModelInput } from '../../model/model'
-import type { TargetProfile } from '../../model/target'
-import { sub, type FrameInfo, type Round } from '../../model/trace'
+import type { FrameInfo } from '../../model/trace'
 import { FONT } from '../../theme/styles'
-import { valueInk } from '../../theme/tint'
 import { AgentTag } from '../../ui/AgentTag'
 import { SteadyLabel } from '../../ui/SteadyLabel'
-import { ownedBy, povOf } from '../../lens/pov'
-import { Reserve } from '../../lens/Reserve'
-import { speakerColumns } from './columns'
+import { logColumns } from './columns'
 
 // the agent's frame class; hovering lists the axioms it holds
 function FrameTag({ frame }: { frame: FrameInfo }) {
@@ -52,52 +47,30 @@ function FrameTag({ frame }: { frame: FrameInfo }) {
   )
 }
 
-// the heads over the conversation: each agent's name and frame class over its
-// posterior qᵢ. focusing an agent hides the other agents' posteriors qⱼ —
-// unannounced, so out of its reach — while each keeps its slot so nothing
-// reflows
-export function AgentHeader(props: {
-  model: ModelInput
-  frames: FrameInfo[]
-  round: Round
-  targetProfile: TargetProfile
-  coord: number
-  focus: number | null
-}) {
-  const { model, frames, round, targetProfile, coord, focus } = props
-  const inkOf = valueInk(targetProfile.coords[coord])
-  const numAgents = model.partitions.length
-  const agents = model.partitions.map((_, a) => a)
-  const pov = povOf(focus)
+// the heads over the conversation: each agent's name and frame class, then the
+// public set Sₜ
+export function AgentHeader({ frames, focus }: { frames: FrameInfo[]; focus: number | null }) {
+  const numAgents = frames.length
 
   return (
-    <div style={speakerColumns(numAgents)}>
-      {agents.map((a) => {
-        const q = round.posteriors[a][coord]
-        return (
-          <div key={a} style={{ textAlign: 'center' }}>
-            <div
-              style={{
-                fontSize: `${FONT.label}px`,
-                fontWeight: focus === a ? 'bold' : 'normal',
-                color: focus === null || focus === a ? ink : inkDim,
-              }}
-            >
-              <AgentTag agent={a} numAgents={numAgents}>
-                <SteadyLabel>agent {a + 1}</SteadyLabel>
-              </AgentTag>
-            </div>
-            <FrameTag frame={frames[a]} />
-            <Reserve pov={pov} seenBy={ownedBy(a)}>
-              <div style={{ fontSize: `${FONT.label}px` }}>
-                {/* one focused agent needs no index to tell its q apart */}
-                q{focus === null && sub(a + 1)} ={' '}
-                {q === undefined ? '—' : <span style={{ color: inkOf(q) }}>{q}</span>}
-              </div>
-            </Reserve>
+    <div style={logColumns(numAgents)}>
+      {frames.map((frame, a) => (
+        <div key={a} style={{ textAlign: 'center' }}>
+          <div
+            style={{
+              fontSize: `${FONT.label}px`,
+              fontWeight: focus === a ? 'bold' : 'normal',
+              color: focus === null || focus === a ? ink : inkDim,
+            }}
+          >
+            <AgentTag agent={a} numAgents={numAgents}>
+              <SteadyLabel>agent {a + 1}</SteadyLabel>
+            </AgentTag>
           </div>
-        )
-      })}
+          <FrameTag frame={frame} />
+        </div>
+      ))}
+      <div style={{ textAlign: 'center', fontSize: `${FONT.label}px`, color: ink }}>Sₜ</div>
     </div>
   )
 }

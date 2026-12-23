@@ -2,7 +2,7 @@
 // model (Ω, p, every Pᵢ, f) between runs
 
 import type { ModelInput } from './model'
-import type { FrameInfo, Q, Round } from './trace'
+import { sameVector, type FrameInfo, type Q, type Round } from './trace'
 
 // how an update edit (drop, add) moves mass, god's declaration of what kind of
 // change happened. spread keeps ratios — plain conditioning, within gp; morph
@@ -35,14 +35,28 @@ export interface Segment {
   frames: FrameInfo[]
 }
 
-// how a segment ends: in words, with the value it settles on, or null where
-// the agents disagree
-export function outcomeOf({ rounds, agreed }: Segment): { words: string; value: Q[] | null } {
-  const { posteriors } = rounds[rounds.length - 1]
-  if (posteriors.length === 1) return { words: 'stable at', value: posteriors[0] }
-  return agreed
-    ? { words: 'agents agree on', value: posteriors[0] }
-    : { words: 'stable, but the agents disagree', value: null }
+// how a segment ends: the value it settles on, null without agreement, and the
+// words on either side of it
+export interface Outcome {
+  before: string
+  value: Q[] | null
+  after: string
+}
+
+// the outcome a segment shows at `round`, or null before its stable end. a
+// silent agent has no posterior, so it neither agrees nor disagrees
+export function outcomeAt({ rounds, agreed }: Segment, round: number): Outcome | null {
+  const { posteriors, stable } = rounds[round]
+  if (round !== rounds.length - 1 || !stable) return null
+  if (posteriors.length === 1) return { before: 'stable at ', value: posteriors[0], after: '' }
+  if (agreed)
+    return { before: 'agreement on ', value: posteriors[0], after: ', and it is common knowledge' }
+  const voiced = posteriors.filter((q) => q.length > 0)
+  if (voiced.some((q) => !sameVector(q, voiced[0])))
+    return { before: 'no agreement: the posteriors differ', value: null, after: '' }
+  const silent = posteriors.flatMap((q, i) => (q.length === 0 ? [`agent ${i + 1}'s`] : []))
+  const whose = voiced.length === 0 ? "all agents'" : silent.join(' and ')
+  return { before: `no agreement: ${whose} beliefs are ruled out`, value: null, after: '' }
 }
 
 // where the next ground shift can start, in words

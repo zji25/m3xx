@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 
 import { surface } from '../theme/colors'
-import { bottomSpace } from '../theme/styles'
+import { bottomSpace, topSpace } from '../theme/styles'
 
 // fits the depth rail's three rows and the key hints above the agent buttons,
 // and leaves the tallest setup sheet room to show without scrolling
@@ -58,7 +58,7 @@ export function StageColumn(props: {
           flex: 1,
           minHeight: 0,
           boxSizing: 'border-box',
-          padding: `12px 12px 0 ${inset}px`,
+          padding: `${topSpace}px 12px 0 ${inset}px`,
           background,
           overflow: 'auto',
         }}

@@ -1,212 +1,336 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment } from 'react'
 
 import { asSet } from '../../model/model'
-import { successorsOf } from '../../model/frame'
-import { buildTargetProfile, targetClause, type CoordDecl } from '../../model/target'
-import { inkMuted, shiftAccent } from '../../theme/colors'
-import { describeShifts, outcomeOf, type Segment } from '../../model/shift'
-import { formatVector, sameVector, sub, type Q, type Round } from '../../model/trace'
-import { logDetailSize, panelBox } from '../../theme/styles'
-import { ownedBy, povOf } from '../../lens/pov'
+import {
+  buildTargetProfile,
+  targetClause,
+  type CoordDecl,
+  type CoordProfile,
+} from '../../model/target'
+import { agentColor, inkDim, inkMuted, line, shiftAccent, surfaceState } from '../../theme/colors'
+import { describeShifts, outcomeAt, type Segment } from '../../model/shift'
+import {
+  formatVector,
+  sameVector,
+  sub,
+  type Announcement,
+  type Q,
+  type Round,
+} from '../../model/trace'
+import { logDetailSize, panelBox, panelPad, struck } from '../../theme/styles'
+import { ownedBy, povOf, type Pov } from '../../lens/pov'
 import { Reserve } from '../../lens/Reserve'
 import { Posterior } from '../../ui/Posterior'
-import { PosteriorFormula } from './PosteriorFormula'
-import { speakerColumns } from './columns'
+import { logColumns, logHeadHeight, setColumn } from './columns'
+
+const tiny = { fontSize: `${logDetailSize}px` } as const
 
 // the faded dashed rule framing a ground-shift block
 const shiftRule = `1px dashed ${shiftAccent}`
 
+// space between rounds, wider than any gap inside one, so a revision reads with
+// the announcement below it
+const roundGap = '12px'
+
+// what is said of a whole segment, not of one round: its outcome and the ground
+// shift that opened it. larger and brighter than a round's mark
+const segmentNote = {
+  textAlign: 'center',
+  textWrap: 'balance',
+  fontSize: '10.5px',
+  color: inkDim,
+} as const
+
+// the time mark a round grows up from, set into the rule that parts it from the
+// earlier one below
+function RoundMark({ round }: { round: number }) {
+  const rule = <span style={{ flex: 1, borderTop: `1px solid ${line}` }} />
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        // closer to the round it names than to the one below
+        marginTop: '6px',
+        ...tiny,
+        color: inkMuted,
+      }}
+    >
+      {rule}
+      <span>round {round}</span>
+      {rule}
+    </div>
+  )
+}
+
+// the outline marking a value as announced, heard by everyone. a posterior an
+// agent only holds privately goes without one
+const bubble = {
+  display: 'inline-block',
+  maxWidth: '100%',
+  boxSizing: 'border-box',
+  padding: '1px 6px',
+  borderRadius: 5,
+} as const
+
+const cell = (column: number, row: number) =>
+  ({ gridColumn: column, gridRow: row, textAlign: 'center', overflowWrap: 'anywhere' }) as const
+
+// where the run stands between announcements: each agent's private posterior at
+// ω*, and the public set Sₜ. the tint sets a state apart from the rounds that
+// move it
+function StateRow(props: {
+  round: Round
+  // the state the run stands in, which stays under the heads as the log scrolls
+  now?: boolean
+  worlds: string[]
+  coords: CoordProfile[]
+  coord: number
+  pov: Pov
+}) {
+  const { round, now, worlds, coords, coord, pov } = props
+  const numAgents = round.posteriors.length
+  return (
+    <div
+      style={{
+        ...logColumns(numAgents),
+        // edge to edge in the panel, its content still on the columns
+        margin: `0 -${panelPad}px`,
+        padding: `5px ${panelPad}px`,
+        background: surfaceState,
+        ...(now && { position: 'sticky', top: logHeadHeight, zIndex: 1 }),
+      }}
+    >
+      {round.posteriors.map((q, j) => (
+        <div key={j} style={cell(j + 1, 1)}>
+          <Reserve pov={pov} seenBy={ownedBy(j)}>
+            <Posterior value={q} coords={coords} selected={coord} />
+          </Reserve>
+        </div>
+      ))}
+      <div style={{ ...cell(setColumn(numAgents), 1), textWrap: 'balance' }}>
+        S{sub(round.round)} = {round.public_set.length === worlds.length && 'Ω = '}
+        {asSet(round.public_set)}
+      </div>
+    </div>
+  )
+}
+
+// Sₜ₋₁ with this round's removed worlds struck through, so the unstruck ones
+// are Sₜ
+function StruckSet({ before, removed }: { before: string[]; removed: string[] }) {
+  return (
+    <>
+      {'{'}
+      {before.map((w, i) => (
+        <Fragment key={w}>
+          {i > 0 && ', '}
+          {removed.includes(w) ? (
+            <span style={{ ...struck(false), color: inkMuted }}>{w}</span>
+          ) : (
+            w
+          )}
+        </Fragment>
+      ))}
+      {'}'}
+    </>
+  )
+}
+
+// why an announcement rules its worlds out: in each removed world the speaker's
+// posterior differs from what it announced, or is undefined there. one line per
+// distinct posterior
+function RuleOutReason(props: {
+  announcement: Announcement
+  prev: Round
+  worlds: string[]
+  coords: CoordProfile[]
+}) {
+  const { announcement, prev, worlds, coords } = props
+  const { agent, removed } = announcement
+  if (removed.length === 0) return 'rules out nothing'
+  const q = `q${sub(agent + 1)}`
+  const byValue = new Map<string, { value: Q[] | null; at: string[] }>()
+  removed.forEach((w) => {
+    const value = prev.world_posteriors[agent][worlds.indexOf(w)]
+    const key = formatVector(value ?? [])
+    byValue.set(key, { value, at: [...(byValue.get(key)?.at ?? []), w] })
+  })
+  return [...byValue].map(([key, { value, at }]) => (
+    <div key={key}>
+      on {asSet(at)} {q}
+      {value ? <> = <Posterior value={value} coords={coords} /></> : ' undefined'}
+    </div>
+  ))
+}
+
+// one round, read upward: the announcement and why it rules worlds out, then Sₜ
+// narrowing, then the revisions on one row, since all agents revise at once
+function RoundRow(props: {
+  round: Round
+  announcement: Announcement
+  prev: Round
+  worlds: string[]
+  coords: CoordProfile[]
+  pov: Pov
+}) {
+  const { round, announcement, prev, worlds, coords, pov } = props
+  const speaker = announcement.agent
+  const numAgents = round.posteriors.length
+  return (
+    <>
+      <div style={{ ...logColumns(numAgents), marginTop: roundGap }}>
+        {/* whoever's posterior at ω* moves once Sₜ narrows, the speaker
+            included */}
+        {round.posteriors.map((q, j) => {
+          const before = prev.posteriors[j]
+          if (sameVector(before, q)) return null
+          return (
+            <div key={j} style={{ ...cell(j + 1, 1), ...tiny, alignSelf: 'end', marginBottom: '2px' }}>
+              <Reserve pov={pov} seenBy={ownedBy(j)}>
+                <Posterior value={before} coords={coords} />
+                {/* a vector f is too wide for old and new on one line */}
+                {coords.length > 1 ? <br /> : ' '}→ <Posterior value={q} coords={coords} />
+              </Reserve>
+            </div>
+          )
+        })}
+        <div style={{ ...cell(setColumn(numAgents), 2), marginBottom: '2px' }}>
+          <StruckSet before={prev.public_set} removed={announcement.removed} />
+        </div>
+        <div style={{ ...cell(speaker + 1, 3), alignSelf: 'baseline' }}>
+          <span style={{ ...bubble, border: `1px solid ${agentColor(speaker, numAgents)}` }}>
+            <Posterior value={announcement.value} coords={coords} />
+          </span>
+        </div>
+        <div style={{ ...cell(setColumn(numAgents), 3), ...tiny, alignSelf: 'baseline' }}>
+          <RuleOutReason announcement={announcement} prev={prev} worlds={worlds} coords={coords} />
+        </div>
+      </div>
+      <RoundMark round={round.round} />
+    </>
+  )
+}
+
+// one segment up to `lastRound`: its outcome, the state it has reached, its
+// rounds, the state it started from, then the ground shift that opened it
+function SegmentLog(props: {
+  segment: Segment
+  // the segment the shift was made from, absent for the opening one
+  previous: Segment | undefined
+  lastRound: number
+  // whether the run stands in this segment; only then does the state it has
+  // reached get a row
+  current: boolean
+  coordDecls: CoordDecl[]
+  coord: number
+  pov: Pov
+}) {
+  const { segment, previous, lastRound, current, coordDecls, coord, pov } = props
+  const { model, rounds, shifts } = segment
+  const { worlds } = model
+  const targetProfile = buildTargetProfile(model, coordDecls)
+  const { coords } = targetProfile
+  const outcome = outcomeAt(segment, lastRound)
+  const state = { worlds, coords, coord, pov }
+  // a ground shift can reshape f (a drop or add changes its event A or value
+  // set); a reprice leaves it as it was. the divider names f only when it
+  // changed
+  const clause = targetClause(targetProfile)
+  const targetChanged =
+    previous && targetClause(buildTargetProfile(previous.model, coordDecls)) !== clause
+
+  // no wrapper, so the current state stays in place past its own segment, over
+  // the earlier ones too
+  return (
+    <>
+      {outcome && (
+        <div style={{ ...segmentNote, padding: '6px 0' }}>
+          {outcome.before}
+          {outcome.value && <Posterior value={outcome.value} coords={coords} />}
+          {outcome.after}
+        </div>
+      )}
+
+      {current && <StateRow round={rounds[lastRound]} now {...state} />}
+
+      {rounds
+        .slice(1, lastRound + 1)
+        .map(
+          (round, i) =>
+            round.announcement && (
+              <RoundRow
+                key={round.round}
+                round={round}
+                announcement={round.announcement}
+                prev={rounds[i]}
+                worlds={worlds}
+                coords={coords}
+                pov={pov}
+              />
+            ),
+        )
+        .reverse()}
+
+      {/* before anyone speaks the current state is the starting one */}
+      {!(current && lastRound === 0) && (
+        <div style={{ marginTop: lastRound > 0 ? roundGap : undefined }}>
+          <StateRow round={rounds[0]} {...state} />
+        </div>
+      )}
+
+      {previous && (
+        <div
+          style={{
+            ...segmentNote,
+            margin: `${roundGap} 0 2px`,
+            padding: '6px 0',
+            borderTop: shiftRule,
+            borderBottom: shiftRule,
+          }}
+        >
+          ground shift: {describeShifts(shifts, previous.rounds[previous.rounds.length - 1].public_set)}
+          {targetChanged && ` · target now ${clause}`}
+        </div>
+      )}
+    </>
+  )
+}
+
 // the conversation log: the announce-and-revise dynamics read as a transcript
 // that grows upward — the newest block sits on top, round 0 at the bottom.
-// across ground shifts, segments stack newest-first with an italic shift block
+// across ground shifts, segments stack newest-first with a shift block
 // between them
 export function Conversation(props: {
   segments: Segment[]
   segmentIndex: number
   currentIndex: number
   coords: CoordDecl[]
+  coord: number
   // the focused agent, or null for god's omniscient view
   focus: number | null
 }) {
-  const { segments, segmentIndex, currentIndex, coords, focus } = props
+  const { segments, segmentIndex, currentIndex, coords, coord, focus } = props
   const pov = povOf(focus)
-  const tiny = { fontSize: `${logDetailSize}px` } as const
-
-  const renderSegment = (seg: Segment, segIdx: number) => {
-    const { model, rounds, agreed, shifts } = seg
-    const targetProfile = buildTargetProfile(model, coords)
-    const posterior = (q: Q[]) => <Posterior value={q} coords={targetProfile.coords} />
-    // a ground shift can reshape f (a drop or add changes its event A or value
-    // set); a reprice leaves it as it was. show f's clause when it differs from
-    // the previous segment's, and just note it unchanged otherwise
-    const clause = targetClause(targetProfile)
-    const prevSeg = segments[segIdx - 1]
-    const targetUnchanged =
-      prevSeg !== undefined && targetClause(buildTargetProfile(prevSeg.model, coords)) === clause
-    const isCurrent = segIdx === segmentIndex
-    const shown = isCurrent ? rounds.slice(0, currentIndex + 1) : rounds
-    const round0 = rounds[0]
-    const numAgents = model.partitions.length
-    const atEnd = !isCurrent || currentIndex === rounds.length - 1
-    const last = shown[shown.length - 1]
-
-    // why an announcement rules its worlds out: in each removed world the
-    // speaker's estimate vector differs from what it announced on some
-    // coordinate, grouped by that estimate
-    const ruleOutReason = (r: Round, prev: Round | undefined): ReactNode => {
-      const a = r.announcement!
-      if (a.value.length === 0) return `R${sub(a.agent + 1)}(ω*) ∩ Sₜ is empty: nothing to announce`
-      if (a.removed.length === 0) return 'nothing new — same estimate across Sₜ'
-      if (!prev) return `rules out ${asSet(a.removed)}`
-      const byValue = new Map<string, { q: Q[] | null; ws: string[] }>()
-      a.removed.forEach((w) => {
-        const q = prev.world_posteriors[a.agent][model.worlds.indexOf(w)]
-        const key = formatVector(q ?? [])
-        byValue.set(key, { q, ws: [...(byValue.get(key)?.ws ?? []), w] })
-      })
-      return (
-        <>
-          rules out{' '}
-          {[...byValue].map(([key, { q, ws }], i) => (
-            <Fragment key={key}>
-              {i > 0 && '; '}
-              {asSet(ws)} ({q ? <>estimate {posterior(q)}</> : 'no estimate'} there)
-            </Fragment>
-          ))}
-        </>
-      )
-    }
-
-    // the listeners who revise after an announcement: each non-speaker whose
-    // estimate vector at ω* moves on some coordinate once Sₜ narrows. a
-    // listener's move is private to it, so under focus only its own stays
-    // visible; the rest keep their slot (see Reserve) so the log holds
-    const revisions = (r: Round, prev: Round | undefined) => {
-      const speaker = r.announcement!.agent
-      if (!prev) return []
-      return model.partitions
-        .map((_, j) => j)
-        .filter((j) => j !== speaker && !sameVector(prev.posteriors[j], r.posteriors[j]))
-        .map((j) => ({
-          agent: j,
-          from: posterior(prev.posteriors[j]),
-          to: posterior(r.posteriors[j]),
-        }))
-    }
-
-    const outcome = outcomeOf(seg)
-
-    return (
-      <div key={segIdx} style={segIdx < segmentIndex ? { marginTop: '8px' } : undefined}>
-        {atEnd && last?.stable && (
-          <div style={{ fontStyle: 'italic' }}>
-            <div>
-              {outcome.words} {outcome.value && posterior(outcome.value)}
-            </div>
-            {(numAgents === 1 || agreed) && (
-              <div style={tiny}>
-                {posterior(last.posteriors[0])} = E[f | Sₜ]
-                on Sₜ = {asSet(last.public_set)}
-              </div>
-            )}
-            {numAgents > 1 && agreed && (
-              <div style={tiny}>
-                everyone knows {posterior(last.posteriors[0])}, and knows the others know it —
-                common knowledge
-              </div>
-            )}
-          </div>
-        )}
-
-        {[...shown].reverse().map((r) => {
-          if (!r.announcement) return null
-          const a = r.announcement
-          const prev = rounds[r.round - 1]
-          return (
-            <div key={r.round} style={{ ...speakerColumns(numAgents), marginTop: '6px' }}>
-              <div style={{ gridColumn: a.agent + 1, textAlign: 'center', overflowWrap: 'anywhere' }}>
-                <div>
-                  agent {a.agent + 1}{' '}
-                  {a.value.length === 0 ? 'stays silent' : <>announces {posterior(a.value)}</>}
-                </div>
-                <div style={tiny}>{ruleOutReason(r, prev)}</div>
-                {a.removed.length > 0 && <div style={tiny}>Sₜ narrows to {asSet(r.public_set)}</div>}
-                {revisions(r, prev).map((rv) => (
-                  <Reserve key={rv.agent} pov={pov} seenBy={ownedBy(rv.agent)}>
-                    <div style={tiny}>
-                      agent {rv.agent + 1} revises {rv.from} → {rv.to}
-                    </div>
-                  </Reserve>
-                ))}
-              </div>
-            </div>
-          )
-        })}
-
-        <div style={{ fontStyle: 'italic', marginTop: '6px' }}>
-          <div>round 0</div>
-          <div style={tiny}>
-            {targetUnchanged ? 'target f unchanged' : `target ${clause}`}
-          </div>
-          <div style={tiny}>
-            shared prior p over{' '}
-            {round0.public_set.length === model.worlds.length ? 'S₀ = Ω =' : 'S₀ ='}{' '}
-            {asSet(round0.public_set)}
-          </div>
-          {model.partitions.map((_, a) => (
-            <Reserve key={a} pov={pov} seenBy={ownedBy(a)}>
-              <div style={tiny}>
-                agent {a + 1} sees {asSet(successorsOf(seg.frames, model.worlds, a, model.true_world))}{' '}
-                → estimate {posterior(round0.posteriors[a])}
-              </div>
-            </Reserve>
-          ))}
-        </div>
-
-        {shifts.length > 0 && (
-          <div
-            style={{
-              fontStyle: 'italic',
-              marginTop: '8px',
-              paddingTop: '6px',
-              paddingBottom: '6px',
-              borderTop: shiftRule,
-              borderBottom: shiftRule,
-            }}
-          >
-            ground shift: {describeShifts(shifts, prevSeg?.rounds.at(-1)?.public_set ?? [])}
-          </div>
-        )}
-      </div>
-    )
-  }
-
-  // stack segments newest-first so the latest rounds sit at the top
-  const visible = segments.slice(0, segmentIndex + 1)
 
   return (
-    <div style={panelBox}>
-      <div
-        style={{
-          ...tiny,
-          color: inkMuted,
-          fontStyle: 'italic',
-          marginBottom: '6px',
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '6px 24px',
-        }}
-      >
-        <PosteriorFormula />
-        <div style={{ flex: '1 1 240px' }}>
-          <div>announcement v = qₛ,ₜ(ω*) keeps in the public set only the worlds that share it:</div>
-          <div>{'Sₜ₊₁ = { ω ∈ Sₜ : qₛ,ₜ(ω) = v }'}</div>
-        </div>
-      </div>
-      {visible
-        .map((seg, segIdx) => ({ seg, segIdx }))
-        .reverse()
-        .map(({ seg, segIdx }) => renderSegment(seg, segIdx))}
+    <div style={{ ...panelBox, padding: `0 ${panelPad}px` }}>
+      {segments
+        .slice(0, segmentIndex + 1)
+        .map((segment, i) => (
+          <SegmentLog
+            key={i}
+            segment={segment}
+            previous={segments[i - 1]}
+            lastRound={i === segmentIndex ? currentIndex : segment.rounds.length - 1}
+            current={i === segmentIndex}
+            coordDecls={coords}
+            coord={coord}
+            pov={pov}
+          />
+        ))
+        .reverse()}
     </div>
   )
 }

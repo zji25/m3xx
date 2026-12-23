@@ -7,6 +7,7 @@ export const inkMuted = '#6f6f6f' // secondary text
 export const inkFaint = '#4d4d4d' // faintest
 export const surface = '#1a1a1a' // page background (see cssTheme / index.css)
 export const surfaceRaised = '#202020' // a bit lighter, under the main scene
+export const surfaceState = '#2a2a2a' // the log's rows that show a state
 export const line = '#333333' // decorative frames
 
 // the well f(ω) is written on, darker than the scene so a value blended to the

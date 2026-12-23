@@ -1,6 +1,6 @@
 import { ink, inkDim, line } from '../theme/colors'
 import { KEY, useArrowKeys } from '../lib/useKeys'
-import { outcomeOf, type Segment } from '../model/shift'
+import { outcomeAt, type Segment } from '../model/shift'
 import type { CoordProfile } from '../model/target'
 import { formatVector } from '../model/trace'
 import { FONT } from '../theme/styles'
@@ -35,7 +35,7 @@ export function RunPosition(props: {
   const { segments, seg, round, coords, onStep } = props
   const segment = segments[seg]
   const last = segment.rounds.length - 1
-  const outcome = round === last && segment.rounds[last].stable ? outcomeOf(segment) : null
+  const outcome = outcomeAt(segment, round)
 
   useArrowKeys(onStep ? { onUp: () => onStep(1), onDown: () => onStep(-1) } : {})
 
@@ -69,13 +69,12 @@ export function RunPosition(props: {
       <Divider />
       {outcome && (
         <span
-          title={[outcome.words, outcome.value && formatVector(outcome.value)]
-            .filter(Boolean)
-            .join(' ')}
+          title={`${outcome.before}${outcome.value ? formatVector(outcome.value) : ''}${outcome.after}`}
           style={{ color: ink, overflow: 'hidden', textOverflow: 'ellipsis' }}
         >
-          {outcome.words}{' '}
+          {outcome.before}
           {outcome.value && <Posterior value={outcome.value} coords={coords} />}
+          {outcome.after}
         </span>
       )}
     </div>

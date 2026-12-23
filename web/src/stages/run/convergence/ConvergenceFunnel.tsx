@@ -3,28 +3,10 @@ import { Area, LinePath } from '@visx/shape'
 
 import { chartGeom, segmentBoundaryY, segmentRule } from './chart'
 import { agentColor, ink, inkFaint, inkMuted, line } from '../../../theme/colors'
-import type { FRange } from '../../../model/model'
-import { parseQ, type Q, type Round } from '../../../model/trace'
+import { axisTicks, type CoordProfile } from '../../../model/target'
+import { parseQ, subQ, type Q, type Round } from '../../../model/trace'
 import { FONT } from '../../../theme/styles'
-
-const qToFrac = (q: Q): [number, number] => {
-  const [n, d] = q.split('/')
-  return d === undefined ? [Number(n), 1] : [Number(n), Number(d)]
-}
-
-const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
-
-const spreadQ = (lo: Q, hi: Q): Q => {
-  const [ln, ld] = qToFrac(lo)
-  const [hn, hd] = qToFrac(hi)
-  const num = hn * ld - ln * hd
-  const den = hd * ld
-  if (num === 0) return '0'
-  const g = gcd(Math.abs(num), den)
-  const d = den / g
-  const n = num / g
-  return d === 1 ? String(n) : `${n}/${d}`
-}
+import { washStepped, washTint } from '../../../theme/tint'
 
 // the posteriors qᵢ,ₜ(ω*) by round over one coordinate fⱼ, read for agreement:
 // a line per agent, a grey band between the lowest and highest posterior
@@ -36,47 +18,40 @@ export function ConvergenceFunnel(props: {
   roundIndex: number
   segmentStarts: number[]
   coord: number
-  range: FRange
-  tint?: (v: number) => string
-  // the values fⱼ takes, marked on the axis to tell the readings apart
-  ticks?: number[]
-  // lay the wash in flat bands at those values rather than a smooth fade
-  stepped?: boolean
-  // what the announced number means for this coordinate
-  noun?: string
-  agents?: number[]
+  profile: CoordProfile
+  agents: number[]
 }) {
-  const { rounds, roundIndex, segmentStarts, coord, range, tint, ticks, stepped, noun } = props
+  const { rounds, roundIndex, segmentStarts, coord, profile, agents } = props
+  const { range, hue, noun } = profile
   const tintId = useId()
+  const tint = washTint(hue, range)
+  const ticks = axisTicks(profile)
   const geom = chartGeom(rounds, range)
   const { w, h, pad, maxRound, lo: axisLo, hi: axisHi, numAgents, xFor, yFor } = geom
-  const drawn = props.agents ?? Array.from({ length: numAgents }, (_, a) => a)
   // a signed f crosses zero; mark it so negative and positive read apart
   const showZero = axisLo < 0 && axisHi > 0
-  const hasSpread = drawn.length > 1
+  const hasSpread = agents.length > 1
 
   // value → gradient offset across f's range
   const ofs = (v: number) => (v - axisLo) / (axisHi - axisLo)
   // the stepped wash: one flat band per value, split at the midpoints between
   // them
   const bandStops =
-    stepped && ticks && ticks.length > 1 && axisHi > axisLo && tint
-      ? [...ticks]
-          .sort((a, b) => a - b)
-          .flatMap((v, k, vs) => {
-            const lo = k === 0 ? axisLo : (vs[k - 1] + v) / 2
-            const hi = k === vs.length - 1 ? axisHi : (v + vs[k + 1]) / 2
-            const c = tint(v)
-            return [
-              { key: `${k}a`, o: ofs(lo), c },
-              { key: `${k}b`, o: ofs(hi), c },
-            ]
-          })
+    washStepped(hue) && ticks.length > 1
+      ? ticks.flatMap((v, k) => {
+          const lo = k === 0 ? axisLo : (ticks[k - 1] + v) / 2
+          const hi = k === ticks.length - 1 ? axisHi : (v + ticks[k + 1]) / 2
+          const c = tint(v)
+          return [
+            { key: `${k}a`, o: ofs(lo), c },
+            { key: `${k}b`, o: ofs(hi), c },
+          ]
+        })
       : null
 
   // qᵢ,ₜ(ω*) of the agents that read one; off S5 a silent agent has none
   const readings = (r: Round) =>
-    drawn.filter((a) => r.posteriors[a].length > 0).map((a) => r.posteriors[a][coord])
+    agents.filter((a) => r.posteriors[a].length > 0).map((a) => r.posteriors[a][coord])
   const lowest = (qs: Q[]) => qs.reduce((a, b) => (parseQ(b) < parseQ(a) ? b : a))
   const highest = (qs: Q[]) => qs.reduce((a, b) => (parseQ(b) > parseQ(a) ? b : a))
 
@@ -89,7 +64,7 @@ export function ConvergenceFunnel(props: {
   // the spread Δ needs two readings at the current round
   const current = edges[roundIndex]
   const showBracket = hasSpread && current !== null && readings(rounds[roundIndex]).length > 1
-  const spread = current ? spreadQ(current.lo, current.hi) : '0'
+  const spread = current ? subQ(current.hi, current.lo) : '0'
   const by = yFor(roundIndex)
   const xLo = current ? xFor(parseQ(current.lo)) : 0
   const xHi = current ? xFor(parseQ(current.hi)) : 0
@@ -98,36 +73,27 @@ export function ConvergenceFunnel(props: {
   return (
     <div>
       <svg width={w} height={h} style={{ border: `1px solid ${line}` }}>
-        {/* the wash: the hue scheme's colour across f's range, smooth or (when
-            stepped) in flat bands at f's values */}
-        {tint && (
-          <>
-            <defs>
-              <linearGradient id={tintId} x1="0" y1="0" x2="1" y2="0">
-                {bandStops ? (
-                  bandStops.map((s) => (
-                    <stop key={s.key} offset={s.o} stopColor={s.c} />
-                  ))
-                ) : (
-                  <>
-                    <stop offset="0" stopColor={tint(axisLo)} />
-                    {showZero && (
-                      <stop offset={-axisLo / (axisHi - axisLo)} stopColor={tint(0)} />
-                    )}
-                    <stop offset="1" stopColor={tint(axisHi)} />
-                  </>
-                )}
-              </linearGradient>
-            </defs>
-            <rect
-              x={xFor(axisLo)}
-              y={yFor(maxRound)}
-              width={xFor(axisHi) - xFor(axisLo)}
-              height={yFor(0) - yFor(maxRound)}
-              fill={`url(#${tintId})`}
-            />
-          </>
-        )}
+        {/* the wash: the hue scheme's colour across f's range */}
+        <defs>
+          <linearGradient id={tintId} x1="0" y1="0" x2="1" y2="0">
+            {bandStops ? (
+              bandStops.map((s) => <stop key={s.key} offset={s.o} stopColor={s.c} />)
+            ) : (
+              <>
+                <stop offset="0" stopColor={tint(axisLo)} />
+                {showZero && <stop offset={ofs(0)} stopColor={tint(0)} />}
+                <stop offset="1" stopColor={tint(axisHi)} />
+              </>
+            )}
+          </linearGradient>
+        </defs>
+        <rect
+          x={xFor(axisLo)}
+          y={yFor(maxRound)}
+          width={xFor(axisHi) - xFor(axisLo)}
+          height={yFor(0) - yFor(maxRound)}
+          fill={`url(#${tintId})`}
+        />
         {/* axes: round up the left edge, posterior along the bottom */}
         <line x1={pad} y1={yFor(0)} x2={w - pad} y2={yFor(0)} stroke={ink} />
         <line x1={pad} y1={yFor(0)} x2={pad} y2={yFor(maxRound)} stroke={ink} />
@@ -138,7 +104,7 @@ export function ConvergenceFunnel(props: {
           {range.hiLabel}
         </text>
         {/* ticks between the axis ends */}
-        {(ticks ?? [])
+        {ticks
           .filter((t) => t > axisLo && t < axisHi)
           .map((t) => (
             <line
@@ -185,7 +151,7 @@ export function ConvergenceFunnel(props: {
           />
         )}
 
-        {drawn.map((agent) => (
+        {agents.map((agent) => (
           <LinePath
             key={agent}
             data={rounds}
@@ -231,13 +197,9 @@ export function ConvergenceFunnel(props: {
         {hasSpread ? 'posteriors' : 'posterior'}
         <br />
         {hasSpread ? 'qᵢ,ₜ(ω*)' : 'qₜ(ω*)'}
+        <br />
         {/* names what the axis measures */}
-        {noun && (
-          <>
-            <br />
-            <span style={{ color: inkMuted }}>{noun}</span>
-          </>
-        )}
+        <span style={{ color: inkMuted }}>{noun}</span>
       </div>
     </div>
   )

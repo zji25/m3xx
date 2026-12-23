@@ -13,7 +13,7 @@ import {
   type FRange,
   type ModelInput,
 } from './model'
-import { parseQ, sub, sup } from './trace'
+import { frac, parseQ, sub, sup } from './trace'
 
 // a coordinate's reading. invented names, marked at each case
 export type FReading =
@@ -59,18 +59,6 @@ export interface CoordDecl {
 // adjustable caption, except an indicator, which is always a probability
 export interface CoordSpec extends CoordDecl {
   build: (worlds: string[]) => string[]
-}
-
-function frac(num: number, den: number): string {
-  if (num === 0) return '0'
-  const g = gcd(Math.abs(num), Math.abs(den))
-  const p = num / g
-  const q = den / g
-  return q === 1 ? `${p}` : `${p}/${q}`
-}
-
-function gcd(a: number, b: number): number {
-  return b === 0 ? a : gcd(b, a % b)
 }
 
 // a binary coordinate f = 1_A: 1 on the members of A, 0 off them
@@ -244,7 +232,7 @@ export function targetSummary(targetProfile: TargetProfile): TargetSummary {
   return { signature: `: Ω → ℚ${sup(k)}`, coords: parts.join('; ') }
 }
 
-// f in one line for the transcript footer, in the coordinate-clause form the
+// f in one line for the ground-shift divider, in the coordinate-clause form the
 // coordinate labels use: a scalar reads as plain f with its clause, a vector
 // lists each fⱼ. names what f is — the event A or value set a ground shift can
 // change — and leaves its codomain to the header

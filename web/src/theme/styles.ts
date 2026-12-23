@@ -51,6 +51,8 @@ export const FONT = {
 // empty space below each scrolling column's content, so neither the scene nor
 // the controls ends flush at the bottom edge
 export const bottomSpace = '6rem'
+// the space above it
+export const topSpace = 12
 
 // the conversation log's secondary detail lines
 export const logDetailSize = FONT.tiny
@@ -61,11 +63,12 @@ export const shiftHintSize = FONT.tiny
 export const struck = (present: boolean) =>
   present ? undefined : { textDecoration: 'line-through' as const }
 
+export const panelPad = 6
 // the shared frame for bordered blocks
 export const panelBox: CSSProperties = {
   border: `1px solid ${line}`,
-  padding: '6px',
+  padding: `${panelPad}px`,
   fontSize: `${FONT.small}px`,
 }
 // how far that frame sets its content in: the border and the padding
-export const panelInset = 7
+export const panelInset = panelPad + 1
