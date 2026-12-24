@@ -1,4 +1,4 @@
-use m3xx_engine::{apply, carry, Flow, Model, ModelError, ModelInput, Q, Shift, StateInput};
+use m3xx_engine::{apply, carry, Flow, Model, ModelError, ModelInput, Q, Shift, StateInput, Trace};
 
 fn model(json: &str) -> ModelInput {
     serde_json::from_str(json).expect("valid model json")
@@ -180,7 +180,7 @@ fn morph_drop_keeps_a_valid_prior() {
 #[test]
 fn morph_drop_terminates_in_agreement_keeping_the_true_world() {
     let engine = m3xx_engine::Engine::new(&model(BASE)).unwrap();
-    let (_, rounds) = engine
+    let (_, Trace { rounds, .. }) = engine
         .resume_shifted(
             &set(&["1", "2", "3", "4"]),
             &[Shift::DropWorld { label: s("4"), flow: Flow::Morph, toward: None }],
@@ -208,7 +208,7 @@ fn morph_drop_drifts_from_the_spread_baseline() {
     }"#;
     let engine = m3xx_engine::Engine::new(&model(coarse)).unwrap();
     let agreed = |flow| {
-        let (_, rounds) = engine
+        let (_, Trace { rounds, .. }) = engine
             .resume_shifted(&set(&["1", "2", "3", "4"]), &[Shift::DropWorld { label: s("4"), flow, toward: None }])
             .unwrap();
         rounds.last().unwrap().posteriors[0].clone()
@@ -460,7 +460,7 @@ fn morph_add_terminates_in_agreement_keeping_the_true_world() {
         "true_world": "1"
     }"#;
     let engine = m3xx_engine::Engine::new(&model(fine)).unwrap();
-    let (_, rounds) = engine
+    let (_, Trace { rounds, .. }) = engine
         .resume_shifted(
             &set(&["1", "2", "3", "4"]),
             &[Shift::AddWorld {
@@ -483,7 +483,7 @@ fn morph_add_terminates_in_agreement_keeping_the_true_world() {
 fn morph_add_drifts_from_the_spread_baseline() {
     let engine = m3xx_engine::Engine::new(&model(SPACED)).unwrap();
     let agreed = |flow| {
-        let (_, rounds) = engine
+        let (_, Trace { rounds, .. }) = engine
             .resume_shifted(
                 &set(&["1", "2", "3"]),
                 &[Shift::AddWorld {
@@ -606,7 +606,7 @@ fn morph_drop_revives_only_the_chosen_target() {
 #[test]
 fn morph_drop_resume_revives_and_still_agrees() {
     let engine = m3xx_engine::Engine::new(&model(SPACED)).unwrap();
-    let (_, rounds) = engine
+    let (_, Trace { rounds, .. }) = engine
         .resume_shifted(
             &set(&["1", "3"]),
             &[Shift::DropWorld { label: s("3"), flow: Flow::Morph, toward: None }],
@@ -662,7 +662,7 @@ fn carried_set_lets_run_from_resume_without_error() {
 fn resume_shifted_returns_the_new_model_and_an_agreeing_segment() {
     let engine = m3xx_engine::Engine::new(&model(BASE)).unwrap();
     let shift = Shift::DropWorld { label: s("4"), flow: Flow::Spread, toward: None };
-    let (next, rounds) = engine
+    let (next, Trace { rounds, .. }) = engine
         .resume_shifted(&set(&["1", "2", "3", "4"]), &[shift])
         .unwrap();
     // the returned model is the shifted one, so web can render it
@@ -682,7 +682,7 @@ fn resume_shifted_returns_the_new_model_and_an_agreeing_segment() {
 #[test]
 fn resume_shifted_folds_a_batch_of_drops_into_one_segment() {
     let engine = m3xx_engine::Engine::new(&model(BASE)).unwrap();
-    let (next, rounds) = engine
+    let (next, Trace { rounds, .. }) = engine
         .resume_shifted(
             &set(&["1", "2", "3", "4"]),
             &[

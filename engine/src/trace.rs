@@ -11,8 +11,6 @@ use crate::ratio::Q;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Trace {
     pub rounds: Vec<Round>,
-    /// whether the last round is an agreement
-    pub agreed: bool,
     /// one per agent, in agent order
     pub frames: Vec<FrameInfo>,
 }
@@ -20,7 +18,7 @@ pub struct Trace {
 /// an agent's relation Rᵢ, its properties and the class they name. in json the
 /// properties sit beside `class`. a run is guaranteed to end in agreement when
 /// every Rᵢ is reflexive and transitive (S4 or S5). on other frames it may
-/// not, which `agreed` tells
+/// not, which the last round's `agreed` tells
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FrameInfo {
     pub class: FrameClass,
@@ -30,11 +28,8 @@ pub struct FrameInfo {
     pub successors: Vec<Vec<String>>,
 }
 
-/// whether all agents' posteriors at ω* exist and are equal in `round`. an
-/// agent with no posterior cannot agree
-pub fn agreed(round: &Round) -> bool {
-    round.posteriors.iter().all(|p| !p.is_empty())
-        && round.posteriors.windows(2).all(|p| p[0] == p[1])
+fn agreed(posteriors: &[Vec<Q>]) -> bool {
+    posteriors.iter().all(|p| !p.is_empty()) && posteriors.windows(2).all(|p| p[0] == p[1])
 }
 
 pub fn frames(model: &Model) -> Vec<FrameInfo> {
@@ -56,6 +51,9 @@ pub struct Round {
     pub round: usize,
     pub announcement: Option<Announcement>,
     pub public_set: Vec<String>,
+    /// every agent has a posterior at ω* and they are all equal. an agent with
+    /// no posterior cannot agree. a run's outcome is its last round's value
+    pub agreed: bool,
     /// per agent, its posterior at ω*. empty for an agent with none there
     pub posteriors: Vec<Vec<Q>>,
     /// per agent, its posterior on each of its cells, in partition order: null
@@ -100,19 +98,31 @@ fn announcement(model: &Model, raw: &RawAnnouncement) -> Announcement {
 
 pub fn build_round(model: &Model, step: &Step) -> Round {
     let state = &step.state;
+    let world_posteriors: Vec<_> = (0..model.num_agents())
+        .map(|agent| engine::world_posteriors(model, state, agent))
+        .collect();
+    let previews: Vec<RawAnnouncement> = world_posteriors
+        .iter()
+        .enumerate()
+        .map(|(agent, posteriors)| engine::preview_from(model, state, agent, posteriors))
+        .collect();
+    let posteriors: Vec<Vec<Q>> = world_posteriors
+        .iter()
+        .map(|posteriors| {
+            posteriors[model.true_world]
+                .clone()
+                .unwrap_or_default()
+                .into_iter()
+                .map(Q)
+                .collect()
+        })
+        .collect();
     Round {
         round: state.round,
         announcement: step.announcement.as_ref().map(|a| announcement(model, a)),
         public_set: model.labels_of(&state.public_set),
-        posteriors: (0..model.num_agents())
-            .map(|agent| {
-                engine::posterior(model, state, agent, model.true_world)
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(Q)
-                    .collect()
-            })
-            .collect(),
+        agreed: agreed(&posteriors),
+        posteriors,
         cell_posteriors: (0..model.num_agents())
             .map(|agent| {
                 engine::cell_posteriors(model, state, agent)
@@ -121,9 +131,10 @@ pub fn build_round(model: &Model, step: &Step) -> Round {
                     .collect()
             })
             .collect(),
-        world_posteriors: (0..model.num_agents())
-            .map(|agent| {
-                engine::world_posteriors(model, state, agent)
+        world_posteriors: world_posteriors
+            .into_iter()
+            .map(|posteriors| {
+                posteriors
                     .into_iter()
                     .map(|vector| vector.map(|v| v.into_iter().map(Q).collect()))
                     .collect()
@@ -152,19 +163,14 @@ pub fn build_round(model: &Model, step: &Step) -> Round {
         knowledge_depths: (0..model.num_agents())
             .map(|agent| engine::knowledge_depths(model, state, agent, model.true_world))
             .collect(),
-        stable: engine::is_stable(model, state),
-        previews: (0..model.num_agents())
-            .map(|agent| announcement(model, &engine::preview(model, state, agent)))
-            .collect(),
+        stable: previews.iter().all(|p| p.removed.is_empty()),
+        previews: previews.iter().map(|p| announcement(model, p)).collect(),
     }
 }
 
 pub fn build_trace(model: &Model, steps: &[Step]) -> Trace {
-    let rounds: Vec<Round> = steps.iter().map(|step| build_round(model, step)).collect();
-    let agreed = rounds.last().is_some_and(agreed);
     Trace {
-        rounds,
-        agreed,
+        rounds: steps.iter().map(|step| build_round(model, step)).collect(),
         frames: frames(model),
     }
 }

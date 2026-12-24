@@ -85,7 +85,7 @@ proptest! {
     #[test]
     fn agents_agree_at_the_end(input in model_strategy()) {
         let trace = run(&input).unwrap();
-        prop_assert!(trace.agreed);
+        prop_assert!(trace.rounds.last().unwrap().agreed);
     }
 
     #[test]

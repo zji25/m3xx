@@ -3,7 +3,7 @@
 //! other frames
 
 use m3xx_engine::{
-    apply, run, Engine, Flow, FrameClass, Model, ModelError, ModelInput, Round, Shift, StateInput, Q,
+    apply, run, Engine, Flow, FrameClass, Model, ModelError, ModelInput, Shift, StateInput, Trace, Q,
 };
 
 fn model(json: &str) -> ModelInput {
@@ -83,6 +83,7 @@ fn an_equivalence_relation_runs_like_its_partition() {
     for (a, b) in by_partition.rounds.iter().zip(&by_relation.rounds) {
         assert_eq!(a.announcement, b.announcement);
         assert_eq!(a.public_set, b.public_set);
+        assert_eq!(a.agreed, b.agreed);
         assert_eq!(a.posteriors, b.posteriors);
         assert_eq!(a.world_posteriors, b.world_posteriors);
         assert_eq!(a.common_knowledge, b.common_knowledge);
@@ -92,8 +93,7 @@ fn an_equivalence_relation_runs_like_its_partition() {
         assert_eq!(a.stable, b.stable);
         assert_eq!(a.previews, b.previews);
     }
-    assert_eq!(by_partition.agreed, by_relation.agreed);
-    assert!(by_relation.agreed);
+    assert!(by_relation.rounds.last().unwrap().agreed);
     assert_eq!(by_relation.frames[1].class, FrameClass::S5);
 }
 
@@ -206,7 +206,7 @@ const STUCK: &str = r#"{
 #[test]
 fn persistent_disagreement_is_allowed_off_s5() {
     let trace = run(&model(STUCK)).unwrap();
-    assert!(!trace.agreed);
+    assert!(!trace.rounds.last().unwrap().agreed);
     let last = trace.rounds.last().unwrap();
     assert!(last.stable);
     assert_eq!(show(&last.posteriors[0]), ["1/2"]);
@@ -228,7 +228,7 @@ fn an_s4_run_can_converge_to_equal_posteriors() {
     let input = model(S4_AGREES);
     assert_eq!(classes(&input)[1], FrameClass::S4);
     let trace = run(&input).unwrap();
-    assert!(trace.agreed);
+    assert!(trace.rounds.last().unwrap().agreed);
     let last = trace.rounds.last().unwrap();
     assert!(last.stable);
     assert!(last.posteriors.iter().all(|p| !p.is_empty()));
@@ -269,7 +269,7 @@ fn an_agent_with_no_possible_world_is_silent_and_cannot_agree() {
     assert!(last.posteriors[1].is_empty());
     assert_eq!(last.world_posteriors[1], vec![None, None, None]);
     assert!(last.stable);
-    assert!(!trace.agreed);
+    assert!(!trace.rounds.last().unwrap().agreed);
 
     let silent = trace
         .rounds
@@ -314,7 +314,7 @@ fn an_s4_speaker_learns_from_its_own_announcement() {
     assert_eq!(trace.rounds[1].info_cells[1], labels(&["1", "2", "3"]));
     assert_eq!(own.info_cells[1], labels(&["1"]));
     assert_eq!(show(&own.posteriors[1]), ["1"]);
-    assert!(trace.agreed);
+    assert!(trace.rounds.last().unwrap().agreed);
 }
 
 const LASTING_BLIND_SPOT: &str = r#"{
@@ -344,7 +344,7 @@ fn an_s4_agent_agrees_while_its_cells_still_overlap() {
 
     let last = trace.rounds.last().unwrap();
     assert!(last.stable);
-    assert!(trace.agreed);
+    assert!(trace.rounds.last().unwrap().agreed);
     assert_eq!(last.public_set, labels(&["1", "2", "3", "4"]));
     assert_eq!(last.info_cells[1], labels(&["1", "2", "3", "4"]));
     for q in &last.world_posteriors[1][..4] {
@@ -355,7 +355,7 @@ fn an_s4_agent_agrees_while_its_cells_still_overlap() {
     let last = at_3.rounds.last().unwrap();
     assert_eq!(last.public_set, labels(&["1", "2", "3", "4"]));
     assert_eq!(last.info_cells[1], labels(&["3", "4"]));
-    assert!(at_3.agreed);
+    assert!(last.agreed);
 }
 
 #[test]
@@ -370,7 +370,7 @@ fn cutting_one_transitive_link_makes_the_disagreement_last() {
     assert!(!frame.transitive && !frame.symmetric && !frame.euclidean);
 
     let trace = run(&input).unwrap();
-    assert!(!trace.agreed);
+    assert!(!trace.rounds.last().unwrap().agreed);
     let last = trace.rounds.last().unwrap();
     assert!(last.stable);
     assert_eq!(last.public_set, labels(&["1", "2", "3"]));
@@ -401,14 +401,14 @@ fn a_false_belief_is_refuted_into_silence() {
     assert_eq!(last.public_set, labels(&["1"]));
     assert_eq!(show(&last.posteriors[0]), ["0"]);
     assert!(last.posteriors[1].is_empty());
-    assert!(!trace.agreed);
+    assert!(!trace.rounds.last().unwrap().agreed);
 }
 
 #[test]
 fn a_false_belief_is_harmless_where_it_happens_to_be_true() {
     for world in ["2", "3"] {
         let trace = run(&model_with_true(&model(REFUTED_BELIEF), world)).unwrap();
-        assert!(trace.agreed);
+        assert!(trace.rounds.last().unwrap().agreed);
         assert_eq!(show(&trace.rounds.last().unwrap().posteriors[1]), ["1/2"]);
     }
 }
@@ -434,7 +434,7 @@ fn a_belief_chain_and_a_false_believer_both_fall_silent() {
     let last = trace.rounds.last().unwrap();
     assert_eq!(last.public_set, labels(&["1"]));
     assert!(last.posteriors.iter().all(|p| p.is_empty()));
-    assert!(!trace.agreed);
+    assert!(!trace.rounds.last().unwrap().agreed);
 }
 
 #[test]
@@ -644,7 +644,7 @@ fn adding_a_singleton_links_the_new_world_only_to_itself() {
 #[test]
 fn a_shifted_relation_model_still_runs() {
     let engine = Engine::new(&model(MIXED)).unwrap();
-    let (next, rounds): (ModelInput, Vec<Round>) = engine
+    let (next, Trace { rounds, .. }) = engine
         .resume_shifted(
             &labels(&["1", "2", "3"]),
             &[Shift::DropWorld {
@@ -751,7 +751,7 @@ mod random {
             for info in &trace.frames {
                 prop_assert!(info.frame.reflexive && info.frame.transitive);
             }
-            prop_assert!(trace.agreed);
+            prop_assert!(trace.rounds.last().unwrap().agreed);
             let last = trace.rounds.last().unwrap();
             prop_assert_eq!(&last.posteriors[0], &last.posteriors[1]);
         }
@@ -769,7 +769,7 @@ mod random {
             for pair in trace.rounds.windows(2) {
                 prop_assert!(pair[1].public_set.iter().all(|w| pair[0].public_set.contains(w)));
             }
-            if trace.agreed {
+            if trace.rounds.last().unwrap().agreed {
                 prop_assert!(last.posteriors.iter().all(|p| !p.is_empty()));
                 prop_assert_eq!(&last.posteriors[0], &last.posteriors[1]);
             }
@@ -779,7 +779,7 @@ mod random {
         fn s5_relations_still_agree(input in strategy()) {
             let trace = run(&input).unwrap();
             if trace.frames[1].class == FrameClass::S5 {
-                prop_assert!(trace.agreed);
+                prop_assert!(trace.rounds.last().unwrap().agreed);
             }
         }
     }

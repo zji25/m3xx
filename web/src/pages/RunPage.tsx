@@ -69,7 +69,6 @@ function toSegment(resumed: ShiftResult, batch: Shift[]): Segment {
     model: resumed.model,
     shifts: batch,
     rounds: resumed.rounds,
-    agreed: resumed.agreed,
     frames: resumed.frames,
   }
 }
@@ -128,7 +127,6 @@ export function RunPage(props: {
         model: example.model,
         shifts: [],
         rounds: trace.rounds,
-        agreed: trace.agreed,
         frames: trace.frames,
       },
     ]

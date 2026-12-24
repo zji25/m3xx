@@ -108,7 +108,7 @@ fn example_a_public_sets_and_posteriors() {
             labels(&["1/3", "1/3"]),
         ]
     );
-    assert!(trace.agreed);
+    assert!(trace.rounds.last().unwrap().agreed);
 }
 
 #[test]
@@ -176,7 +176,7 @@ fn example_b_instant_agreement() {
     assert_eq!(announcements(&trace), vec![(0, "1/2".to_string(), labels(&[]))]);
     assert_eq!(posteriors(&trace).last().unwrap(), &labels(&["1/2", "1/2"]));
     assert_eq!(trace.rounds.last().unwrap().common_knowledge, labels(&["1", "2"]));
-    assert!(trace.agreed);
+    assert!(trace.rounds.last().unwrap().agreed);
 }
 
 const SINGLE: &str = r#"{
@@ -202,7 +202,7 @@ fn single_agent_settles_after_one_announcement() {
     let last = trace.rounds.last().unwrap();
     assert_eq!(last.public_set, labels(&["1", "2"]));
     assert!(last.stable);
-    assert!(trace.agreed);
+    assert!(trace.rounds.last().unwrap().agreed);
     for round in &trace.rounds {
         assert_eq!(round.common_knowledge, round.info_cells[0], "round {}", round.round);
         assert_eq!(round.belief_cells[0][0], vec![labels(&["1", "2"])]);
@@ -257,7 +257,7 @@ fn split_announcement_cuts_common_knowledge_out_of_public_set() {
     let r2 = &trace.rounds[2];
     assert_eq!(r2.public_set, labels(&["1", "5"]));
     assert_eq!(r2.common_knowledge, labels(&["1"]));
-    assert!(trace.agreed);
+    assert!(trace.rounds.last().unwrap().agreed);
 }
 
 #[test]
@@ -321,7 +321,7 @@ fn expectation(input: &ModelInput, public_set: &[String]) -> BigRational {
 fn three_valued_target_converges_to_its_expectation() {
     let input = model(THREE_VALUES);
     let trace = run(&input).unwrap();
-    assert!(trace.agreed);
+    assert!(trace.rounds.last().unwrap().agreed);
     let last = trace.rounds.last().unwrap();
     let value = expectation(&input, &last.public_set);
     for q in &last.posteriors {

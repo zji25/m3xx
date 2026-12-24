@@ -7,7 +7,7 @@ use crate::metric::nearest_links;
 use crate::model::ModelInput;
 use crate::session::{self, StateInput};
 use crate::shift::{self, Shift};
-use crate::trace::{self, FrameInfo, Round};
+use crate::trace::Trace;
 
 #[wasm_bindgen]
 pub fn run_json(model_json: &str) -> Result<String, JsError> {
@@ -42,9 +42,8 @@ pub fn neighbors(model_json: &str) -> Result<String, JsError> {
 #[derive(Serialize)]
 struct Resumed {
     model: ModelInput,
-    rounds: Vec<Round>,
-    agreed: bool,
-    frames: Vec<FrameInfo>,
+    #[serde(flatten)]
+    trace: Trace,
 }
 
 /// holds one validated model and no history: the caller passes the current
@@ -90,7 +89,7 @@ impl WasmEngine {
 
     /// resumes after a batch of ground shifts. takes the Sₜ the previous run
     /// ended on, as a json array of labels, and a json array of shifts. returns
-    /// `{ model, rounds, agreed, frames }`
+    /// `{ model, rounds, frames }`
     #[wasm_bindgen(js_name = resumeShifted)]
     pub fn resume_shifted(
         &self,
@@ -99,14 +98,7 @@ impl WasmEngine {
     ) -> Result<String, JsError> {
         let prev_public_set: Vec<String> = serde_json::from_str(prev_public_set_json)?;
         let shifts: Vec<Shift> = serde_json::from_str(shifts_json)?;
-        let (model, rounds) = self.inner.resume_shifted(&prev_public_set, &shifts)?;
-        let agreed = rounds.last().is_some_and(trace::agreed);
-        let frames = session::Engine::new(&model)?.frames();
-        Ok(serde_json::to_string(&Resumed {
-            model,
-            rounds,
-            agreed,
-            frames,
-        })?)
+        let (model, trace) = self.inner.resume_shifted(&prev_public_set, &shifts)?;
+        Ok(serde_json::to_string(&Resumed { model, trace })?)
     }
 }

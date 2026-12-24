@@ -94,13 +94,13 @@ impl Engine {
     /// order, each carrying Sₜ before the next. `prev_public_set` is the Sₜ the
     /// previous run ended on
     ///
-    /// returns the shifted model and the segment's rounds, starting with round
-    /// 0 on the carried Sₜ
+    /// returns the shifted model and the segment's trace, whose rounds start
+    /// with round 0 on the carried Sₜ
     pub fn resume_shifted(
         &self,
         prev_public_set: &[String],
         shifts: &[Shift],
-    ) -> Result<(ModelInput, Vec<Round>), ShiftError> {
+    ) -> Result<(ModelInput, Trace), ShiftError> {
         let mut model = self.model.to_input();
         let mut public_set = prev_public_set.to_vec();
         for shift in shifts {
@@ -114,15 +114,12 @@ impl Engine {
             public_set,
         };
         let start_state = engine.state(&start)?;
-        let mut rounds = vec![trace::build_round(
-            &engine.model,
-            &Step {
-                state: start_state,
-                announcement: None,
-            },
-        )];
-        rounds.extend(engine.run_from(&start, 0)?);
-        Ok((model, rounds))
+        let mut steps = vec![Step {
+            state: start_state.clone(),
+            announcement: None,
+        }];
+        steps.extend(engine::run_from(&engine.model, &start_state, 0));
+        Ok((model, trace::build_trace(&engine.model, &steps)))
     }
 
     fn check_agent(&self, agent: usize) -> Result<(), StepError> {

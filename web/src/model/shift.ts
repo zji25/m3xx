@@ -24,13 +24,12 @@ export type Shift =
   | { kind: 'addWorld'; label: string; mass: Q; flow: Flow; target: Q[]; join: (string | null)[] }
 
 // one run segment: the model it ran on, the ground shift that produced it (the
-// batch of edits applied in one go, empty for the opening segment), its rounds,
-// and whether the agents agreed
+// batch of edits applied in one go, empty for the opening segment) and its
+// rounds
 export interface Segment {
   model: ModelInput
   shifts: Shift[]
   rounds: Round[]
-  agreed: boolean
   // each agent's relation Rᵢ on this segment's model
   frames: FrameInfo[]
 }
@@ -45,8 +44,8 @@ export interface Outcome {
 
 // the outcome a segment shows at `round`, or null before its stable end. a
 // silent agent has no posterior, so it neither agrees nor disagrees
-export function outcomeAt({ rounds, agreed }: Segment, round: number): Outcome | null {
-  const { posteriors, stable } = rounds[round]
+export function outcomeAt({ rounds }: Segment, round: number): Outcome | null {
+  const { posteriors, stable, agreed } = rounds[round]
   if (round !== rounds.length - 1 || !stable) return null
   if (posteriors.length === 1) return { before: 'stable at ', value: posteriors[0], after: '' }
   if (agreed)

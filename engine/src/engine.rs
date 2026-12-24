@@ -152,8 +152,18 @@ pub fn level_set(
 /// that would rule out, without applying it. an agent with no posterior at ω*
 /// has nothing to announce, so it removes nothing. ω* must be in Sₜ
 pub fn preview(model: &Model, state: &State, agent: usize) -> RawAnnouncement {
+    preview_from(model, state, agent, &world_posteriors(model, state, agent))
+}
+
+/// `preview`, read off `posteriors`, which must be `world_posteriors` for the
+/// same state and agent
+pub fn preview_from(
+    model: &Model,
+    state: &State,
+    agent: usize,
+    posteriors: &[Option<Vec<BigRational>>],
+) -> RawAnnouncement {
     debug_assert!(state.public_set.contains(&model.true_world));
-    let posteriors = world_posteriors(model, state, agent);
     let Some(value) = posteriors[model.true_world].clone() else {
         return RawAnnouncement {
             agent,
@@ -161,7 +171,7 @@ pub fn preview(model: &Model, state: &State, agent: usize) -> RawAnnouncement {
             removed: BTreeSet::new(),
         };
     };
-    let kept = level_set_of(state, &posteriors, &value);
+    let kept = level_set_of(state, posteriors, &value);
     RawAnnouncement {
         agent,
         value,

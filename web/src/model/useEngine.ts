@@ -7,7 +7,7 @@ import init, {
 } from '../wasm/engine'
 import type { ModelInput } from './model'
 import type { Shift } from './shift'
-import type { FrameInfo, Round, Trace } from './trace'
+import type { Trace } from './trace'
 
 // loads the wasm engine once, runs the whole dynamics for `model` with
 // `run_json`, and returns the parsed trace. auto mode only: the trace is
@@ -30,12 +30,9 @@ export function useTrace(model: ModelInput): {
   return { trace: fresh?.trace ?? null, error }
 }
 
-// the shifted model and the rounds of the segment that runs on it
-export interface ShiftResult {
+// the shifted model and the trace of the segment that runs on it
+export interface ShiftResult extends Trace {
   model: ModelInput
-  rounds: Round[]
-  agreed: boolean
-  frames: FrameInfo[]
 }
 
 // the engine entry points a segmented run needs. `resumeShifted` binds a fresh

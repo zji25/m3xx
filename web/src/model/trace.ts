@@ -14,6 +14,8 @@ export interface Round {
   round: number
   announcement: Announcement | null
   public_set: string[]
+  // every agent has a posterior at ω* and they are all equal
+  agreed: boolean
   // one vector per agent, at the true world (one coordinate per fⱼ); empty for
   // an agent with no posterior there (Rᵢ(ω*) ∩ Sₜ empty)
   posteriors: Q[][]
@@ -57,7 +59,6 @@ export interface FrameInfo {
 
 export interface Trace {
   rounds: Round[]
-  agreed: boolean
   frames: FrameInfo[] // one per agent
 }
 
