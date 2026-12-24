@@ -1,5 +1,6 @@
 //! general-K layer: accessibility relations Rᵢ beneath the partitions. S5 stays
-//! the classical core; off S5 agreement is not guaranteed and is re-checked
+//! the classical core; agreement is guaranteed on S4 and S5, and checked on
+//! other frames
 
 use m3xx_engine::{
     apply, run, Engine, Flow, FrameClass, Model, ModelError, ModelInput, Round, Shift, StateInput, Q,
@@ -188,7 +189,7 @@ fn labels_k_when_reflexive_and_symmetric_but_intransitive() {
     assert!(!frame.transitive && !frame.euclidean);
 }
 
-// off S5 the guarantees fail, and the run says so
+// without reflexivity or transitivity agreement can fail, and the run says so
 
 /// agent 1 only ever considers world 1 possible, so it is stuck on f(1) = 1
 /// while agent 0 sees {1,2} and says 1/2: nothing is ever ruled out and the
@@ -314,6 +315,47 @@ fn an_s4_speaker_learns_from_its_own_announcement() {
     assert_eq!(own.info_cells[1], labels(&["1"]));
     assert_eq!(show(&own.posteriors[1]), ["1"]);
     assert!(trace.agreed);
+}
+
+const LASTING_BLIND_SPOT: &str = r#"{
+    "worlds": ["1","2","3","4","5"],
+    "prior": ["1/5","1/5","1/5","1/5","1/5"],
+    "partitions": [[["1","4"],["2","3"],["5"]], []],
+    "relations": [null, [
+        ["1","1"],["1","2"],["1","3"],["1","4"],["1","5"],
+        ["2","1"],["2","2"],["2","3"],["2","4"],["2","5"],
+        ["3","3"],["3","4"],
+        ["4","3"],["4","4"],
+        ["5","1"],["5","2"],["5","3"],["5","4"],["5","5"]
+    ]],
+    "target": [["1"],["0"],["1"],["0"],["0"]],
+    "true_world": "1"
+}"#;
+
+#[test]
+fn an_s4_agent_agrees_while_its_cells_still_overlap() {
+    let input = model(LASTING_BLIND_SPOT);
+    assert_eq!(classes(&input), vec![FrameClass::S5, FrameClass::S4]);
+    let trace = run(&input).unwrap();
+
+    let r0 = &trace.rounds[0];
+    assert_eq!(show(&r0.posteriors[0]), ["1/2"]);
+    assert_eq!(show(&r0.posteriors[1]), ["2/5"]);
+
+    let last = trace.rounds.last().unwrap();
+    assert!(last.stable);
+    assert!(trace.agreed);
+    assert_eq!(last.public_set, labels(&["1", "2", "3", "4"]));
+    assert_eq!(last.info_cells[1], labels(&["1", "2", "3", "4"]));
+    for q in &last.world_posteriors[1][..4] {
+        assert_eq!(show(q.as_ref().unwrap()), ["1/2"]);
+    }
+
+    let at_3 = run(&model_with_true(&input, "3")).unwrap();
+    let last = at_3.rounds.last().unwrap();
+    assert_eq!(last.public_set, labels(&["1", "2", "3", "4"]));
+    assert_eq!(last.info_cells[1], labels(&["3", "4"]));
+    assert!(at_3.agreed);
 }
 
 #[test]

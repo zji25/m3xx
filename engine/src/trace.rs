@@ -18,8 +18,9 @@ pub struct Trace {
 }
 
 /// an agent's relation Rᵢ, its properties and the class they name. in json the
-/// properties sit beside `class`. off S5 the papers' guarantees (agreement, gp
-/// convergence) are not assumed, so a run is re-checked through `agreed`
+/// properties sit beside `class`. a run is guaranteed to end in agreement when
+/// every Rᵢ is reflexive and transitive (S4 or S5). on other frames it may
+/// not, which `agreed` tells
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FrameInfo {
     pub class: FrameClass,

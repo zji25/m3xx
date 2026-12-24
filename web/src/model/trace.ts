@@ -44,7 +44,7 @@ export type FrameClass = 'S5' | 'S4' | 'KD45' | 'K'
 
 // an agent's relation Rᵢ: its properties and the relation itself, Rᵢ(ω) per
 // world in model order. a partition is S5 and its successor sets are its
-// cells; off S5 agreement is not guaranteed
+// cells. agreement is guaranteed when every agent is S4 or S5
 export interface FrameInfo {
   class: FrameClass
   reflexive: boolean

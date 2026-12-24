@@ -69,7 +69,8 @@ export const EXAMPLE_CROSSCUTTING = def({
 
 // posteriors start unequal (1/2 and 2/3) and not common knowledge, so static
 // theorem gives nothing on its own; agreement is only reached by iterating
-// announcements.
+// announcements
+//
 // each announcement conditions the agents to shrink public set Sₜ, so agent
 // 1's posterior moves although its partition never changes, until both settle
 // at 1/2
@@ -200,10 +201,11 @@ export const EXAMPLE_SIGNED = def({
 
 // an exponential-decay score: f halves from world to world, 1, 1/2, 1/4, …,
 // 1/256, so every value is distinct and all sit in [0, 1] — the announced
-// number is an expected level, not the probability of an event. the agreed
-// value is the level averaged over the worlds shared information leaves open,
-// not the true world's own (the agents agree at 7/12 on {1, 2, 3}, though
-// ω* = 1 scores f = 1)
+// number is an expected level, not the probability of an event
+//
+// the agreed value is the level averaged over the worlds shared information
+// leaves open, not the true world's own (the agents agree at 7/12 on
+// {1, 2, 3}, though ω* = 1 scores f = 1)
 export const EXAMPLE_EXPONENTIAL = def({
   worlds: ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
   prior: ['1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9'],
@@ -217,10 +219,12 @@ export const EXAMPLE_EXPONENTIAL = def({
 
 // a vector target with two graded safety coordinates f = (f₁, f₂), both in
 // [0, 1]: two questions about the same worlds converging together, coupled
-// through one shared Sₜ. overlapping-window partitions over nine worlds with
-// ω* = 5 keep the three agents genuinely spread for two rounds — Sₜ shrinks
-// 9 → {4, 5, 6} → {4, 5} → {5} — before both coordinates reach Aumann's equal
-// posteriors at once, settling at ⟨1/2, 1/2⟩
+// through one shared Sₜ
+//
+// overlapping-window partitions over nine worlds with ω* = 5 keep the three
+// agents genuinely spread for two rounds — Sₜ shrinks 9 → {4, 5, 6} → {4, 5}
+// → {5} — before both coordinates reach Aumann's equal posteriors at once,
+// settling at ⟨1/2, 1/2⟩
 export const EXAMPLE_VECTOR = def({
   worlds: ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
   prior: ['1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9'],
@@ -237,7 +241,8 @@ export const EXAMPLE_VECTOR = def({
 })
 
 // a three-coordinate target f = (f₁, f₂, f₃): two graded safety scores in
-// [0, 1] and an event indicator f₃ = 1_A, the three questions sharing one Sₜ.
+// [0, 1] and an event indicator f₃ = 1_A, the three questions sharing one Sₜ
+//
 // the same nine worlds, overlapping windows and ω* = 5 as example m, so the
 // agents stay spread as Sₜ shrinks 9 → {4, 5, 6} → {4, 5} → {5}, converging
 // together to ⟨1/2, 1/2, 0⟩
@@ -278,9 +283,11 @@ export const EXAMPLE_VECTOR_FOUR = def({
 
 // off S5, a stubborn believer (KD45): agent 2's relation R₂ (the accessibility
 // relation beneath a partition) sends both worlds only to world 1, so it holds
-// f(1) = 1 whatever the truth. it is right at ω* = 1, but it would say the same
-// at 2, so its word tells agent 1 nothing and agent 1 stays at 1/2: persistent
-// disagreement, which S5 forbids
+// f(1) = 1 whatever the truth
+//
+// it is right at ω* = 1, but it would say the same at 2, so its word tells
+// agent 1 nothing and agent 1 stays at 1/2: persistent disagreement, which S5
+// forbids
 export const EXAMPLE_PERSISTENT_DISAGREEMENT = def({
   worlds: ['1', '2'],
   prior: ['1/2', '1/2'],
@@ -290,12 +297,14 @@ export const EXAMPLE_PERSISTENT_DISAGREEMENT = def({
   true_world: '1',
 })
 
-// off S5, a blind spot (S4): an alarm rings at 2 and 3. agent 2 knows it when
-// it rings, but at ω* = 1 fails to notice the silence and holds all three
-// worlds possible. both agents start at 2/3, yet it isn't settled: agent 2
-// would say 1/2 had the alarm rung, so its own 2/3 reveals the silence, to
-// itself too, and both move to 1. on a partition a speaker never learns from
-// its own words
+// off S5, a blind spot (S4): at 2 and 3 agent 2 knows the world isn't 1. at
+// ω* = 1 it doesn't, and fails to notice, so it holds all three possible
+//
+// both agents start at 2/3, yet it isn't settled: at 2 or 3 agent 2 would say
+// 1/2, so its own 2/3 reveals world 1, to itself too, and both posteriors
+// become 1
+//
+// on a partition a speaker never learns from its own words
 export const EXAMPLE_BLIND_SPOT = def({
   worlds: ['1', '2', '3'],
   prior: ['1/3', '1/3', '1/3'],
@@ -308,11 +317,38 @@ export const EXAMPLE_BLIND_SPOT = def({
   true_world: '1',
 })
 
-// off S5, tacit knowledge (K): the blind spot with one link cut, 1 → 3. what
-// agent 2 knows is still true, but R₂ is no longer transitive: at ω* = 1 it
-// rules out 3 without knowing that it does. now it says 1/2 at every world, so
-// its word reveals nothing and the two stay at 2/3 and 1/2: true knowledge
-// alone does not force agreement
+// off S5, a lasting blind spot (S4): at 3 and 4 agent 2 knows the world is 3
+// or 4. at ω* = 1 it doesn't, and again fails to notice
+//
+// once agent 1's word rules out 5, agent 2 says 1/2 at every world left, so
+// its word gives nothing away
+//
+// the two still agree, at 1/2: S4 guarantees the agreement, not that the blind
+// spot goes away
+export const EXAMPLE_LASTING_BLIND_SPOT = def({
+  worlds: ['1', '2', '3', '4', '5'],
+  prior: ['1/5', '1/5', '1/5', '1/5', '1/5'],
+  partitions: [[['1', '4'], ['2', '3'], ['5']], []],
+  relations: [
+    null,
+    [
+      ['1', '1'], ['1', '2'], ['1', '3'], ['1', '4'], ['1', '5'],
+      ['2', '1'], ['2', '2'], ['2', '3'], ['2', '4'], ['2', '5'],
+      ['3', '3'], ['3', '4'],
+      ['4', '3'], ['4', '4'],
+      ['5', '1'], ['5', '2'], ['5', '3'], ['5', '4'], ['5', '5'],
+    ],
+  ],
+  f: [indicator(['1', '3'])],
+  true_world: '1',
+})
+
+// off S5, tacit knowledge (K): the first blind spot with one link cut, 1 → 3.
+// what agent 2 knows is still true, but R₂ is no longer transitive: at ω* = 1
+// it rules out 3 without knowing that it does
+//
+// again its word reveals nothing, 1/2 at every world, but now the two stay
+// apart, at 2/3 and 1/2: true knowledge alone does not force agreement
 export const EXAMPLE_TACIT_KNOWLEDGE = def({
   worlds: ['1', '2', '3'],
   prior: ['1/3', '1/3', '1/3'],
@@ -326,10 +362,11 @@ export const EXAMPLE_TACIT_KNOWLEDGE = def({
 })
 
 // off S5, confidently wrong (KD45): agent 2 believes {2, 3} whatever the truth,
-// which matches agent 1's cell everywhere but at ω* = 1. there agent 1's word
-// rules out all that agent 2 held possible. announcements only remove worlds,
-// so agent 2 can't take the truth up instead: it has no posterior and falls
-// silent
+// which matches agent 1's cell everywhere but at ω* = 1
+//
+// there agent 1's word rules out all that agent 2 held possible. announcements
+// only remove worlds, so agent 2 can't take the truth up instead: it has no
+// posterior and falls silent
 export const EXAMPLE_REFUTED_BELIEF = def({
   worlds: ['1', '2', '3'],
   prior: ['1/3', '1/3', '1/3'],
@@ -345,9 +382,13 @@ export const EXAMPLE_REFUTED_BELIEF = def({
 // off S5: two broken frames. agent 1's relation is the one-way belief chain
 // 1 → 2 → 3 — each world sees only the next, no world sees itself, 3 is a dead
 // end (frame class K). agent 2's relation is a KD45 cluster: every world points
-// into the closed set {2, 3}. no agent is a partition, so the meet is the
-// directed forward cone, not a partition. at ω* = 1 neither considers the truth
-// possible: agent 1's first word leaves only world 1, and both fall silent
+// into the closed set {2, 3}
+//
+// no agent is a partition, so the meet is the directed forward cone, not a
+// partition
+//
+// at ω* = 1 neither considers the truth possible: agent 1's first word leaves
+// only world 1, and both fall silent
 export const EXAMPLE_BELIEF_CHAIN = def({
   worlds: ['1', '2', '3'],
   prior: ['1/3', '1/3', '1/3'],
@@ -385,6 +426,7 @@ const PRESETS: ExampleDef[] = [
   EXAMPLE_VECTOR_FOUR,
   EXAMPLE_PERSISTENT_DISAGREEMENT,
   EXAMPLE_BLIND_SPOT,
+  EXAMPLE_LASTING_BLIND_SPOT,
   EXAMPLE_TACIT_KNOWLEDGE,
   EXAMPLE_REFUTED_BELIEF,
   EXAMPLE_BELIEF_CHAIN,

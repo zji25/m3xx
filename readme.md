@@ -10,7 +10,8 @@ related sources:
 2. [Geanakoplos and Polemarchakis, We Can't Disagree Forever (1982)](https://www.polemarchakis.org/a16-cdf.pdf): announcing and revising in turns reaches agreement
 3. Katsuno and Mendelzon, On the Difference between Updating a Knowledge Base and Revising It (1991): which "ground shifts" keep what the agents learned and which reset it
 4. Winslett, Reasoning about Action Using a Possible Models Approach (1988): when the worlds change, mass moves as little as possible, only to or from the nearest counterpart
-5. Karni and Vierø, "Reverse Bayesianism": A Choice-Based Theory of Growing Awareness (2013): a new world preserves the ratios between the existing ones
+5. [Samet, Ignoring Ignorance and Agreeing to Disagree (1990)](https://www.tau.ac.il/~samet/papers/ignoring.pdf): Aumann's theorem holds without partitions, for information that is reflexive and transitive
+6. Karni and Vierø, "Reverse Bayesianism": A Choice-Based Theory of Growing Awareness (2013): a new world preserves the ratios between the existing ones
 
 ## formal model
 
@@ -141,10 +142,15 @@ Mₜ(ω) is ω's forward cone under it
   - at another world it mismatches i's announced value and is ruled out; 
   - at ω* itself i has nothing to announce and stays silent (an empty announcement that removes nothing)
 
-*only S5 guarantees Aumann's agreement and GP's convergence.* relaxing one frame property drops an axiom and kills one guarantee  
-- without reflexivity knowledge can be false 
-- without transitivity or euclideanness the speaker need not know its own posterior, so the announcement is god-reported. 
-  Aumann agreement and GP convergence are no longer guaranteed, so each segment is re-checked to still end in agreement
+*every run settles, on any frame. it is guaranteed to settle in agreement when every Rᵢ is reflexive and transitive (so S4 or S5).* this is sufficient, not necessary: other frames may still agree, so each run is checked for it
+
+why S4 is enough: group the worlds of a stable Sₜ that see each other under Rᵢ into clusters. a cell Rᵢ(ω) ∩ Sₜ is ω's cluster plus every cluster it sees, and i's posterior is the same cᵢ on every cell. a cluster that sees no other is a whole cell, so it averages to cᵢ. working back from those, so does every cluster, hence all of Sₜ: cᵢ = E[f | Sₜ], the same for every agent. over M(ω) instead of Sₜ, the same argument gives Aumann's theorem
+
+agreement can fail when either property is missing:
+- without reflexivity knowledge can be false
+- without transitivity an agent need not know what it knows
+
+without transitivity or euclideanness the speaker need not know its own posterior, so the announcement is god-reported: it is the true qᵢ,ₜ(ω*), not what i thinks it is
 
 each Rᵢ is a directed graph on Ω — a Kripke frame
 
