@@ -18,7 +18,6 @@ import {
   type Round,
 } from '../../model/trace'
 import { logDetailSize, panelBox, panelPad, struck } from '../../theme/styles'
-import { ownedBy, povOf, type Pov } from '../../lens/pov'
 import { Reserve } from '../../lens/Reserve'
 import { Posterior } from '../../ui/Posterior'
 import { logColumns, logHeadHeight, setColumn } from './columns'
@@ -87,9 +86,9 @@ function StateRow(props: {
   worlds: string[]
   coords: CoordProfile[]
   coord: number
-  pov: Pov
+  focus: number | null
 }) {
-  const { round, now, worlds, coords, coord, pov } = props
+  const { round, now, worlds, coords, coord, focus } = props
   const numAgents = round.posteriors.length
   return (
     <div
@@ -104,7 +103,7 @@ function StateRow(props: {
     >
       {round.posteriors.map((q, j) => (
         <div key={j} style={cell(j + 1, 1)}>
-          <Reserve pov={pov} seenBy={ownedBy(j)}>
+          <Reserve focus={focus} owner={j}>
             <Posterior value={q} coords={coords} selected={coord} />
           </Reserve>
         </div>
@@ -173,9 +172,9 @@ function RoundRow(props: {
   prev: Round
   worlds: string[]
   coords: CoordProfile[]
-  pov: Pov
+  focus: number | null
 }) {
-  const { round, announcement, prev, worlds, coords, pov } = props
+  const { round, announcement, prev, worlds, coords, focus } = props
   const speaker = announcement.agent
   const numAgents = round.posteriors.length
   return (
@@ -188,7 +187,7 @@ function RoundRow(props: {
           if (sameVector(before, q)) return null
           return (
             <div key={j} style={{ ...cell(j + 1, 1), ...tiny, alignSelf: 'end', marginBottom: '2px' }}>
-              <Reserve pov={pov} seenBy={ownedBy(j)}>
+              <Reserve focus={focus} owner={j}>
                 <Posterior value={before} coords={coords} />
                 {/* a vector f is too wide for old and new on one line */}
                 {coords.length > 1 ? <br /> : ' '}→ <Posterior value={q} coords={coords} />
@@ -225,15 +224,15 @@ function SegmentLog(props: {
   current: boolean
   coordDecls: CoordDecl[]
   coord: number
-  pov: Pov
+  focus: number | null
 }) {
-  const { segment, previous, lastRound, current, coordDecls, coord, pov } = props
+  const { segment, previous, lastRound, current, coordDecls, coord, focus } = props
   const { model, rounds, shifts } = segment
   const { worlds } = model
   const targetProfile = buildTargetProfile(model, coordDecls)
   const { coords } = targetProfile
   const outcome = outcomeAt(segment, lastRound)
-  const state = { worlds, coords, coord, pov }
+  const state = { worlds, coords, coord, focus }
   // a ground shift can reshape f (a drop or add changes its event A or value
   // set); a reprice leaves it as it was. the divider names f only when it
   // changed
@@ -267,7 +266,7 @@ function SegmentLog(props: {
                 prev={rounds[i]}
                 worlds={worlds}
                 coords={coords}
-                pov={pov}
+                focus={focus}
               />
             ),
         )
@@ -312,7 +311,6 @@ export function Conversation(props: {
   focus: number | null
 }) {
   const { segments, segmentIndex, currentIndex, coords, coord, focus } = props
-  const pov = povOf(focus)
 
   return (
     <div style={{ ...panelBox, padding: `0 ${panelPad}px` }}>
@@ -327,7 +325,7 @@ export function Conversation(props: {
             current={i === segmentIndex}
             coordDecls={coords}
             coord={coord}
-            pov={pov}
+            focus={focus}
           />
         ))
         .reverse()}

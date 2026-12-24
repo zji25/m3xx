@@ -1,7 +1,6 @@
 import { ink, inkMuted } from '../../theme/colors'
 import { AXIOMS } from '../../model/frame'
 import type { FrameInfo } from '../../model/trace'
-import { ownedBy, povOf } from '../../lens/pov'
 import { FONT, agentColumns, tableLead } from '../../theme/styles'
 import { Reserve } from '../../lens/Reserve'
 
@@ -10,7 +9,6 @@ import { Reserve } from '../../lens/Reserve'
 // above name its columns
 export function AxiomMatrix(props: { frames: FrameInfo[]; focus: number | null }) {
   const { frames, focus } = props
-  const pov = povOf(focus)
   // an axiom's name dims when no agent in view holds it
   const inView = focus === null ? frames : [frames[focus]]
 
@@ -27,7 +25,7 @@ export function AxiomMatrix(props: { frames: FrameInfo[]; focus: number | null }
       }}
     >
       {frames.map((frame, a) => (
-        <Reserve key={a} pov={pov} seenBy={ownedBy(a)}>
+        <Reserve key={a} focus={focus} owner={a}>
           <div
             role="img"
             aria-label={`agent ${a + 1}: ${frame.class}`}
@@ -41,7 +39,7 @@ export function AxiomMatrix(props: { frames: FrameInfo[]; focus: number | null }
       {AXIOMS.map(({ property, letter, reads }) => (
         <div key={property} style={{ display: 'contents' }}>
           {frames.map((frame, a) => (
-            <Reserve key={a} pov={pov} seenBy={ownedBy(a)}>
+            <Reserve key={a} focus={focus} owner={a}>
               <div
                 role="img"
                 aria-label={`agent ${a + 1}: ${property} ${frame[property] ? 'held' : 'dropped'}`}

@@ -4,7 +4,6 @@ import { Link } from 'wouter'
 import type { ModelInput } from '../model/model'
 import { buildTargetProfile, targetSummary, type CoordDecl } from '../model/target'
 import { line } from '../theme/colors'
-import { povOf } from '../lens/pov'
 import { FONT } from '../theme/styles'
 
 export const topBarPad = 4
@@ -23,7 +22,7 @@ export function TopBar(props: {
   const target = model && coords ? targetSummary(buildTargetProfile(model, coords)) : null
   // f is the act, common knowledge, so a focused agent still reads it; ω* it
   // does not know, so it drops under focus
-  const knowsTrueWorld = povOf(focus).kind === 'god'
+  const knowsTrueWorld = focus === null
 
   // f's signature with ω* beside it
   const summary =

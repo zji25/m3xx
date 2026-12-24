@@ -4,7 +4,6 @@ import { coordLabel, type TargetProfile } from '../../model/target'
 import type { Round } from '../../model/trace'
 import type { RoundAxis } from '../../runState'
 import { FONT, placeholderStyle, tableLead } from '../../theme/styles'
-import { agentsSeenBy, povOf } from '../../lens/pov'
 import { TargetTable } from '../../ui/TargetTable'
 import { CellList } from './CellList'
 import { ConvergenceFunnel } from './convergence/ConvergenceFunnel'
@@ -36,7 +35,7 @@ export function RunControls(props: {
   const { model, frames } = segment
   const { coords } = targetProfile
   const round = rounds[roundIndex]
-  const drawnAgents = agentsSeenBy(povOf(focus), frames.length)
+  const drawnAgents = focus === null ? frames.map((_, a) => a) : [focus]
 
   return (
     <div
