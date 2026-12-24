@@ -181,6 +181,10 @@ temporal logic is a language for talking about whole runs. knowledge compares wo
 
 combined, they ask what a single round can't show: K₁ F K₂ A reads "agent 1 knows that agent 2 will find out A". answering it takes more than the run at ω*, since agent 1 also considers other worlds possible, and there the announcements could have gone differently
 
+so beside the run at ω* the engine computes the *tree of runs*: every world of S₀ gets the run that would happen if it were true, under the same speaker order, and worlds share a node for as long as their announcements match. the node of ω at round t is the Sₜ of its run, so an announcement carries information exactly where a node splits. the branches are what the agents can't tell apart, not an open future: only the path of ω* happens
+
+when every Rᵢ is reflexive there is always a tree. without that, an agent can be silent at some worlds of a node and speak at others. silence rules nothing out, so the runs no longer split into nodes, and there is no tree
+
 what this language says about the runs above:
 - *equal is not yet agreed.* posteriors can be equal, come apart after the next announcement and meet again on another value. equality lasts once it is common knowledge
 - *common knowledge makes posteriors final.* once every agent's posterior is constant on Mₜ(ω*), no later announcement changes any of them, on any frame: none can remove a world of Mₜ(ω*), and every cell met there lies inside it. this can come before the run is stable

@@ -3,16 +3,20 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::engine::{self, RawAnnouncement, Step};
+use crate::engine::{self, RawAnnouncement, State, Step};
 use crate::frame::{Frame, FrameClass};
 use crate::model::Model;
 use crate::ratio::Q;
+use crate::tree::{tree_of_runs, Tree};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Trace {
     pub rounds: Vec<Round>,
     /// one per agent, in agent order
     pub frames: Vec<FrameInfo>,
+    /// the runs of every world of this run's S₀, under the same speaker order.
+    /// null when they form no tree
+    pub tree: Option<Tree>,
 }
 
 /// an agent's relation Rᵢ, its properties and the class they name. in json the
@@ -173,9 +177,14 @@ pub fn build_round(model: &Model, step: &Step) -> Round {
     }
 }
 
-pub fn build_trace(model: &Model, steps: &[Step]) -> Trace {
+/// the run from `start` = S₀ under round robin, beginning with `first_speaker`
+pub fn build_trace(model: &Model, start: &State, first_speaker: usize) -> Trace {
     Trace {
-        rounds: steps.iter().map(|step| build_round(model, step)).collect(),
+        rounds: engine::run_to_end(model, start, first_speaker)
+            .iter()
+            .map(|step| build_round(model, step))
+            .collect(),
         frames: frames(model),
+        tree: tree_of_runs(model, start, first_speaker),
     }
 }

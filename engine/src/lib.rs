@@ -9,6 +9,7 @@ pub mod ratio;
 pub mod session;
 pub mod shift;
 pub mod trace;
+pub mod tree;
 
 #[cfg(target_arch = "wasm32")]
 mod wasm;
@@ -21,6 +22,7 @@ pub use ratio::Q;
 pub use session::{Engine, StateInput};
 pub use shift::{apply, carry, Flow, Shift};
 pub use trace::{Announcement, FrameInfo, Round, Trace};
+pub use tree::{Level, Node, Tree};
 
 /// validates the model, runs the dynamics to the end, and returns the full
 /// trace

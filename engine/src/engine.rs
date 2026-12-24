@@ -353,14 +353,12 @@ pub fn run_from(model: &Model, start: &State, first_speaker: usize) -> Vec<Step>
     }
 }
 
-/// the full history: round 0 on S₀ = Ω, then round robin with agent 0 speaking
-/// first
-pub fn run_to_end(model: &Model) -> Vec<Step> {
-    let start = initial_state(model);
+/// the full history: `start` as round 0, then the steps of `run_from`
+pub fn run_to_end(model: &Model, start: &State, first_speaker: usize) -> Vec<Step> {
     let mut steps = vec![Step {
         state: start.clone(),
         announcement: None,
     }];
-    steps.extend(run_from(model, &start, 0));
+    steps.extend(run_from(model, start, first_speaker));
     steps
 }

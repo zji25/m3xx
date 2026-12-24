@@ -51,7 +51,7 @@ impl Engine {
 
     /// default mode: the whole round-robin run from round 0
     pub fn run(&self) -> Trace {
-        trace::build_trace(&self.model, &engine::run_to_end(&self.model))
+        trace::build_trace(&self.model, &engine::initial_state(&self.model), 0)
     }
 
     pub fn initial(&self) -> Round {
@@ -113,13 +113,8 @@ impl Engine {
             round: 0,
             public_set,
         };
-        let start_state = engine.state(&start)?;
-        let mut steps = vec![Step {
-            state: start_state.clone(),
-            announcement: None,
-        }];
-        steps.extend(engine::run_from(&engine.model, &start_state, 0));
-        Ok((model, trace::build_trace(&engine.model, &steps)))
+        let trace = trace::build_trace(&engine.model, &engine.state(&start)?, 0);
+        Ok((model, trace))
     }
 
     fn check_agent(&self, agent: usize) -> Result<(), StepError> {

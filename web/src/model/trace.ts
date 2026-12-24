@@ -59,9 +59,31 @@ export interface FrameInfo {
   successors: string[][]
 }
 
+// the worlds whose runs have had the same announcements so far
+export interface TreeNode {
+  worlds: string[]
+  // index into the level before, null at round 0
+  parent: number | null
+  // announced on the way here; empty when the speaker is silent, and at round 0
+  value: Q[]
+}
+
+export interface TreeLevel {
+  speaker: number | null // null at round 0
+  nodes: TreeNode[]
+}
+
+// every world's run, not only the one at ω*
+export interface Tree {
+  levels: TreeLevel[] // one per round
+  // per node of the last level, each agent's final posterior
+  settled: Q[][][]
+}
+
 export interface Trace {
   rounds: Round[]
   frames: FrameInfo[] // one per agent
+  tree: Tree | null  // null when silence keeps the runs from forming a tree
 }
 
 // the slice of a round needed to resume from it
