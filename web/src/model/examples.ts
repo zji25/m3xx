@@ -111,6 +111,20 @@ export const EXAMPLE_COMMON_KNOWLEDGE = def({
   true_world: '1',
 })
 
+// equal is not yet agreed: the same model at ω* = 2, where both start at 1/2.
+// that is not common knowledge, and agent 1's word breaks it: agent 2 moves to
+// 0, then agent 1 follows, and this time the equality lasts
+export const EXAMPLE_FRAGILE_EQUALITY = def({
+  worlds: ['1', '2', '3', '4', '5', '6'],
+  prior: ['1/6', '1/6', '1/6', '1/6', '1/6', '1/6'],
+  partitions: [
+    [['1', '2'], ['3', '4'], ['5', '6']],
+    [['1'], ['2', '3'], ['4', '5'], ['6']],
+  ],
+  f: [indicator(['1', '3', '4', '5'])],
+  true_world: '2',
+})
+
 // a third agent with a trivial partition: no private information, so it learns
 // only from what the others announce
 export const EXAMPLE_TRIVIAL_AGENT = def({
@@ -243,9 +257,9 @@ export const EXAMPLE_VECTOR = def({
 // a three-coordinate target f = (f₁, f₂, f₃): two graded safety scores in
 // [0, 1] and an event indicator f₃ = 1_A, the three questions sharing one Sₜ
 //
-// the same nine worlds, overlapping windows and ω* = 5 as example m, so the
-// agents stay spread as Sₜ shrinks 9 → {4, 5, 6} → {4, 5} → {5}, converging
-// together to ⟨1/2, 1/2, 0⟩
+// the same nine worlds, overlapping windows and ω* = 5 as EXAMPLE_VECTOR, so
+// the agents stay spread as Sₜ shrinks 9 → {4, 5, 6} → {4, 5} → {5},
+// converging together to ⟨1/2, 1/2, 0⟩
 export const EXAMPLE_VECTOR_THREE = def({
   worlds: ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
   prior: ['1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9', '1/9'],
@@ -414,6 +428,7 @@ const PRESETS: ExampleDef[] = [
   EXAMPLE_ITERATED,
   EXAMPLE_LONG_RUN,
   EXAMPLE_COMMON_KNOWLEDGE,
+  EXAMPLE_FRAGILE_EQUALITY,
   EXAMPLE_TRIVIAL_AGENT,
   EXAMPLE_IRREGULAR,
   EXAMPLE_FOUR_AGENTS,

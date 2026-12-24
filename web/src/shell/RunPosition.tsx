@@ -1,6 +1,6 @@
 import { ink, inkDim, line } from '../theme/colors'
 import { KEY, useArrowKeys } from '../lib/useKeys'
-import { outcomeAt, type Segment } from '../model/shift'
+import { fragileEqualityAt, outcomeAt, type Segment } from '../model/shift'
 import type { CoordProfile } from '../model/target'
 import { formatVector } from '../model/trace'
 import { FONT } from '../theme/styles'
@@ -22,20 +22,25 @@ const Divider = () => (
 )
 
 // where the run stands, the same on every stage: the segment once a ground
-// shift has made a second one, the round and, at a stable end, the outcome. an
-// outcome too long for the bar is cut, never wrapped
+// shift has made a second one, the round and, at a stable end, the outcome.
+// before that, the place of the outcome says when the posteriors only happen to
+// be equal. a text too long for the bar is cut, never wrapped
 export function RunPosition(props: {
   segments: Segment[]
   seg: number
   round: number
   coords: CoordProfile[]
+  focus: number | null
   // moves along the rounds of every segment; null where the round is fixed
   onStep: ((delta: number) => void) | null
 }) {
-  const { segments, seg, round, coords, onStep } = props
+  const { segments, seg, round, coords, focus, onStep } = props
   const segment = segments[seg]
   const last = segment.rounds.length - 1
-  const outcome = outcomeAt(segment, round)
+  // a focused agent can't see that the others hold the same value, and saying
+  // so could give ω* away
+  const outcome =
+    outcomeAt(segment, round) ?? (focus === null ? fragileEqualityAt(segment, round) : null)
 
   useArrowKeys(onStep ? { onUp: () => onStep(1), onDown: () => onStep(-1) } : {})
 

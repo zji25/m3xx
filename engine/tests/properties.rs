@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use m3xx_engine::{run, Engine, ModelInput, Q, Round, StateInput};
+use m3xx_engine::{run, Engine, Flow, ModelInput, Q, Round, Shift, StateInput};
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use proptest::prelude::*;
@@ -57,6 +57,97 @@ fn model_strategy() -> impl Strategy<Value = ModelInput> {
         })
 }
 
+fn cell_of<'a>(input: &'a ModelInput, agent: usize, world: &String) -> &'a Vec<String> {
+    input.partitions[agent].iter().find(|cell| cell.contains(world)).unwrap()
+}
+
+fn without(worlds: &[String], dropped: &String) -> Vec<String> {
+    worlds.iter().filter(|w| *w != dropped).cloned().collect()
+}
+
+fn is_subset(a: &[String], b: &[String]) -> bool {
+    a.iter().all(|w| b.contains(w))
+}
+
+fn across(input: &ModelInput, shift: Shift) -> (Round, Round) {
+    let engine = Engine::new(input).unwrap();
+    let end = engine.run().rounds.pop().unwrap();
+    let (_, segment) = engine.resume_shifted(&end.public_set, &[shift]).unwrap();
+    (end, segment.rounds.into_iter().next().unwrap())
+}
+
+fn add_world(join: Vec<Option<String>>, arity: usize) -> Shift {
+    Shift::AddWorld {
+        label: "new".to_string(),
+        mass: "1/10".parse().unwrap(),
+        flow: Flow::Spread,
+        target: vec!["1".parse().unwrap(); arity],
+        join,
+    }
+}
+
+fn model_and_droppable() -> impl Strategy<Value = (ModelInput, String)> {
+    (model_strategy(), any::<prop::sample::Index>())
+        .prop_filter("needs a world besides the true one", |(input, _)| input.worlds.len() > 1)
+        .prop_map(|(input, index)| {
+            let others = without(&input.worlds, &input.true_world);
+            let dropped = index.get(&others).clone();
+            (input, dropped)
+        })
+}
+
+proptest! {
+    #[test]
+    fn a_spread_drop_keeps_what_was_known((input, dropped) in model_and_droppable()) {
+        let shift = Shift::DropWorld { label: dropped.clone(), flow: Flow::Spread, toward: None };
+        let (end, start) = across(&input, shift);
+        for (before, after) in end.info_cells.iter().zip(&start.info_cells) {
+            prop_assert_eq!(after, &without(before, &dropped));
+        }
+    }
+
+    #[test]
+    fn a_morph_drop_loses_knowledge_only_where_a_ruled_out_world_returns(
+        (input, dropped) in model_and_droppable(),
+    ) {
+        let shift = Shift::DropWorld { label: dropped, flow: Flow::Morph, toward: None };
+        let (end, start) = across(&input, shift);
+        for (agent, (before, after)) in end.info_cells.iter().zip(&start.info_cells).enumerate() {
+            let returns = cell_of(&input, agent, &input.true_world)
+                .iter()
+                .any(|w| start.public_set.contains(w) && !end.public_set.contains(w));
+            prop_assert_eq!(is_subset(after, before), !returns);
+        }
+    }
+
+    #[test]
+    fn a_reprice_leaves_each_agent_only_its_own_cell(input in model_strategy()) {
+        let prior = input.worlds.iter().cloned().zip(input.prior.iter().cloned()).collect();
+        let (_, start) = across(&input, Shift::Reprice { prior });
+        for (agent, after) in start.info_cells.iter().enumerate() {
+            let cell = cell_of(&input, agent, &input.true_world);
+            prop_assert_eq!(after.len(), cell.len());
+            prop_assert!(is_subset(after, cell));
+        }
+    }
+
+    #[test]
+    fn a_world_added_to_the_true_cell_is_lost_knowledge_for_everyone(input in model_strategy()) {
+        let join = vec![Some(input.true_world.clone()); input.partitions.len()];
+        let (end, start) = across(&input, add_world(join, input.target[0].len()));
+        for (before, after) in end.info_cells.iter().zip(&start.info_cells) {
+            prop_assert!(!is_subset(after, before));
+        }
+    }
+
+    #[test]
+    fn a_world_added_as_a_singleton_keeps_what_was_known(input in model_strategy()) {
+        let join = vec![None; input.partitions.len()];
+        let (end, start) = across(&input, add_world(join, input.target[0].len()));
+        prop_assert_eq!(end.info_cells, start.info_cells);
+    }
+}
+
 proptest! {
     #[test]
     fn public_set_never_grows(input in model_strategy()) {
@@ -86,6 +177,15 @@ proptest! {
     fn agents_agree_at_the_end(input in model_strategy()) {
         let trace = run(&input).unwrap();
         prop_assert!(trace.rounds.last().unwrap().agreed);
+    }
+
+    #[test]
+    fn commonly_known_posteriors_are_equal(input in model_strategy()) {
+        let trace = run(&input).unwrap();
+        for round in &trace.rounds {
+            prop_assert!(round.agreed || !round.posteriors_commonly_known);
+        }
+        prop_assert!(trace.rounds.last().unwrap().posteriors_commonly_known);
     }
 
     #[test]

@@ -620,6 +620,34 @@ fn morph_drop_resume_revives_and_still_agrees() {
     assert!(last.public_set.contains(&s("1")));
 }
 
+const CROSSED: &str = r#"{
+    "worlds": ["1","2","3","4"],
+    "prior": ["1/4","1/4","1/4","1/4"],
+    "partitions": [
+        [["1","2","3"],["4"]],
+        [["1","2","3","4"]]
+    ],
+    "target": [["0"],["0"],["1"],["1"]],
+    "true_world": "1"
+}"#;
+
+#[test]
+fn a_morph_drop_or_a_reprice_can_make_an_agent_forget() {
+    let engine = m3xx_engine::Engine::new(&model(CROSSED)).unwrap();
+    let end = engine.run().rounds.pop().unwrap();
+    assert_eq!(end.info_cells, vec![set(&["1", "2", "3"]), set(&["1", "2", "3"])]);
+    let start = |shift| {
+        let (_, segment) = engine.resume_shifted(&end.public_set, &[shift]).unwrap();
+        segment.rounds[0].info_cells.clone()
+    };
+    let drop = Shift::DropWorld { label: s("3"), flow: Flow::Morph, toward: None };
+    assert_eq!(start(drop), vec![set(&["1", "2"]), set(&["1", "2", "4"])]);
+    let reprice = Shift::Reprice {
+        prior: ["1", "2", "3", "4"].iter().map(|w| (s(w), q("1/4"))).collect(),
+    };
+    assert_eq!(start(reprice), vec![set(&["1", "2", "3"]), set(&["1", "2", "3", "4"])]);
+}
+
 #[test]
 fn carry_always_keeps_the_true_world() {
     // ω* is in a terminal Sₜ; every shift keeps it

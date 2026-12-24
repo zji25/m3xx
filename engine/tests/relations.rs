@@ -3,7 +3,8 @@
 //! other frames
 
 use m3xx_engine::{
-    apply, run, Engine, Flow, FrameClass, Model, ModelError, ModelInput, Shift, StateInput, Trace, Q,
+    apply, run, Engine, Flow, FrameClass, Model, ModelError, ModelInput, Round, Shift, StateInput,
+    Trace, Q,
 };
 
 fn model(json: &str) -> ModelInput {
@@ -84,6 +85,7 @@ fn an_equivalence_relation_runs_like_its_partition() {
         assert_eq!(a.announcement, b.announcement);
         assert_eq!(a.public_set, b.public_set);
         assert_eq!(a.agreed, b.agreed);
+        assert_eq!(a.posteriors_commonly_known, b.posteriors_commonly_known);
         assert_eq!(a.posteriors, b.posteriors);
         assert_eq!(a.world_posteriors, b.world_posteriors);
         assert_eq!(a.common_knowledge, b.common_knowledge);
@@ -315,6 +317,39 @@ fn an_s4_speaker_learns_from_its_own_announcement() {
     assert_eq!(own.info_cells[1], labels(&["1"]));
     assert_eq!(show(&own.posteriors[1]), ["1"]);
     assert!(trace.rounds.last().unwrap().agreed);
+}
+
+#[test]
+fn an_s4_run_can_start_equal_without_common_knowledge() {
+    let trace = run(&model(BLIND_SPOT)).unwrap();
+    let agreed: Vec<bool> = trace.rounds.iter().map(|r| r.agreed).collect();
+    assert_eq!(agreed, [true, true, true, true]);
+    let known: Vec<bool> = trace.rounds.iter().map(|r| r.posteriors_commonly_known).collect();
+    assert_eq!(known, [false, false, true, true]);
+}
+
+#[test]
+fn posteriors_can_be_common_knowledge_and_differ_off_s4() {
+    let trace = run(&model(STUCK)).unwrap();
+    for round in &trace.rounds {
+        assert!(round.posteriors_commonly_known);
+        assert!(!round.agreed);
+    }
+}
+
+#[test]
+fn having_no_posterior_counts_as_a_value() {
+    let silent_everywhere = one_agent_relation("[]");
+    let r0 = Engine::new(&silent_everywhere).unwrap().initial();
+    assert!(r0.posteriors_commonly_known);
+
+    let silent_at_3 = one_agent_relation(r#"[["1","2"],["2","3"]]"#);
+    let r0 = Engine::new(&silent_at_3).unwrap().initial();
+    assert_eq!(r0.common_knowledge, labels(&["1", "2", "3"]));
+    assert_eq!(show(r0.world_posteriors[0][0].as_ref().unwrap()), ["1"]);
+    assert_eq!(show(r0.world_posteriors[0][1].as_ref().unwrap()), ["1"]);
+    assert_eq!(r0.world_posteriors[0][2], None);
+    assert!(!r0.posteriors_commonly_known);
 }
 
 const LASTING_BLIND_SPOT: &str = r#"{
@@ -705,7 +740,7 @@ mod random {
             })
     }
 
-    fn s4_pairs(mut links: Vec<Vec<bool>>, labels: &[String]) -> Vec<(String, String)> {
+    fn s4_closure(mut links: Vec<Vec<bool>>) -> Vec<Vec<bool>> {
         let n = links.len();
         for w in 0..n {
             links[w][w] = true;
@@ -717,6 +752,11 @@ mod random {
                 }
             }
         }
+        links
+    }
+
+    fn pairs(links: Vec<Vec<bool>>, labels: &[String]) -> Vec<(String, String)> {
+        let n = links.len();
         (0..n)
             .flat_map(|a| (0..n).map(move |b| (a, b)))
             .filter(|&(a, b)| links[a][b])
@@ -724,29 +764,41 @@ mod random {
             .collect()
     }
 
-    fn s4_strategy() -> impl Strategy<Value = ModelInput> {
-        strategy().prop_flat_map(|input| {
+    fn two_relations(
+        close: fn(Vec<Vec<bool>>) -> Vec<Vec<bool>>,
+    ) -> impl Strategy<Value = ModelInput> {
+        strategy().prop_flat_map(move |input| {
             let n = input.worlds.len();
             let sparse = prop::collection::vec(
                 prop::collection::vec(prop::bool::weighted(0.25), n),
                 n,
             );
-            (Just(input), sparse.clone(), sparse).prop_map(|(input, a, b)| ModelInput {
+            (Just(input), sparse.clone(), sparse).prop_map(move |(input, a, b)| ModelInput {
                 partitions: vec![vec![], vec![]],
                 relations: vec![
-                    Some(s4_pairs(a, &input.worlds)),
-                    Some(s4_pairs(b, &input.worlds)),
+                    Some(pairs(close(a), &input.worlds)),
+                    Some(pairs(close(b), &input.worlds)),
                 ],
                 ..input
             })
         })
     }
 
+    fn walk(input: &ModelInput, speakers: &[usize]) -> Vec<Round> {
+        let engine = Engine::new(input).unwrap();
+        let mut rounds = vec![engine.initial()];
+        for &agent in speakers {
+            let state = StateInput::from(rounds.last().unwrap());
+            rounds.push(engine.step(&state, agent).unwrap());
+        }
+        rounds
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(2000))]
 
         #[test]
-        fn s4_relations_still_agree(input in s4_strategy()) {
+        fn s4_relations_still_agree(input in two_relations(s4_closure)) {
             let trace = run(&input).unwrap();
             for info in &trace.frames {
                 prop_assert!(info.frame.reflexive && info.frame.transitive);
@@ -754,6 +806,51 @@ mod random {
             prop_assert!(trace.rounds.last().unwrap().agreed);
             let last = trace.rounds.last().unwrap();
             prop_assert_eq!(&last.posteriors[0], &last.posteriors[1]);
+        }
+
+        #[test]
+        fn commonly_known_posteriors_are_equal_on_s4(input in two_relations(s4_closure)) {
+            for round in &run(&input).unwrap().rounds {
+                prop_assert!(round.agreed || !round.posteriors_commonly_known);
+            }
+        }
+
+        #[test]
+        fn commonly_known_posteriors_are_final(
+            input in two_relations(|links| links),
+            speakers in prop::collection::vec(0usize..2, 1..12),
+        ) {
+            for pair in walk(&input, &speakers).windows(2) {
+                if pair[0].posteriors_commonly_known {
+                    prop_assert!(pair[1].posteriors_commonly_known);
+                    prop_assert_eq!(&pair[0].posteriors, &pair[1].posteriors);
+                }
+            }
+        }
+
+        #[test]
+        fn a_stable_state_stays_stable(
+            input in two_relations(|links| links),
+            speakers in prop::collection::vec(0usize..2, 1..12),
+        ) {
+            for pair in walk(&input, &speakers).windows(2) {
+                if pair[0].stable {
+                    prop_assert!(pair[1].stable);
+                    prop_assert_eq!(&pair[0].public_set, &pair[1].public_set);
+                }
+            }
+        }
+
+        #[test]
+        fn facts_once_known_stay_known(
+            input in two_relations(|links| links),
+            speakers in prop::collection::vec(0usize..2, 1..12),
+        ) {
+            for pair in walk(&input, &speakers).windows(2) {
+                for (before, after) in pair[0].info_cells.iter().zip(&pair[1].info_cells) {
+                    prop_assert!(after.iter().all(|w| before.contains(w)));
+                }
+            }
         }
     }
 

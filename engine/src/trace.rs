@@ -54,6 +54,9 @@ pub struct Round {
     /// every agent has a posterior at ω* and they are all equal. an agent with
     /// no posterior cannot agree. a run's outcome is its last round's value
     pub agreed: bool,
+    /// the posteriors are common knowledge at ω*: every agent's is constant on
+    /// Mₜ(ω*)
+    pub posteriors_commonly_known: bool,
     /// per agent, its posterior at ω*. empty for an agent with none there
     pub posteriors: Vec<Vec<Q>>,
     /// per agent, its posterior on each of its cells, in partition order: null
@@ -117,11 +120,17 @@ pub fn build_round(model: &Model, step: &Step) -> Round {
                 .collect()
         })
         .collect();
+    let common_knowledge =
+        engine::common_knowledge_component(model, state, model.true_world);
     Round {
         round: state.round,
         announcement: step.announcement.as_ref().map(|a| announcement(model, a)),
         public_set: model.labels_of(&state.public_set),
         agreed: agreed(&posteriors),
+        posteriors_commonly_known: engine::posteriors_commonly_known(
+            &common_knowledge,
+            &world_posteriors,
+        ),
         posteriors,
         cell_posteriors: (0..model.num_agents())
             .map(|agent| {
@@ -140,11 +149,7 @@ pub fn build_round(model: &Model, step: &Step) -> Round {
                     .collect()
             })
             .collect(),
-        common_knowledge: model.labels_of(&engine::common_knowledge_component(
-            model,
-            state,
-            model.true_world,
-        )),
+        common_knowledge: model.labels_of(&common_knowledge),
         info_cells: (0..model.num_agents())
             .map(|agent| model.labels_of(&engine::info_cell(model, state, agent, model.true_world)))
             .collect(),

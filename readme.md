@@ -181,6 +181,13 @@ temporal logic is a language for talking about whole runs. knowledge compares wo
 
 combined, they ask what a single round can't show: K₁ F K₂ A reads "agent 1 knows that agent 2 will find out A". answering it takes more than the run at ω*, since agent 1 also considers other worlds possible, and there the announcements could have gone differently
 
+what this language says about the runs above:
+- *equal is not yet agreed.* posteriors can be equal, come apart after the next announcement and meet again on another value. equality lasts once it is common knowledge
+- *common knowledge makes posteriors final.* once every agent's posterior is constant on Mₜ(ω*), no later announcement changes any of them, on any frame: none can remove a world of Mₜ(ω*), and every cell met there lies inside it. this can come before the run is stable
+- *agents can know that they will agree, but not on what.* when every Rᵢ is S4 or S5 the run agrees whichever world is true, so everyone knows it from the start. which value can depend on the true world
+- *facts once known stay known, within a segment.* a fact is a statement about ω alone, and Rᵢ(ω*) ∩ Sₜ only shrinks. knowledge about knowledge can expire: "i knows that j doesn't know A" ends when j finds out
+- *a ground shift can make agents forget.* on partitions, a spread drop keeps every known fact, and so does adding a world as a singleton. a morph drop loses some when a ruled-out world returns to an agent's cell, a reprice when it brings such worlds back, and a world added to the cell of ω* is a new possibility for everyone
+
 ## architecture
 
 two sides across a json boundary: a pure rust engine (`engine/`) computes the dynamics and compiles to webassembly; a react app (`web/`) renders the trace and never recomputes the model.

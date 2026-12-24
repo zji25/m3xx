@@ -234,6 +234,28 @@ pub fn common_knowledge_component(
     component
 }
 
+/// whether the agents' posteriors are common knowledge at the world whose Mₜ(ω)
+/// is `component`: each agent's whole vector takes a single value on it, where
+/// having no posterior counts as a value of its own. `world_posteriors` holds
+/// one entry per agent, for the same state
+///
+/// this is the hypothesis of aumann's theorem, so where every Rᵢ is reflexive
+/// and transitive the agents' values are then equal. equal posteriors alone say
+/// less: they can come apart again. at ω* common knowledge makes them final on
+/// any frame, since no announcement can remove a world of Mₜ(ω*), and every
+/// Rᵢ(ω) ∩ Sₜ met there lies inside it. this can hold before the state is
+/// stable, while worlds outside Mₜ(ω*) can still be ruled out
+pub fn posteriors_commonly_known(
+    component: &BTreeSet<usize>,
+    world_posteriors: &[Vec<Option<Vec<BigRational>>>],
+) -> bool {
+    world_posteriors.iter().all(|posteriors| {
+        let mut values = component.iter().map(|&w| &posteriors[w]);
+        let first = values.next();
+        values.all(|value| Some(value) == first)
+    })
+}
+
 /// the knowledge regress of `agent` at `world`: the depth at which each world
 /// enters it, indexed by world. depth 1 is Rᵢ(ω) ∩ Sₜ, and depth k + 1 adds
 /// every agent's successors, within Sₜ, of each world at depth k. an event is

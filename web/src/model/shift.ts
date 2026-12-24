@@ -58,6 +58,14 @@ export function outcomeAt({ rounds }: Segment, round: number): Outcome | null {
   return { before: `no agreement: ${whose} beliefs are ruled out`, value: null, after: '' }
 }
 
+// equal posteriors that are not Aumann's agreement: nobody can count on them,
+// and they may still come apart. null when the round has none
+export function fragileEqualityAt({ rounds }: Segment, round: number): Outcome | null {
+  const { posteriors, agreed, posteriors_commonly_known } = rounds[round]
+  if (!agreed || posteriors_commonly_known) return null
+  return { before: 'equal at ', value: posteriors[0], after: ', but not common knowledge yet' }
+}
+
 // where the next ground shift can start, in words
 export function describeShiftPoint(segments: Segment[]): string {
   const last = segments.length - 1

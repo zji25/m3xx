@@ -16,6 +16,8 @@ export interface Round {
   public_set: string[]
   // every agent has a posterior at ω* and they are all equal
   agreed: boolean
+  // every agent's posterior is the same all over Mₜ(ω*)
+  posteriors_commonly_known: boolean
   // one vector per agent, at the true world (one coordinate per fⱼ); empty for
   // an agent with no posterior there (Rᵢ(ω*) ∩ Sₜ empty)
   posteriors: Q[][]

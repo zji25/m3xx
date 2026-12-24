@@ -261,6 +261,35 @@ fn split_announcement_cuts_common_knowledge_out_of_public_set() {
 }
 
 #[test]
+fn equal_posteriors_can_come_apart_until_they_are_common_knowledge() {
+    let trace = run(&ModelInput {
+        true_world: "2".to_string(),
+        ..model(SPLIT)
+    })
+    .unwrap();
+    assert_eq!(
+        posteriors(&trace),
+        vec![
+            labels(&["1/2", "1/2"]),
+            labels(&["1/2", "0"]),
+            labels(&["0", "0"]),
+            labels(&["0", "0"]),
+        ]
+    );
+    let agreed: Vec<bool> = trace.rounds.iter().map(|r| r.agreed).collect();
+    assert_eq!(agreed, [true, false, true, true]);
+    let known: Vec<bool> = trace.rounds.iter().map(|r| r.posteriors_commonly_known).collect();
+    assert_eq!(known, [false, false, true, true]);
+}
+
+#[test]
+fn posteriors_can_be_common_knowledge_before_the_run_is_stable() {
+    let trace = run(&model(SINGLE)).unwrap();
+    assert!(trace.rounds[0].posteriors_commonly_known);
+    assert!(!trace.rounds[0].stable);
+}
+
+#[test]
 fn split_knowledge_depths_walk_the_chain() {
     let trace = run(&model(SPLIT)).unwrap();
     let r0 = &trace.rounds[0];
