@@ -49,7 +49,8 @@ export function reachedAt(
 // view and the depth control). computed once per focus/depth so both stay in
 // step. only built when an agent is focused:
 //   - depths:        depth at which each world (in model-world order) enters
-//                    the regress, or null outside Mₜ. depth 1 is Ki
+//                    the regress, or null outside Mₜ. depth 1 is
+//                    the info cell
 //   - depthOf:       the same, keyed by world
 //   - maxDepth:      where the regress closes into Mₜ; any deeper k is the same
 //   - k:             the live lens depth, clamped to maxDepth

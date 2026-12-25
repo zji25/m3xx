@@ -2,14 +2,14 @@
 
 agents share a prior but have different information. they take turns announcing what they believe, learn from each other and revise. m3xx computes these runs and draws them: who knows what, what they know about each other, and whether they end in agreement
 
-the core is extended with vector targets, information that is not a partition, and shifts of the shared model between runs. where an extension loses a core guarantee, the model section says so
+the core is extended with vector targets, information that is not a partition, shifts of the shared model between runs, and a temporal logic for statements about whole runs. where an extension loses a core guarantee, the model section says so
 
 related sources:
 
 1. [Aumann, Agreeing to Disagree (1976)](https://ma.huji.ac.il/raumann/pdf/Agreeing%20to%20Disagree.pdf): if posteriors are common knowledge, they are equal
 2. [Geanakoplos and Polemarchakis, We Can't Disagree Forever (1982)](https://www.polemarchakis.org/a16-cdf.pdf): announcing and revising in turns reaches agreement
 3. Katsuno and Mendelzon, On the Difference between Updating a Knowledge Base and Revising It (1991): which "ground shifts" keep what the agents learned and which reset it
-4. Winslett, Reasoning about Action Using a Possible Models Approach (1988): when the worlds change, mass moves as little as possible, only to or from the nearest counterpart
+4. Winslett, Reasoning about Action Using a Possible Models Approach (1988): when the world changes, it changes as little as possible. m3xx adapts this to p in the morph flow: mass moves only between a world and its counterparts, by default the nearest
 5. [Samet, Ignoring Ignorance and Agreeing to Disagree (1990)](https://www.tau.ac.il/~samet/papers/ignoring.pdf): Aumann's theorem holds without partitions, for information that is reflexive and transitive
 6. Karni and Vierø, "Reverse Bayesianism": A Choice-Based Theory of Growing Awareness (2013): a new world preserves the ratios between the existing ones
 
@@ -24,31 +24,28 @@ related sources:
 - Pᵢ: agent i's partition of Ω — a family of disjoint nonempty cells whose union is Ω. the cells are i's information: i observes which cell contains the true world, not the world itself. a finer Pᵢ means i is better informed
 - Pᵢ(ω): the unique cell of Pᵢ that contains ω
 - f : Ω → ℚᵏ: the target, a vector of k ≥ 1 random variables — several questions about the same worlds — with one rational vector per world. each coordinate fⱼ : Ω → ℚ is one such variable, and k = 1 is the scalar target f : Ω → ℚ. unlike p, f carries no positivity and no sum constraint (see targets below)
-- A ⊆ Ω: the static theorem's event, the indicator special case f = 1_A. for an indicator, qᵢ is a probability
+- A ⊆ Ω: the static theorem's event, the indicator special case f = 1_A
 
 ### static model (~Aumann)
 
-posterior of i at ω — the probability of A given i's cell:
-
-qᵢ(ω) = p(A ∩ Pᵢ(ω)) / p(Pᵢ(ω))
-
-the engine generalizes this to the conditional expectation 
+posterior of i at ω — the expectation of f given i's cell:
 
 qᵢ(ω) = E[f(ω) | Pᵢ(ω)] = (Σ_{ω′ ∈ Pᵢ(ω)} p(ω′)·f(ω′)) / p(Pᵢ(ω))
 
-with f = 1_A it is the event posterior above
+for f = 1_A it is the probability of A given i's cell, p(A ∩ Pᵢ(ω)) / p(Pᵢ(ω))
 
 common knowledge is a reachability picture over the worlds:
 
 - ω and ω′ are *linked* when *some* agent cannot tell them apart: ω′ ∈ Pᵢ(ω)
-- the links' connected components form the *meet* P₁ ∧ … ∧ Pₙ, the coarsest partition every Pᵢ refines.  
+- the links' connected components form the *meet* P₁ ∧ … ∧ Pₙ, the finest partition every Pᵢ refines.  
 M(ω) := (P₁ ∧ … ∧ Pₙ)(ω) is ω's component
 - ω and ω′ share M(ω) iff a chain ω = ω₀, …, ωₖ = ω′ links each consecutive pair — the "i considers possible that j considers possible …" regress
 - event E is common knowledge at ω iff M(ω) ⊆ E
 
-> theorem: If two people have the same priors, and their posteriors for a given event A are common knowledge, then these posteriors must be equal. This is so even though they may base their posteriors on quite different information. In brief, people with the same priors cannot *agree to disagree*.
+theorem: If two people have the same priors, and their posteriors for a given event A are common knowledge, then these posteriors must be equal. This is so even though they may base their posteriors on quite different information. In brief, people with the same priors cannot *agree to disagree*.
+formally, if at ω* it is common knowledge that q₁ = v₁ and q₂ = v₂, then v₁ = v₂
 
-> formally, if at ω* it is common knowledge that q₁ = v₁ and q₂ = v₂, then v₁ = v₂
+> *knowing each other's posteriors is not enough.* in example c the agents hold 1/2 and 2/3, and each knows the other's number, yet they differ. agent 2 doesn't know that agent 1 knows its number, so the numbers are not common knowledge (the partitions are Aumann's own)
 
 ### dynamics (~Geanakoplos and Polemarchakis)
 
@@ -61,46 +58,56 @@ t = 0, 1, 2, … counts announcements (rounds)
 
 - Sₜ ⊆ Ω holds the worlds not yet ruled out, starting with S₀ = Ω  
 it is *public*: every agent knows Sₜ, and knows that the others know it
-- information of i at ω ∈ Sₜ: Kᵢ,ₜ(ω) = Pᵢ(ω) ∩ Sₜ
+- information of i at ω ∈ Sₜ: Pᵢ(ω) ∩ Sₜ
 - posterior of i at ω ∈ Sₜ:  
-qᵢ,ₜ(ω) = E[f(ω) | Kᵢ,ₜ(ω)] = (Σ_{ω′ ∈ Kᵢ,ₜ(ω)} p(ω′)·f(ω′)) / p(Kᵢ,ₜ(ω))  
-  - the denominator is positive since ω ∈ Kᵢ,ₜ(ω)  
-  - with f = 1_A it is p(A ∩ Kᵢ,ₜ(ω)) / p(Kᵢ,ₜ(ω))
+qᵢ,ₜ(ω) = E[f(ω) | Pᵢ(ω) ∩ Sₜ] = (Σ_{ω′ ∈ Pᵢ(ω) ∩ Sₜ} p(ω′)·f(ω′)) / p(Pᵢ(ω) ∩ Sₜ)  
+the denominator is positive, since ω ∈ Pᵢ(ω) ∩ Sₜ
 
 each announcement shrinks Sₜ:
 
 - the speaker sₜ announces v = qsₜ,t(ω*), and the worlds where sₜ would have said something else are ruled out:  
 Sₜ₊₁ = { ω ∈ Sₜ : qsₜ,t(ω) = v }
 - the speaker sequence may vary  
-tbd, now only the round robin protocol is supported: sₜ = (t mod n) + 1
+whole runs use the round robin protocol: sₜ = (t mod n) + 1
 - invariants: ω* ∈ Sₜ and Sₜ₊₁ ⊆ Sₜ  
 an announcement removes nothing iff qsₜ,t is constant on Sₜ
 
 common knowledge now is the static reachability picture, read over Sₜ instead of Ω:
 
-- beliefs about others: the cells of j that i considers possible at ω are { Kⱼ,ₜ(ω′) : ω′ ∈ Kᵢ,ₜ(ω) }
+- beliefs about others: the cells of j that i considers possible at ω are { Pⱼ(ω′) ∩ Sₜ : ω′ ∈ Pᵢ(ω) ∩ Sₜ }
 - the meet: Mₜ(ω) is ω's meet cell for the partitions Pᵢ restricted to Sₜ, i.e. the chains with every ωₖ ∈ Sₜ
-- knowledge regress of i at ω ∈ Sₜ: R₁ = Kᵢ,ₜ(ω), and Rₖ₊₁ is Rₖ plus Kⱼ,ₜ(ω′) for every agent j and ω′ ∈ Rₖ. an event E is known to depth k ("i knows that everyone knows that …", k levels) iff Rₖ ⊆ E. the Rₖ grow until they equal Mₜ(ω)
+- knowledge regress of i at ω ∈ Sₜ: D₁ = Pᵢ(ω) ∩ Sₜ, and Dₖ₊₁ is Dₖ plus Pⱼ(ω′) ∩ Sₜ for every agent j and ω′ ∈ Dₖ. an event E is known to depth k ("i knows that everyone knows that …", k levels) iff Dₖ ⊆ E. the Dₖ grow until they equal Mₜ(ω)
 
 as a result the run reaches Aumann's agreement, in finite time:
 
-- stability: Sₜ only shrinks (Sₜ₊₁ ⊆ Sₜ) inside Ω, so it *reaches* a limit S_∞ := ⋂ₜ Sₜ at round T := min { t : Sₜ = S_∞ } (≈ T = 1 + max { t : Sₜ₊₁ ≠ Sₜ }, one past the last removal)  
+- stability: Sₜ only shrinks (Sₜ₊₁ ⊆ Sₜ) inside Ω, so it *reaches* a limit S_∞ := ⋂ₜ Sₜ at round T := min { t : Sₜ = S_∞ } (T = 1 + max { t : Sₜ₊₁ ≠ Sₜ }, one past the last removal, or 0 if nothing is ever removed)  
 at T every agent is constant: ∀ i ∃ cᵢ : q_{i,T}(ω) = cᵢ  ∀ ω ∈ S_∞  
 i's cells partition S_∞, so that per-cell constant averages back to the whole: cᵢ = E[f(ω) | S_∞] = (Σ_{ω ∈ S_∞} p(ω)·f(ω)) / p(S_∞). this carries no i, so all cᵢ coincide and the agents agree
-- at most |Ω| − 1 announcements remove something, and a full round of n no-removals certifies stability, so T ≤ n·|Ω| (finite)
+- at most |Ω| − 1 announcements remove something, and n announcements in a row, one per agent, that remove nothing certify stability, so T ≤ n·|Ω| (finite)
+
+> *repeating yourself still informs.* in example d agent 1 says 1/3 twice. the second time rules out one more world and moves agent 2 from 1/2 to 1/3. such repetition can go on for as long as you like (Geanakoplos and Polemarchakis (GP), proposition 2)
+
+> *equal is not yet agreed.* in example f both agents start at 1/2, come apart after the first announcement and meet again at 0
+
+> *common knowledge makes posteriors final.* once every agent's posterior is constant on Mₜ(ω*), no announcement can remove a world there, so none of them changes again, on any frame. worlds elsewhere may still be ruled out
+
+> *agreement is not the truth.* in example b the agents agree on 1/2 at once and learn nothing more, though pooling their cells would leave only world 1, and the answer 1 (GP, proposition 3)
+
+> *who speaks first can decide the answer.* take five equally likely worlds with P₁ = {1,5},{2,4},{3}, P₂ = {1,3,4},{2,5}, A = {4,5} and ω* = 1. they agree on 1/2 if agent 1 starts, and on 0 if agent 2 does
 
 ### targets
 
-let the target be a vector f = ⟨f₁, …, fₖ⟩ : Ω → ℚᵏ — several questions about the same worlds, converging together.  
-each coordinate fⱼ is a random variable, so per coordinate everything above is unchanged: the posterior qᵢ,ₜ(ω) is a vector ⟨E[f₁ | Kᵢ,ₜ(ω)], …, E[fₖ | Kᵢ,ₜ(ω)]⟩, computed in one pass that shares the single denominator p(Kᵢ,ₜ(ω)).
+let the target be a vector f = ⟨f₁, …, fₖ⟩ : Ω → ℚᵏ — several questions about the same worlds, converging together
 
-the coordinates are coupled only through the one shared public Sₜ. the speaker announces its whole vector v = qsₜ,t(ω*) at once, and a world is ruled out on a mismatch in any coordinate:
+- posterior of i at ω ∈ Sₜ is a vector, one expectation per coordinate:  
+qᵢ,ₜ(ω) = ⟨E[f₁ | Pᵢ(ω) ∩ Sₜ], …, E[fₖ | Pᵢ(ω) ∩ Sₜ]⟩
+- the speaker sₜ announces the whole vector v = qsₜ,t(ω*) at once, and a mismatch in any coordinate rules a world out:  
+Sₜ₊₁ = { ω ∈ Sₜ : qsₜ,t(ω)ⱼ = vⱼ for every j ∈ {1, …, k} }
+- the run is stable when every agent's whole vector is constant on Sₜ
 
-Sₜ₊₁ = { ω ∈ Sₜ : qsₜ,t(ω) = v }   ( = { ω ∈ Sₜ : qsₜ,t(ω)ⱼ = vⱼ ∀ j ∈ {1, …, k} } )
+the coordinates are coupled only through the shared Sₜ: *narrowing it from one coordinate can move the others*, so the run can differ from the run of fⱼ alone
 
-*so narrowing Sₜ from one coordinate sharpens the others.* the run is stable when every agent's whole vector is constant on Sₜ.
-
-each coordinate fⱼ has its interpretation, depending on the assignment ω ↦ fⱼ(ω) — the question its values encode, god's to set and shift. these interpretations are a presentation layer over the same model. examples:
+each coordinate fⱼ has its interpretation, depending on the assignment ω ↦ fⱼ(ω) — the question its values encode, god's to set. these interpretations are a presentation layer over the same model. examples:
 
 | kind      | codomain              | interpretation                                               |
 | --------- | --------------------- | ------------------------------------------------------------ |
@@ -109,6 +116,8 @@ each coordinate fⱼ has its interpretation, depending on the assignment ω ↦ 
 | signed    | straddling 0          | an expected gain / loss about zero                           |
 | magnitude | [0, hi], hi > 1       | a quantity                                                   |
 | none      | arbitrary subset of ℚ | expectation of f                                             |
+
+> *a second question can change the answer to the first.* the agents of example b settle on 1/2 for A. ask them also whether the world is 1 or 3, and they agree on 1 for A: agent 2 knows, and its answer lets agent 1 work out the world
 
 ### world relations
 
@@ -129,22 +138,23 @@ the engine derives a *frame class* from each agent's relation:
 - S5 = T+4+5+B (a partition, or any equivalence relation, the classical core),
 - S4 = T+4,
 - KD45 = D+4+5, 
-- or general K = none.
+- or K = everything else.
 
 the model reads Rᵢ as before, with the successor set Rᵢ(ω) = { ω′ : ω Rᵢ ω′ } (i's info cell at ω: at ω, agent i considers ω′ possible) in place of Pᵢ(ω):
 
 - posterior qᵢ,ₜ(ω) = E[f | Rᵢ(ω) ∩ Sₜ], and an announcement rules out the worlds where the speaker's value differs
-- the union ⋃ᵢ Rᵢ: links ω to ω′ when *some* agent considers ω′ possible at ω.  
+- the union ⋃ᵢ Rᵢ, cut down to Sₜ: links ω to ω′ when *some* agent i considers ω′ possible at ω, i.e. ω′ ∈ Rᵢ(ω) ∩ Sₜ.  
 its reflexive-transitive closure (⋃ᵢ Rᵢ)* is *the common knowledge*;  
 Mₜ(ω) is ω's forward cone under it
-- belief about other agent j: the composition (Rᵢ ∘ Rⱼ)(ω) = ⋃_{ω′ ∈ Rᵢ(ω)} Rⱼ(ω′) — for each world ω′ that i considers possible, a candidate for j's info cell Rⱼ(ω′)
+- belief about other agent j: the composition (Rᵢ ∘ Rⱼ)(ω) = ⋃_{ω′ ∈ Rᵢ(ω) ∩ Sₜ} Rⱼ(ω′) ∩ Sₜ — for each world ω′ that i considers possible, a candidate for j's info cell Rⱼ(ω′) ∩ Sₜ
 - where Rᵢ(ω) ∩ Sₜ = ∅, i considers nothing possible: it has no posterior and is silent at ω. its turn follows the same rule, with silence as one of the values: speech rules out the worlds where i would be silent, and silence those where i would speak
 
-*every run settles, on any frame. it is guaranteed to settle in agreement when every Rᵢ is reflexive and transitive (so S4 or S5).* this is sufficient, not necessary: other frames may still agree, so each run is checked for it
+◉ *agreement guarantee: when every Rᵢ is reflexive and transitive (so S4 or S5), the run settles in agreement.* this is sufficient, not necessary: every run settles, on any frame, and other frames may still agree, so each run is checked for it
 
 why S4 is enough: group the worlds of a stable Sₜ that see each other under Rᵢ into clusters. a cell Rᵢ(ω) ∩ Sₜ is ω's cluster plus every cluster it sees, and i's posterior is the same cᵢ on every cell. a cluster that sees no other is a whole cell, so it averages to cᵢ. working back from those, so does every cluster, hence all of Sₜ: cᵢ = E[f | Sₜ], the same for every agent. over M(ω) instead of Sₜ, the same argument gives Aumann's theorem
 
 agreement can fail when either property is missing:
+
 - without reflexivity knowledge can be false, and the announcements can refute it down to nothing: a silent agent agrees with no one
 - without transitivity an agent need not know what it knows
 
@@ -152,51 +162,78 @@ without transitivity or euclideanness the speaker need not know its own posterio
 
 each Rᵢ is a directed graph on Ω — a Kripke frame
 
+> *silence speaks.* take two equally likely worlds, A = {1} and ω* = 2. agent 2 can't tell them apart, and agent 1 has R₁ = {(1,1)}, so it is silent only at 2. its silence gives world 2 away, and agent 2 moves from 1/2 to 0
+
+> *you can learn from your own words.* in example r agent 2 says 2/3, but in any other world it would have said 1/2. so its own words give world 1 away, and both agents move to 1. on partitions a speaker never learns from its own announcement
+
 ### ground shifts (~Katsuno and Mendelzon) [in progress]
 
 add a ground shift as a meta-step between runs: once a run terminates it rewrites the shared model (Ω, p, every Pᵢ, f) and starts a new *segment*, a fresh dynamics run with t reset to 0  
-each segment is an ordinary run on a dynamic model, so it still ends in agreement when every Rᵢ is S4 or S5, possibly on a new value. a shift is one *edit*, or several grouped into a single segment: the engine applies them in order — apply one edit, carry Sₜ, repeat — then runs the dynamics once on the result
+each segment is an ordinary run on the rewritten model, so the agreement guarantee ◉ covers it too, though the agreed value may be new. a shift is one *edit*, or several grouped into a single segment: the engine applies them in order — apply one edit, carry Sₜ, repeat — then runs the dynamics once on the result
 
-carrying current Sₜ across a shift is a belief update in the sense of Katsuno and Mendelzon, and the edit fixes which kind:
+a shift is a belief change, either an *update* or a *revision* in the sense of Katsuno and Mendelzon. here an update carries the current Sₜ across and a revision resets it, and the edit fixes which:
+
 - reprice the shared p is a *revision*: the worlds are fixed and god restates the shared belief about them. a revision can overturn a certainty, so earlier removals — level sets under the old p — are not sound under the new one, and Sₜ resets to Ω
 - drop and add a world are *updates*: the world itself changed, so Sₜ carries across, minus the dropped world or plus the added one
 an update edit also declares a *flow*, god's choice of what kind of change happened:
-  - spread: mass redistributes proportionally over the other worlds, preserving their ratios — plain conditioning within GP. a drop renormalizes p over the survivors; an add scales the existing weights by 1 − m
-  - morph: mass follows a counterpart under a metric d over f — a lossy update beyond GP, so each segment is re-checked to still end in agreement. a drop sends the dropped mass to a chosen surviving counterpart, or — absent a choice — to the nearest, split equally across ties; an add splits the new world's mass off its nearest existing world(s). which worlds take up the mass — and the agreed value — depends on f
+  - spread: mass redistributes proportionally over the other worlds, preserving their ratios. a drop renormalizes p over the survivors, which is plain conditioning within GP; an add scales the existing weights by 1 − m
+  - morph: mass follows a counterpart under the metric d(ω, ω′) = Σⱼ |fⱼ(ω) − fⱼ(ω′)| — a lossy update beyond GP. the prior stays common and positive and the starting Sₜ public, so the agreement guarantee ◉ still applies. a drop sends the dropped mass to a chosen surviving counterpart, or — absent a choice — to the nearest, split equally across ties; an add splits the new world's mass off its nearest existing world(s). which worlds take up the mass — and the agreed value — depends on f
 
 so the possible edits:
+
 1. drop a world (not ω*): removes the world from Ω and every Pᵢ, drops its f value (f is not renormalized), and carries Sₜ minus that world. under morph, if the dropped world was still live the counterpart its mass moved to returns to Sₜ even where an earlier announcement had ruled it out
-2. add a world: appends a new world at mass m ∈ (0, 1), gives it an f vector, places it in each agent's partition (joining an existing cell or forming a singleton), and injects it into the carried Sₜ. under spread existing weights scale by 1 − m to preserve their ratios (reverse bayesianism); under morph the new mass is taken off the nearest existing world(s)
+2. add a world: appends a new world at mass m ∈ (0, 1), gives it an f vector, places it in each agent's partition (joining an existing cell or forming a singleton), and injects it into the carried Sₜ. under spread existing weights scale by 1 − m to preserve their ratios (reverse bayesianism); under morph the new mass is taken off the nearest existing world(s), and the edit is rejected if that would leave any of them without positive mass
 3. reprice the shared prior p: replaces p with a new common prior over the same Ω and resets Sₜ = Ω
 
-## temporal logic [in progress]
+> *a ground shift can make agents forget.* on partitions, an agent forgets when a shift puts a world into its cell. a reprice or a morph drop can bring back a ruled-out one, and an added world can join the cell. a spread drop never does this, nor does adding a world as a singleton
 
-temporal logic is a language for talking about whole runs. knowledge compares worlds, time compares rounds, so a statement φ is read at a pair (ω, t):
-- Kᵢφ: agent i knows φ
-- Cφ: φ is common knowledge
+### temporal logic
+
+temporal logic is a ++language++ for talking about whole runs. knowledge compares worlds, time compares rounds, so a statement φ is read at a pair (ω, t) (round t of the run in which ω is the true world) and Sₜ below is that run's. the last round repeats forever, which X, G and F rely on:
+
+- Kᵢφ: agent i knows φ, i.e. φ holds at (ω′, t) for every ω′ ∈ Rᵢ(ω) ∩ Sₜ.
+if Rᵢ is *not reflexive* this is only *belief*
+where i is silent it "knows" everything, since it considers nothing possible
+- Cφ: φ is common knowledge, i.e. φ holds at (ω′, t) for every ω′ ∈ Mₜ(ω)
 - Xφ: φ holds after the next announcement
 - Gφ: φ holds now and in every later round
 - Fφ: φ holds now or in some later round
 - φ U ψ: ψ holds now or in some later round, and φ in every round until then
 
-combined, they ask what a single round can't show: K₁ F K₂ A reads "agent 1 knows that agent 2 will find out A". answering it takes more than the run at ω*, since agent 1 also considers other worlds possible, and there the announcements could have gone differently
+combined, they ask what a single round can't show:
+K₁ F K₂ A reads "agent 1 knows that agent 2 will find out A"
+answering it takes more than the run at ω*, since agent 1 also considers other worlds possible, and there the announcements could have gone differently
 
-so beside the run at ω* the engine computes the *tree of runs*: every world of S₀ gets the run that would happen if it were true, under the same speaker order, and worlds share a node for as long as their announcements match. the node of ω at round t is the Sₜ of its run, so an announcement carries information exactly where a node splits. the branches are what the agents can't tell apart, not an open future: only the path of ω* happens
+---
 
-read from where agent i stands, the tree gives the *outcomes* i considers possible at round t: the final posteriors of the runs at the worlds of Rᵢ(ω*) ∩ Sₜ. if every outcome is an agreement, i knows that they will agree, and if there is only one, i also knows on what. in the same way K₁ F K₂ A holds when agent 2 ends with posterior 1 for A in each of agent 1's outcomes
+beside the run at ω* the engine computes the *tree of runs*: every world of S₀ gets the run that would happen if it were true, under the same speaker order, and worlds share a node for as long as their announcements match. the node of ω at round t is the Sₜ of its run, so an announcement carries information exactly where a node splits. the branching is uncertainty about which world is true, not an open future: only the path of ω* happens
+
+for example, take four equally likely worlds with P₁ = {1,2},{3,4}, P₂ = {1,2,3},{4}, A = {1,3} and ω* = 1 (example c):
+
+```
+t=0        {1,2,3,4}
+t=1        {1,2,3,4}         agent 1 says 1/2 in every world
+t=2      {1,2,3}    {4}      agent 2 says 2/3 | 0
+t=3    {1,2}  {3}   {4}      agent 1 says 1/2 | 1 | 0
+```
+
+the first announcement splits nothing, so it tells no one anything. from t = 3 on every run is stable, and the agents agree on 1/2, 1 or 0
+
+read from where agent i stands, the tree gives the *outcomes* i considers possible at round t: the final posteriors of the runs at the worlds of Rᵢ(ω*) ∩ Sₜ. if every outcome is an agreement, i knows that they will agree, and if there is only one, i also knows on what. off reflexive frames "knows" here means "believes", and a silent agent has no outcomes. in the example at t = 0, agent 1 considers worlds 1 and 2 possible, so it knows they will agree on 1/2. agent 2 also considers 3 possible, so it knows that they will agree, but not whether on 1/2 or 1
+
+the outcomes also answer K₁ F K₂ A. when R₂ is reflexive, K₁ F K₂ A holds exactly when agent 2 ends with posterior 1 for A in each of agent 1's outcomes. otherwise outcomes where agent 2 ends up silent count too
 
 the engine also evaluates any such statement directly, at every (ω, t) of the tree. its smallest parts are facts, comparisons of posteriors, "i is silent" and "the run is stable". that answers what the outcomes can't, such as what agent 1 knows about agent 2's view of the end: "agent 1 knows that agent 2 doesn't know how the run will end"
 
-what this language says about the runs above:
-- *equal is not yet agreed.* posteriors can be equal, come apart after the next announcement and meet again on another value. equality lasts once it is common knowledge
-- *common knowledge makes posteriors final.* once every agent's posterior is constant on Mₜ(ω*), no later announcement changes any of them, on any frame: none can remove a world of Mₜ(ω*), and every cell met there lies inside it. this can come before the run is stable
-- *agents can know that they will agree, but not on what.* when every Rᵢ is S4 or S5 the run agrees whichever world is true, so everyone knows it from the start. which value can depend on the true world
-- *facts once known stay known, within a segment.* a fact is a statement about ω alone, and Rᵢ(ω*) ∩ Sₜ only shrinks. knowledge about knowledge can expire: "i knows that j doesn't know A" ends when j finds out
-- *a ground shift can make agents forget.* on partitions, a spread drop keeps every known fact, and so does adding a world as a singleton. a morph drop loses some when a ruled-out world returns to an agent's cell, a reprice when it brings such worlds back, and a world added to the cell of ω* is a new possibility for everyone
+> *agents can know that they will agree, but not on what.* where the agreement guarantee ◉ applies, every run in the tree agrees, so everyone knows from the start that they will. on what value they may not know, like agent 2 above
+
+> *facts once known stay known, within a segment.* a fact is a statement about ω alone, and Rᵢ(ω*) ∩ Sₜ only shrinks. knowledge about knowledge can expire: "i knows that j doesn't know A" ends when j finds out
+
+---
 
 ## architecture
 
 two sides across a json boundary: a pure rust engine (`engine/`) computes the dynamics and compiles to webassembly; a react app (`web/`) renders the trace and never recomputes the model.
 
 - exact rationals, no floats; fractions cross the boundary as strings like "1/3"
-- the web app loads the engine once and calls it once per model, then just picks which round to show
+- the web app loads the engine once. one call returns a whole run, so showing a round only means picking it. ground shifts and formulas make further calls

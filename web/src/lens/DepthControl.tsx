@@ -27,8 +27,9 @@ const connectorStyle = {
 } as const
 
 // a glyph per level of the regress: a seed square (focus hue) for the depth-1
-// Kᵢ, a dot per agent newly linking at a deeper level (its hue), an open ring
-// where the regress closes into Mₜ. per-depth-new, unlike the cumulative stripe
+// info cell, a dot per agent newly linking at a deeper level (its hue), an open
+// ring where the regress closes into Mₜ. per-depth-new, unlike the cumulative
+// stripe
 const seedSquare = (hue: string) => (
   <span aria-hidden style={{ width: 5, height: 5, backgroundColor: hue }} />
 )
@@ -54,13 +55,13 @@ const closeRing = (hue: string) => (
 
 // depth control: step through the focused agent's nested knowledge. one chip
 // per depth 1..maxDepth, filled while within the lens depth k. depth 1 is the
-// focused agent's Kᵢ, a single focus hue; the deeper ownerless levels and the
-// ∞ chip wear a left-edge band accumulating the hues of the agents linking
-// worlds in up to that depth. the chips, a glyph row (Kᵢ square, a dot per new
-// linker, the Mₜ ring) and the nested-knowledge sentence share one column grid,
-// so each sentence fragment sits directly under the chip it expands and its
-// "that" connectors under the chip-level "that"s. a rail too long for its space
-// scrolls sideways
+// focused agent's info cell, a single focus hue; the deeper ownerless levels
+// and the ∞ chip wear a left-edge band accumulating the hues of the agents
+// linking worlds in up to that depth. the chips, a glyph row (a square, a dot
+// per new linker, the Mₜ ring) and the nested-knowledge sentence share one
+// column grid, so each sentence fragment sits directly under the chip it
+// expands and its "that" connectors under the chip-level "that"s. a rail too
+// long for its space scrolls sideways
 export function DepthControl(props: {
   focus: number
   setDepth: (d: number) => void
@@ -95,7 +96,7 @@ export function DepthControl(props: {
 
   // the agents whose cells link worlds in by depth n: the focus hue (depth 1
   // roots), then the distinct linkers of every depth ≤ n. the set only grows
-  // with depth, mirroring how Rₖ gathers worlds toward Mₜ
+  // with depth, mirroring how Dₖ gathers worlds toward Mₜ
   const stripeHues = (n: number): string[] => {
     const order = new Set<number>([focus])
     for (let d = 1; d <= n; d++) {
@@ -119,9 +120,9 @@ export function DepthControl(props: {
     const isInf = n === maxDepth
     const active = k === n
     const filled = n <= k
-    // the single owner's hue, or null on an ownerless level. with Rₖ the
-    // regress, R₁ = Kᵢ(ω) is the focused agent's own, while the deeper
-    // Rₖ₊₁ = Rₖ ∪ { Kⱼ(ω') : j, ω' ∈ Rₖ } and Mₜ belong to everyone
+    // the single owner's hue, or null on an ownerless level. with Dₖ the
+    // regress, D₁ = Rᵢ(ω*) ∩ Sₜ is the focused agent's own, while the deeper
+    // Dₖ₊₁ = Dₖ ∪ { Rⱼ(ω′) ∩ Sₜ : j, ω′ ∈ Dₖ } and Mₜ belong to everyone
     const hue = n === 1 && !isInf ? agentColor(focus, numAgents) : null
     // the agents that link worlds in at this depth
     const linkers = [...(linkersByDepth.get(n) ?? [])].sort((a, b) => a - b)

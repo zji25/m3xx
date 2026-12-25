@@ -287,7 +287,7 @@ pub fn knowledge_depths(
     depth
 }
 
-/// Kᵢ,ₜ(ω) = Rᵢ(ω) ∩ Sₜ: the worlds `agent` still considers possible at
+/// Rᵢ(ω) ∩ Sₜ: the worlds `agent` still considers possible at
 /// `world`, which must be in Sₜ. for a partition this always contains `world`;
 /// for a relation it can be empty and need not contain `world`
 pub fn info_cell(model: &Model, state: &State, agent: usize, world: usize) -> BTreeSet<usize> {
