@@ -11,6 +11,11 @@ import { readJson, removeLocal, writeJson } from './lib/storage'
 export const STAGES = ['setup', 'run', 'shift'] as const
 export type Stage = (typeof STAGES)[number]
 
+// what the run stage draws over time: the run at ω*, or the tree of every
+// world's run
+export const RUN_VIEWS = ['run', 'worlds'] as const
+export type RunView = (typeof RUN_VIEWS)[number]
+
 // `round` is within segment `seg`. `agent` is null for god's view; `depth` is
 // Infinity for common knowledge (∞), a finite k for a lens depth below the
 // terminal level. `coord` is the coordinate of f: Ω → ℚᵏ the scene shows in
@@ -23,6 +28,7 @@ export interface RunState {
   agent: number | null
   depth: number
   coord: number
+  view: RunView
 }
 
 // the letter each part of the view goes by in a link
@@ -34,6 +40,7 @@ export const LINK_KEY = {
   agent: 'a',
   depth: 'd',
   coord: 'c',
+  view: 'v',
 } as const satisfies Record<keyof RunState, string>
 
 const STORAGE_KEY = 'm3xx:run'
@@ -143,6 +150,12 @@ function parseStage(raw: unknown): Stage {
   return STAGES.find((s) => s === raw) ?? 'run'
 }
 
+// the view is kept as asked even where a segment has no tree, so it comes back
+// where there is one
+function parseView(raw: unknown): RunView {
+  return RUN_VIEWS.find((v) => v === raw) ?? 'run'
+}
+
 // read the state out of a link, clamped against the segments
 export function parseRunState(
   params: Record<string, string>,
@@ -156,7 +169,8 @@ export function parseRunState(
   const depth = parseDepth(params[LINK_KEY.depth], agent, segment.rounds[round])
   const coord = clampCoord(params[LINK_KEY.coord], arity(segment.model))
   const stage = clampStage(parseStage(params[LINK_KEY.stage]), segments, seg, round)
-  return { ex, stage, seg, round, agent, depth, coord }
+  const view = parseView(params[LINK_KEY.view])
+  return { ex, stage, seg, round, agent, depth, coord, view }
 }
 
 // the minimal param map for the url, leaving out parts at their default
@@ -172,6 +186,7 @@ export function toRouteParams(state: RunState): Record<string, string> {
     if (state.depth !== Infinity) params[LINK_KEY.depth] = String(state.depth)
   }
   if (state.coord > 0) params[LINK_KEY.coord] = String(state.coord + 1)
+  if (state.view !== 'run') params[LINK_KEY.view] = state.view
   return params
 }
 
@@ -187,12 +202,18 @@ export function withExample(state: RunState, nextExample: Example): RunState {
     agent: state.agent === null ? null : Math.min(state.agent, numAgents - 1),
     depth: Infinity,
     coord: 0,
+    view: state.view,
   }
 }
 
 // switch stage, staying at the same point of the run
 export function withStage(state: RunState, stage: Stage, segments: Segment[]): RunState {
   return { ...state, stage: clampStage(stage, segments, state.seg, state.round) }
+}
+
+// switch between the run at ω* and every world's run
+export function withView(state: RunState, view: RunView): RunState {
+  return { ...state, view }
 }
 
 // pick the coordinate, clamped to the target's arity
@@ -279,6 +300,7 @@ export function loadSavedRunState(): RunState | null {
     agent?: unknown
     depth?: unknown
     coord?: unknown
+    view?: unknown
   }>(STORAGE_KEY)
   if (value === null) return null
   if (typeof value.ex !== 'string' || typeof value.round !== 'number') return null
@@ -294,6 +316,7 @@ export function loadSavedRunState(): RunState | null {
     agent,
     depth,
     coord,
+    view: parseView(value.view),
   }
 }
 

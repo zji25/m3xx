@@ -36,10 +36,12 @@ import {
   withToggleAgent,
   withDepth,
   withCoord,
+  withView,
   loadSavedRunState,
   saveRunState,
   loadSavedShifts,
   saveShifts,
+  type RunView,
   type Stage,
 } from '../runState'
 
@@ -70,6 +72,7 @@ function toSegment(resumed: ShiftResult, batch: Shift[]): Segment {
     shifts: batch,
     rounds: resumed.rounds,
     frames: resumed.frames,
+    tree: resumed.tree,
   }
 }
 
@@ -128,6 +131,7 @@ export function RunPage(props: {
         shifts: [],
         rounds: trace.rounds,
         frames: trace.frames,
+        tree: trace.tree,
       },
     ]
     let error: string | null = null
@@ -266,6 +270,10 @@ export function RunPage(props: {
 
   const selectCoord = (c: number) => {
     navigate('/', toRouteParams(withCoord(state, c, segment.model)), { replace: true })
+  }
+
+  const selectView = (view: RunView) => {
+    navigate('/', toRouteParams(withView(state, view)), { replace: true })
   }
 
   // validate and append the segment a ground-shift batch produces, then jump
@@ -489,6 +497,7 @@ export function RunPage(props: {
             {stage === 'run' && (
               <RunControls
                 segment={segment}
+                segmentIndex={state.seg}
                 rounds={allRounds}
                 roundIndex={globalRoundIndex}
                 axis={axis}
@@ -497,6 +506,8 @@ export function RunPage(props: {
                 onSelectCoord={selectCoord}
                 onSelect={selectGlobalRound}
                 focus={focus}
+                view={state.view}
+                onSelectView={selectView}
               />
             )}
             {stage === 'shift' && (

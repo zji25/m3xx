@@ -2,7 +2,7 @@
 // model (Ω, p, every Pᵢ, f) between runs
 
 import type { ModelInput } from './model'
-import { sameVector, type FrameInfo, type Q, type Round } from './trace'
+import { sameVector, type FrameInfo, type Q, type Round, type Tree } from './trace'
 
 // how an update edit (drop, add) moves mass, god's declaration of what kind of
 // change happened. spread keeps ratios — plain conditioning, within gp; morph
@@ -24,14 +24,16 @@ export type Shift =
   | { kind: 'addWorld'; label: string; mass: Q; flow: Flow; target: Q[]; join: (string | null)[] }
 
 // one run segment: the model it ran on, the ground shift that produced it (the
-// batch of edits applied in one go, empty for the opening segment) and its
-// rounds
+// batch of edits applied in one go, empty for the opening segment), its rounds
+// and the tree of every world's run
 export interface Segment {
   model: ModelInput
   shifts: Shift[]
   rounds: Round[]
   // each agent's relation Rᵢ on this segment's model
   frames: FrameInfo[]
+  // null when the runs form no tree
+  tree: Tree | null
 }
 
 // how a segment ends: the value it settles on, null without agreement, and the

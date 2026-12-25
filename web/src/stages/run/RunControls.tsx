@@ -2,22 +2,27 @@ import { ink, inkMuted } from '../../theme/colors'
 import type { Segment } from '../../model/shift'
 import { coordLabel, type TargetProfile } from '../../model/target'
 import type { Round } from '../../model/trace'
-import type { RoundAxis } from '../../runState'
+import { roundAxis, type RoundAxis, type RunView } from '../../runState'
 import { FONT, placeholderStyle, tableLead } from '../../theme/styles'
 import { TargetTable } from '../../ui/TargetTable'
 import { CellList } from './CellList'
 import { ConvergenceFunnel } from './convergence/ConvergenceFunnel'
 import { RoundRail } from './convergence/RoundRail'
+import { RunTree } from './RunTree'
+import { ViewSwitch } from './ViewSwitch'
 
 // coordinate label row
 const coordLabelHeight = 18
 
 // the run by round: the round rail beside one posterior-by-round chart per
-// coordinate fⱼ, the target table, the cell list, and the mode switch.
-// focusing an agent narrows the charts to its own line
+// coordinate fⱼ or beside the tree of every world's run, the target table, the
+// cell list, and the mode switch. focusing an agent narrows the charts to its
+// own line. the charts run on across ground shifts; a tree belongs to one
+// segment, so beside it the rail keeps to that segment too
 export function RunControls(props: {
   // the segment on screen
   segment: Segment
+  segmentIndex: number
   // the rounds of every segment, with the one on screen at `roundIndex`
   rounds: Round[]
   roundIndex: number
@@ -28,11 +33,14 @@ export function RunControls(props: {
   onSelect: (round: number) => void
   // the focused agent, or null for god's omniscient view
   focus: number | null
+  view: RunView
+  onSelectView: (view: RunView) => void
 }) {
-  const { segment, rounds, roundIndex, axis, targetProfile, coord, focus } = props
-  const { onSelectCoord, onSelect } = props
+  const { segment, segmentIndex, rounds, roundIndex, axis, targetProfile, coord, focus } = props
+  const { onSelectCoord, onSelect, view, onSelectView } = props
 
-  const { model, frames } = segment
+  const { model, frames, tree } = segment
+  const shownTree = view === 'worlds' ? tree : null
   const { coords } = targetProfile
   const round = rounds[roundIndex]
   const drawnAgents = focus === null ? frames.map((_, a) => a) : [focus]
@@ -45,57 +53,87 @@ export function RunControls(props: {
         gap: '12px',
       }}
     >
-      {/* the round rail beside one chart per coordinate; scrolls sideways on
-          overflow */}
-      <div style={{ ...tableLead, display: 'flex', gap: '8px', overflowX: 'auto' }}>
-        <div style={{ flexShrink: 0 }}>
-          <div style={{ height: coordLabelHeight }} />
-          <RoundRail
-            rounds={rounds}
-            roundIndex={roundIndex}
-            axis={axis}
-            onSelect={onSelect}
-          />
-        </div>
-        {coords.map((cp, j) => {
-          const selected = j === coord
-          return (
-            <div
-              key={j}
-              style={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}
-            >
-              {/* names each coordinate fⱼ with its clause and selects it */}
-              <div style={{ height: coordLabelHeight, lineHeight: 1 }}>
-                <button
-                  type="button"
-                  onClick={() => onSelectCoord(j)}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    padding: 0,
-                    lineHeight: 1,
-                    cursor: 'pointer',
-                    fontFamily: 'inherit',
-                    fontSize: `${FONT.tiny}px`,
-                    fontWeight: selected ? 'bold' : 'normal',
-                    color: selected ? ink : inkMuted,
-                    textAlign: 'left',
-                  }}
-                >
-                  {coordLabel(cp, j)}
-                </button>
-              </div>
-              <ConvergenceFunnel
+      <div style={tableLead}>
+        <ViewSwitch view={shownTree ? 'worlds' : 'run'} hasTree={tree !== null} onSelect={onSelectView} />
+        {/* scrolls sideways on overflow */}
+        <div style={{ display: 'flex', gap: '8px', overflowX: 'auto' }}>
+          <div style={{ flexShrink: 0 }}>
+            <div style={{ height: coordLabelHeight }} />
+            {shownTree ? (
+              <RoundRail
+                rounds={segment.rounds}
+                roundIndex={round.round}
+                axis={roundAxis([segment.rounds.length])}
+                firstSegment={segmentIndex}
+                rowCount={shownTree.levels.length}
+                onSelect={(r) => onSelect(axis.indexOf(segmentIndex, r))}
+              />
+            ) : (
+              <RoundRail
                 rounds={rounds}
                 roundIndex={roundIndex}
-                segmentStarts={axis.starts}
-                coord={j}
-                profile={cp}
-                agents={drawnAgents}
+                axis={axis}
+                firstSegment={0}
+                rowCount={rounds.length}
+                onSelect={onSelect}
+              />
+            )}
+          </div>
+          {shownTree ? (
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ height: coordLabelHeight, lineHeight: 1 }}>
+                <span style={{ fontSize: `${FONT.tiny}px` }}>{coordLabel(coords[coord], coord)}</span>
+              </div>
+              <RunTree
+                tree={shownTree}
+                round={round.round}
+                profile={coords[coord]}
+                coord={coord}
+                trueWorld={focus === null ? model.true_world : null}
               />
             </div>
-          )
-        })}
+          ) : (
+            coords.map((cp, j) => {
+              const selected = j === coord
+              return (
+                <div
+                  key={j}
+                  style={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}
+                >
+                  {/* names fⱼ with its clause and selects it */}
+                  <div style={{ height: coordLabelHeight, lineHeight: 1 }}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectCoord(j)}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        padding: 0,
+                        lineHeight: 1,
+                        cursor: 'pointer',
+                        fontFamily: 'inherit',
+                        fontSize: `${FONT.tiny}px`,
+                        fontWeight: selected ? 'bold' : 'normal',
+                        color: selected ? ink : inkMuted,
+                        textAlign: 'left',
+                      }}
+                    >
+                      {coordLabel(cp, j)}
+                    </button>
+                  </div>
+                  <ConvergenceFunnel
+                    rounds={rounds}
+                    roundIndex={roundIndex}
+                    segmentStarts={axis.starts}
+                    coord={j}
+                    profile={cp}
+                    agents={drawnAgents}
+                  />
+                </div>
+              )
+            })
+          )}
+        </div>
       </div>
 
       <TargetTable

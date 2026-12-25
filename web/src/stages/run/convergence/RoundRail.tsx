@@ -1,12 +1,12 @@
-import { chartGeom, segmentBoundaryY, segmentRule } from './chart'
+import { rowGeom, segmentBoundaryY, segmentRule } from './chart'
 import { accent, ink } from '../../../theme/colors'
 import type { Round } from '../../../model/trace'
 import type { RoundAxis } from '../../../runState'
 import { FONT } from '../../../theme/styles'
 
-// the round axis as an interactive rail beside the posterior charts, sharing
-// their vertical geometry so a notch lines up with each chart row:
-// - one notch per round, round 0 at the bottom and a later round higher
+// the round axis as an interactive rail beside the posterior charts or the
+// tree, sharing their vertical geometry so a notch lines up with each row:
+// - one notch per round
 // - a bead on the current round
 // - click a notch to move
 // - a segment column on the left
@@ -15,10 +15,15 @@ export function RoundRail(props: {
   rounds: Round[]
   roundIndex: number
   axis: RoundAxis
+  // the segment the rail starts at
+  firstSegment: number
+  // the rows drawn beside the rail, more than the rounds where another world's
+  // run is longer
+  rowCount: number
   onSelect: (round: number) => void
 }) {
-  const { rounds, roundIndex, axis, onSelect } = props
-  const { h, maxRound, yFor } = chartGeom(rounds)
+  const { rounds, roundIndex, axis, firstSegment, rowCount, onSelect } = props
+  const { h, yFor } = rowGeom(rowCount)
 
   const currentSegment = axis.segmentOf(roundIndex)
   const segmentLabels = Array.from({ length: axis.segmentCount }, (_, seg) => {
@@ -36,7 +41,7 @@ export function RoundRail(props: {
     <div>
       {/* transparent border matches the charts' box so captions line up */}
       <svg width={w} height={h} style={{ border: '1px solid transparent' }}>
-        <line x1={x} y1={yFor(0)} x2={x} y2={yFor(maxRound)} stroke={ink} />
+        <line x1={x} y1={yFor(0)} x2={x} y2={yFor(rounds.length - 1)} stroke={ink} />
         {axis.starts.map((s) => {
           const y = segmentBoundaryY(yFor, s)
           return (
@@ -61,7 +66,7 @@ export function RoundRail(props: {
             fontWeight={seg === currentSegment ? 'bold' : 'normal'}
             fill={ink}
           >
-            {seg}
+            {firstSegment + seg}
           </text>
         ))}
         {rounds.map((r, i) => {

@@ -122,7 +122,7 @@ generally an agent is given a relation (a list of (ω, ω′) pairs) in place of
 | transitive     | 4: Kφ→KKφ   | if i know φ, i know that i know it              | positive introspection                                                          |
 | euclidean      | 5: ¬Kφ→K¬Kφ | if i don't know φ, i know that i don't know it  | negative introspection                                                          |
 | symmetric      | B: φ→K¬K¬φ  | if φ is true, i know i consider it possible     | the link graph is undirected; the meet is a partition                           |
-| serial         | D: Kφ→¬K¬φ  | if i know φ, i don't also know ¬φ               | every world has a successor, so the posterior denominator is never empty        |
+| serial         | D: Kφ→¬K¬φ  | if i know φ, i don't also know ¬φ               | every world has a successor, so at the start every agent has something to say   |
 
 the engine derives a *frame class* from each agent's relation: 
 
@@ -138,16 +138,16 @@ the model reads Rᵢ as before, with the successor set Rᵢ(ω) = { ω′ : ω R
 its reflexive-transitive closure (⋃ᵢ Rᵢ)* is *the common knowledge*;  
 Mₜ(ω) is ω's forward cone under it
 - belief about other agent j: the composition (Rᵢ ∘ Rⱼ)(ω) = ⋃_{ω′ ∈ Rᵢ(ω)} Rⱼ(ω′) — for each world ω′ that i considers possible, a candidate for j's info cell Rⱼ(ω′)
-- an empty Rᵢ(ω) ∩ Sₜ gives agent i no posterior at ω:
-  - at another world it mismatches i's announced value and is ruled out; 
-  - at ω* itself i has nothing to announce and stays silent (an empty announcement that removes nothing)
+- where Rᵢ(ω) ∩ Sₜ = ∅, nothing i considers possible is left, and i is silent at ω
+  - if i speaks at ω*, such worlds are ruled out with the other mismatches
+  - if ω* is such a world, i's turn passes and removes nothing
 
 *every run settles, on any frame. it is guaranteed to settle in agreement when every Rᵢ is reflexive and transitive (so S4 or S5).* this is sufficient, not necessary: other frames may still agree, so each run is checked for it
 
 why S4 is enough: group the worlds of a stable Sₜ that see each other under Rᵢ into clusters. a cell Rᵢ(ω) ∩ Sₜ is ω's cluster plus every cluster it sees, and i's posterior is the same cᵢ on every cell. a cluster that sees no other is a whole cell, so it averages to cᵢ. working back from those, so does every cluster, hence all of Sₜ: cᵢ = E[f | Sₜ], the same for every agent. over M(ω) instead of Sₜ, the same argument gives Aumann's theorem
 
 agreement can fail when either property is missing:
-- without reflexivity knowledge can be false
+- without reflexivity knowledge can be false, and the announcements can refute it down to nothing: a silent agent agrees with no one
 - without transitivity an agent need not know what it knows
 
 without transitivity or euclideanness the speaker need not know its own posterior, so the announcement is god-reported: it is the true qᵢ,ₜ(ω*), not what i thinks it is

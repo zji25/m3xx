@@ -31,6 +31,9 @@ export const povControl = (selected: boolean, hue: string): CSSProperties => ({
   ...(selected ? selectedControl('center') : null),
 })
 
+// the space on either side of an agent tag's text
+export const agentTagPad = 6
+
 // one column per agent, wide enough for its button, then the rest of the row.
 // the pov buttons and the axiom matrix share it, so the two line up
 export const agentColumns = (numAgents: number): CSSProperties => ({
@@ -39,8 +42,9 @@ export const agentColumns = (numAgents: number): CSSProperties => ({
 })
 
 // the block above the target table: the axiom matrix in setup, the posterior
-// charts in the run. tall enough for either, so the table starts at one height
-export const tableLead: CSSProperties = { boxSizing: 'border-box', minHeight: '320px' }
+// charts or the tree in the run. tall enough for any of them, so the table
+// starts at one height
+export const tableLead: CSSProperties = { boxSizing: 'border-box', minHeight: '330px' }
 
 export const FONT = {
   tiny: 9, // smallest svg annotations, e.g. the prior readout
