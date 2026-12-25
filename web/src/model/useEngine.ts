@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 
 import init, {
   Engine,
+  evaluate as evaluateWasm,
   neighbors as neighborsWasm,
   run_json,
 } from '../wasm/engine'
+import type { Formula } from './formula'
 import type { ModelInput } from './model'
-import type { Shift } from './shift'
+import type { Segment, Shift } from './shift'
 import type { Trace } from './trace'
 
 // loads the wasm engine once, runs the whole dynamics for `model` with
@@ -67,6 +69,13 @@ const api: EngineApi = {
       return JSON.parse(response) as ShiftResult
     })
   },
+}
+
+// where each formula holds in a segment's runs: per formula and round, the
+// worlds. only once a trace is there, which means the engine has loaded
+export function evaluate({ model, tree }: Segment, formulas: Formula[]): string[][][] {
+  const json = evaluateWasm(JSON.stringify(model), JSON.stringify(tree), JSON.stringify(formulas))
+  return JSON.parse(json) as string[][][]
 }
 
 // loads the wasm engine once, then hands back the `EngineApi` (null until

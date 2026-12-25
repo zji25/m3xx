@@ -1,9 +1,16 @@
-import { Fragment } from 'react'
+import { Fragment, useMemo } from 'react'
 
-import { foreseeAgreement, foreseeFindings, type Foresight } from '../../model/foresight'
+import {
+  foreseeAgreement,
+  foreseeFindings,
+  foreseeInsight,
+  insightFormulas,
+  type Foresight,
+} from '../../model/foresight'
 import type { Segment } from '../../model/shift'
 import type { CoordProfile } from '../../model/target'
 import { formatVector, type Round } from '../../model/trace'
+import { evaluate } from '../../model/useEngine'
 import { ink, inkMuted } from '../../theme/colors'
 import { FONT } from '../../theme/styles'
 import { Posterior } from '../../ui/Posterior'
@@ -19,11 +26,16 @@ export function Foresights(props: {
   focus: number
 }) {
   const { segment, round, coords, coord, focus } = props
-  const findings = foreseeFindings(segment, round, focus, coord, coords[coord])
+  const insights = useMemo(() => evaluate(segment, insightFormulas(segment)), [segment])
+  // the slot has room for two lines, and who finds out about A already tells
+  // who knows what
+  const second =
+    foreseeFindings(segment, round, focus, coord, coords[coord]) ??
+    foreseeInsight(segment, round, focus, insights)
   return (
     <div style={{ fontSize: '10px', lineHeight, color: inkMuted }}>
       <ForesightLine foresight={foreseeAgreement(segment, round, focus)} coords={coords} />
-      {findings && <ForesightLine foresight={findings} coords={coords} />}
+      {second && <ForesightLine foresight={second} coords={coords} />}
     </div>
   )
 }
@@ -33,26 +45,16 @@ function separator(i: number, count: number): string {
   return i === count - 1 ? ' or ' : ', '
 }
 
-// one sentence with its formula beside it. it never wraps, so the slot keeps
-// its height: a formula that doesn't fit is left out, a sentence is cut
+// one sentence with its formula beside it, or under it where both don't fit
 function ForesightLine(props: { foresight: Foresight; coords: CoordProfile[] }) {
-  const { text, values, formula } = props.foresight
+  const { text, values, formula, shorthands = [] } = props.foresight
   const spoken = values.map((v, i) => separator(i, values.length) + formatVector(v)).join('')
   return (
     <div
-      title={`${text}${spoken}\n${formula}`}
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        columnGap: '12px',
-        height: lineHeight,
-        overflow: 'hidden',
-        whiteSpace: 'nowrap',
-      }}
+      title={[`${text}${spoken}`, formula, ...shorthands].join('\n')}
+      style={{ display: 'flex', flexWrap: 'wrap', columnGap: '12px' }}
     >
-      <span
-        style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', color: ink }}
-      >
+      <span style={{ color: ink }}>
         {text}
         {values.map((value, i) => (
           <Fragment key={i}>

@@ -1,15 +1,17 @@
-// what an agent can already say about how the run ends, read off the outcomes
-// it considers possible
+// what an agent can already say about how the run ends
 
+import { and, endsAt, knows, not, or, type Formula } from './formula'
 import type { Segment } from './shift'
 import type { CoordProfile } from './target'
-import { sub, type Q, type Round } from './trace'
+import { sameVector, sub, type Q, type Round } from './trace'
 
-// a sentence, the values it ends on, and the formula it puts in words
+// a sentence, the values it ends on, and the formula it puts in words, with
+// the shorthands the formula uses spelled out
 export interface Foresight {
   text: string
   values: Q[][]
   formula: string
+  shorthands?: string[]
 }
 
 const K = (agent: number) => `K${sub(agent + 1)}`
@@ -66,6 +68,84 @@ export function foreseeAgreement(segment: Segment, round: Round, agent: number):
     text: `${holds} they ${ended ? "don't" : "won't"} agree${reason}`,
     values: [],
     formula: `${K(agent)} FG ¬agree`,
+  }
+}
+
+// for every ordered pair of agents, two formulas: i knows that j knows how the
+// run will end, and i knows that j doesn't. a silent j has no say in it, so it
+// counts as not knowing
+export function insightFormulas({ frames, tree }: Segment): Formula[] {
+  const ends = tree.settled.filter(
+    (end, at) => tree.settled.findIndex((e) => e.every((q, j) => sameVector(q, end[j]))) === at,
+  )
+  return frames.flatMap((_, i) =>
+    frames.flatMap((_, j) => {
+      const told = and(not({ silent: j }), or(...ends.map((end) => knows(j, endsAt(end)))))
+      return [knows(i, told), knows(i, not(told))]
+    }),
+  )
+}
+
+// whether the other agents know how the run will end, as far as the agent
+// can tell. `insights` says where each of `insightFormulas` holds. null once
+// the run is stable, when everyone knows, and for an agent that considers
+// nothing possible
+export function foreseeInsight(
+  segment: Segment,
+  round: Round,
+  agent: number,
+  insights: string[][][],
+): Foresight | null {
+  const { model, frames, outcomes } = segment
+  if (round.stable || frames.length === 1 || outcomes[round.round][agent].length === 0) return null
+
+  const holds = (j: number, negated: 0 | 1) =>
+    insights[2 * (agent * frames.length + j) + negated][round.round].includes(model.true_world)
+  const others = frames.flatMap((_, j) => (j === agent ? [] : [j]))
+  const told = others.filter((j) => holds(j, 0))
+  const untold = others.filter((j) => holds(j, 1))
+  const unclear = others.filter((j) => !holds(j, 0) && !holds(j, 1))
+
+  // one verb for all of them: whoever knows is also sure
+  const know = others.every((j) => frames[j].reflexive)
+  const does = (agents: number[]) =>
+    agents.length === 1 ? (know ? 'does' : 'is') : know ? 'do' : 'are'
+  const knowing = (agents: number[]) =>
+    know ? (agents.length === 1 ? 'knows' : 'know') : `${does(agents)} sure`
+  const end = 'how the run will end'
+
+  const sure = frames[agent].reflexive
+  const clauses: string[] = []
+  if (told.length > 0) clauses.push(`${agentNames(told)} ${knowing(told)} ${end}`)
+  if (untold.length > 0) {
+    const rest = told.length > 0 ? '' : ` ${know ? 'know' : 'sure'} ${end}`
+    clauses.push(`${agentNames(untold)} ${does(untold)}n't${rest}`)
+  }
+  const parts: string[] = []
+  if (clauses.length > 0) parts.push(`${sure ? 'knows' : 'believes'} that ${clauses.join(' and ')}`)
+  if (unclear.length > 0) {
+    const whom = `whether ${agentNames(unclear)}`
+    const wonders = sure ? "doesn't know" : "isn't sure"
+    parts.push(
+      clauses.length > 0
+        ? `but ${sure ? 'not' : wonders} ${whom} ${does(unclear)}`
+        : `${wonders} ${whom} ${knowing(unclear)} ${end}`,
+    )
+  }
+
+  const seesEnd = (j: number) => `Kv${sub(j + 1)} q∞`
+  return {
+    text: `${agentName(agent)} ${parts.join(', ')}`,
+    values: [],
+    formula: [
+      ...told.map((j) => `${K(agent)} ${seesEnd(j)}`),
+      ...untold.map((j) => `${K(agent)} ¬${seesEnd(j)}`),
+      ...unclear.map((j) => `¬Kw${sub(agent + 1)} ${seesEnd(j)}`),
+    ].join(' ∧ '),
+    shorthands: [
+      'Kvⱼ q∞ = ∨ᵥ Kⱼ FG q = v: j knows the final posteriors',
+      ...(unclear.length > 0 ? ['Kwᵢ φ = Kᵢ φ ∨ Kᵢ ¬φ: i knows whether φ'] : []),
+    ],
   }
 }
 
