@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="300" viewBox="0 0 620 300" role="img">
+  <title>the tree of runs in example c: worlds 1 to 4 share a bar until an announcement tells them apart</title>
+  <style>
+    svg { --ink: #d1d7e0; --dim: #9198a1; --line: #3d444d; --fill: #161b22; --agent1: #c98aab; --agent2: #b8aa45; }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: var(--dim); }
+    .world, .end { text-anchor: middle; }
+    .end { font-weight: bold; fill: var(--ink); }
+    .true { font-weight: bold; fill: var(--ink); }
+    .a1 { fill: var(--agent1); }
+    .a2 { fill: var(--agent2); }
+    rect { fill: var(--fill); stroke: var(--line); }
+    line { stroke: var(--line); }
+    .happens { stroke: var(--ink); stroke-width: 1.5; }
+  </style>
+
+  <text x="20" y="274">t = 0</text>
+  <rect class="happens" x="92" y="257" width="236" height="26" rx="4"/>
+  <text class="world true" x="120" y="274">1*</text>
+  <text class="world" x="180" y="274">2</text>
+  <text class="world" x="240" y="274">3</text>
+  <text class="world" x="300" y="274">4</text>
+
+  <line class="happens" x1="210" y1="257" x2="210" y2="213"/>
+  <text class="a1" x="218" y="239">1/2</text>
+  <text class="a1" x="360" y="239">agent 1 speaks, nothing splits</text>
+
+  <text x="20" y="204">t = 1</text>
+  <rect class="happens" x="92" y="187" width="236" height="26" rx="4"/>
+  <text class="world true" x="120" y="204">1*</text>
+  <text class="world" x="180" y="204">2</text>
+  <text class="world" x="240" y="204">3</text>
+  <text class="world" x="300" y="204">4</text>
+
+  <line class="happens" x1="180" y1="187" x2="180" y2="143"/>
+  <text class="a2" x="188" y="169">2/3</text>
+  <line x1="300" y1="187" x2="300" y2="143"/>
+  <text class="a2" x="308" y="169">0</text>
+  <text class="a2" x="360" y="169">agent 2 speaks, 4 splits off</text>
+
+  <text x="20" y="134">t = 2</text>
+  <rect class="happens" x="92" y="117" width="176" height="26" rx="4"/>
+  <text class="world true" x="120" y="134">1*</text>
+  <text class="world" x="180" y="134">2</text>
+  <text class="world" x="240" y="134">3</text>
+  <rect x="272" y="117" width="56" height="26" rx="4"/>
+  <text class="world" x="300" y="134">4</text>
+
+  <line class="happens" x1="150" y1="117" x2="150" y2="73"/>
+  <text class="a1" x="158" y="99">1/2</text>
+  <line x1="240" y1="117" x2="240" y2="73"/>
+  <text class="a1" x="248" y="99">1</text>
+  <line x1="300" y1="117" x2="300" y2="73"/>
+  <text class="a1" x="308" y="99">0</text>
+  <text class="a1" x="360" y="99">agent 1 speaks, 3 splits off</text>
+
+  <text x="20" y="64">t = 3</text>
+  <rect class="happens" x="92" y="47" width="116" height="26" rx="4"/>
+  <text class="world true" x="120" y="64">1*</text>
+  <text class="world" x="180" y="64">2</text>
+  <rect x="212" y="47" width="56" height="26" rx="4"/>
+  <text class="world" x="240" y="64">3</text>
+  <rect x="272" y="47" width="56" height="26" rx="4"/>
+  <text class="world" x="300" y="64">4</text>
+
+  <text x="20" y="34">agree on</text>
+  <text class="end" x="150" y="34">1/2</text>
+  <text class="end" x="240" y="34">1</text>
+  <text class="end" x="300" y="34">0</text>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="126" viewBox="0 0 620 126" role="img">
+  <title>the chain 1 → 3 → 4 in example c: it leads from the true world to one where agent 2 would hold 0, not 2/3</title>
+  <style>
+    svg { --ink: #d1d7e0; --dim: #9198a1; --line: #3d444d; --agent1: #c98aab; --agent2: #b8aa45; }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: var(--dim); }
+    .world, .value { text-anchor: middle; }
+    .world { fill: var(--ink); }
+    .true, .differs { font-weight: bold; }
+    .a1 { fill: var(--agent1); }
+    .a2 { fill: var(--agent2); }
+    path { fill: none; stroke: var(--line); stroke-width: 1.5; }
+    .step1 { stroke: var(--agent1); stroke-width: 2; }
+    .step2 { stroke: var(--agent2); stroke-width: 2; }
+  </style>
+
+  <text class="a2" x="20" y="30">agent 2</text>
+  <path d="M195 20V40"/>
+  <path class="step2" d="M145 40V20H245V34"/>
+  <polygon class="a2" points="245,41 240.500,32 249.500,32"/>
+  <text class="a2" x="345" y="30">1. at 1, agent 2 can't rule out 3</text>
+
+  <text class="world true" x="145" y="56">1*</text>
+  <text class="world" x="195" y="56">2</text>
+  <text class="world" x="245" y="56">3</text>
+  <text class="world" x="295" y="56">4</text>
+
+  <text class="a1" x="20" y="80">agent 1</text>
+  <path d="M145 64V84H195V64"/>
+  <path class="step1" d="M245 64V84H295V70"/>
+  <polygon class="a1" points="295,63 290.500,72 299.500,72"/>
+  <text class="a1" x="345" y="80">2. at 3, agent 1 can't rule out 4</text>
+
+  <text class="a2" x="20" y="112">agent 2 holds</text>
+  <text class="value a2" x="145" y="112">2/3</text>
+  <text class="value a2" x="195" y="112">2/3</text>
+  <text class="value a2" x="245" y="112">2/3</text>
+  <text class="value a2 differs" x="295" y="112">0</text>
+  <text class="a2" x="345" y="112">3. at 4, agent 2 would hold 0</text>
+</svg>

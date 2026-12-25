@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="630" height="120" viewBox="0 0 630 120" role="img">
+  <title>an agent announces its posterior, the others rule out the worlds it contradicts, all revise, and the next agent announces</title>
+  <style>
+    svg { --ink: #d1d7e0; --dim: #9198a1; --line: #656c76; --fill: #161b22; }
+    text { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: var(--ink); text-anchor: middle; }
+    .dim { fill: var(--dim); }
+    rect { fill: var(--fill); stroke: var(--line); }
+    path { fill: none; stroke: var(--line); stroke-width: 1.5; }
+    polygon { fill: var(--line); }
+  </style>
+  <rect x="10" y="10" width="190" height="52" rx="4"/>
+  <text x="105" y="32">an agent announces</text>
+  <text x="105" y="50">its posterior</text>
+  <rect x="240" y="10" width="190" height="52" rx="4"/>
+  <text x="335" y="32">the others rule out</text>
+  <text x="335" y="50">worlds it contradicts</text>
+  <rect x="470" y="10" width="150" height="52" rx="4"/>
+  <text x="545" y="41">all revise</text>
+  <path d="M200 36H232"/>
+  <polygon points="240,36 231,31.5 231,40.5"/>
+  <path d="M430 36H462"/>
+  <polygon points="470,36 461,31.5 461,40.5"/>
+  <path d="M545 62V80Q545 88 537 88H113Q105 88 105 80V70"/>
+  <polygon points="105,62 100.500,71 109.500,71"/>
+  <text class="dim" x="325" y="108">the next agent's turn: t + 1</text>
+</svg>
