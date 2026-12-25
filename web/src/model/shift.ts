@@ -32,8 +32,7 @@ export interface Segment {
   rounds: Round[]
   // each agent's relation Rᵢ on this segment's model
   frames: FrameInfo[]
-  // null when the runs form no tree
-  tree: Tree | null
+  tree: Tree
 }
 
 // how a segment ends: the value it settles on, null without agreement, and the

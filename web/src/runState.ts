@@ -150,8 +150,6 @@ function parseStage(raw: unknown): Stage {
   return STAGES.find((s) => s === raw) ?? 'run'
 }
 
-// the view is kept as asked even where a segment has no tree, so it comes back
-// where there is one
 function parseView(raw: unknown): RunView {
   return RUN_VIEWS.find((v) => v === raw) ?? 'run'
 }

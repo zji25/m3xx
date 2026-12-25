@@ -42,7 +42,7 @@ export function RunControls(props: {
   const { onSelectCoord, onSelect, focus, regress, view, onSelectView } = props
 
   const { model, frames, tree } = segment
-  const shownTree = view === 'worlds' ? tree : null
+  const everyWorld = view === 'worlds'
   const { coords } = targetProfile
   const round = rounds[roundIndex]
   const drawnAgents = focus === null ? frames.map((_, a) => a) : [focus]
@@ -56,18 +56,18 @@ export function RunControls(props: {
       }}
     >
       <div style={tableLead}>
-        <ViewSwitch view={shownTree ? 'worlds' : 'run'} hasTree={tree !== null} onSelect={onSelectView} />
+        <ViewSwitch view={view} onSelect={onSelectView} />
         {/* scrolls sideways on overflow */}
         <div style={{ display: 'flex', gap: '8px', overflowX: 'auto' }}>
           <div style={{ flexShrink: 0 }}>
             <div style={{ height: coordLabelHeight }} />
-            {shownTree ? (
+            {everyWorld ? (
               <RoundRail
                 rounds={segment.rounds}
                 roundIndex={round.round}
                 axis={roundAxis([segment.rounds.length])}
                 firstSegment={segmentIndex}
-                rowCount={shownTree.levels.length}
+                rowCount={tree.levels.length}
                 onSelect={(r) => onSelect(axis.indexOf(segmentIndex, r))}
               />
             ) : (
@@ -81,13 +81,13 @@ export function RunControls(props: {
               />
             )}
           </div>
-          {shownTree ? (
+          {everyWorld ? (
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ height: coordLabelHeight, lineHeight: 1 }}>
                 <span style={{ fontSize: `${FONT.tiny}px` }}>{coordLabel(coords[coord], coord)}</span>
               </div>
               <RunTree
-                tree={shownTree}
+                tree={tree}
                 rounds={segment.rounds}
                 round={round}
                 profile={coords[coord]}

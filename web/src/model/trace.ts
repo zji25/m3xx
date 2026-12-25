@@ -83,7 +83,7 @@ export interface Tree {
 export interface Trace {
   rounds: Round[]
   frames: FrameInfo[] // one per agent
-  tree: Tree | null  // null when silence keeps the runs from forming a tree
+  tree: Tree
 }
 
 // the slice of a round needed to resume from it
