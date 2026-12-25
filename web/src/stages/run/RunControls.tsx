@@ -1,5 +1,6 @@
 import { ink, inkMuted } from '../../theme/colors'
 import type { Segment } from '../../model/shift'
+import type { FocusRegress } from '../../model/regress'
 import { coordLabel, type TargetProfile } from '../../model/target'
 import type { Round } from '../../model/trace'
 import { roundAxis, type RoundAxis, type RunView } from '../../runState'
@@ -33,11 +34,12 @@ export function RunControls(props: {
   onSelect: (round: number) => void
   // the focused agent, or null for god's omniscient view
   focus: number | null
+  regress: FocusRegress | null
   view: RunView
   onSelectView: (view: RunView) => void
 }) {
-  const { segment, segmentIndex, rounds, roundIndex, axis, targetProfile, coord, focus } = props
-  const { onSelectCoord, onSelect, view, onSelectView } = props
+  const { segment, segmentIndex, rounds, roundIndex, axis, targetProfile, coord } = props
+  const { onSelectCoord, onSelect, focus, regress, view, onSelectView } = props
 
   const { model, frames, tree } = segment
   const shownTree = view === 'worlds' ? tree : null
@@ -86,10 +88,13 @@ export function RunControls(props: {
               </div>
               <RunTree
                 tree={shownTree}
-                round={round.round}
+                rounds={segment.rounds}
+                round={round}
                 profile={coords[coord]}
                 coord={coord}
                 trueWorld={focus === null ? model.true_world : null}
+                focus={focus}
+                regress={regress}
               />
             </div>
           ) : (

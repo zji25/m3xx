@@ -222,7 +222,7 @@ export function RunPage(props: {
   const targetProfile = buildTargetProfile(segment.model, example.coords)
   const round = segment.rounds[state.round]
   const canShift = shiftModel !== null
-  // read once, so the rail and the graph light the same worlds
+  // read once, so the depth rail, the graph and the tree light the same worlds
   const regress =
     focus === null
       ? null
@@ -506,6 +506,7 @@ export function RunPage(props: {
                 onSelectCoord={selectCoord}
                 onSelect={selectGlobalRound}
                 focus={focus}
+                regress={regress}
                 view={state.view}
                 onSelectView={selectView}
               />

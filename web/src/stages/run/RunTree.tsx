@@ -1,6 +1,15 @@
 import { asSet } from '../../model/model'
+import { readRound } from '../../model/reading'
+import type { FocusRegress } from '../../model/regress'
 import type { CoordProfile } from '../../model/target'
-import { formatVector, sameVector, type Q, type Tree, type TreeLevel } from '../../model/trace'
+import {
+  formatVector,
+  sameVector,
+  type Q,
+  type Round,
+  type Tree,
+  type TreeLevel,
+} from '../../model/trace'
 import {
   ink,
   inkDim,
@@ -28,17 +37,22 @@ function nodeTitle({ speaker }: TreeLevel, worlds: string[], value: Q[]): string
 
 // every world's run at once: a column per world, a row per round, and a bar
 // over the worlds whose announcements have matched so far. each leaf carries
-// the value of fⱼ its run settles on
+// the value of fⱼ its run settles on. under focus the worlds within the lens
+// depth are lit, and the branches that hold none of them dim
 export function RunTree(props: {
   tree: Tree
-  round: number
+  // the run at ω*, which can end before the tree does
+  rounds: Round[]
+  round: Round
   profile: CoordProfile
   coord: number
-  // ω*, whose path is the run that happens, or null for a viewer who does not
-  // know it
+  // ω*, or null for a viewer who does not know it
   trueWorld: string | null
+  // the focused agent and its regress, both null for god
+  focus: number | null
+  regress: FocusRegress | null
 }) {
-  const { tree, round, profile, coord, trueWorld } = props
+  const { tree, rounds, round, profile, coord, trueWorld, focus, regress } = props
   const { levels, settled } = tree
   const last = levels.length - 1
 
@@ -56,13 +70,22 @@ export function RunTree(props: {
   const inkOf = valueInk(profile)
   const branches = levels.some((level) => level.nodes.length > 1)
 
+  const { reached } = readRound(round, regress)
+  const lit = (world: string) => regress === null || reached(world)
+
+  // the node the run at ω* is in. under focus only up to the current round,
+  // where it is the public Sₜ: any later one would give ω* away
+  const pathEnd = regress === null ? last : round.round
+  const happensAt = (t: number, worlds: string[]) =>
+    t <= pathEnd && worlds.includes(rounds[Math.min(t, rounds.length - 1)].public_set[0])
+
   return (
     <div>
       <svg width={w} height={h} style={{ border: `1px solid ${line}` }}>
         {/* the current round */}
         <rect
           x={0}
-          y={yFor(round) - barH / 2 - 4}
+          y={yFor(round.round) - barH / 2 - 4}
           width={w}
           height={barH + 8}
           fill={surfaceState}
@@ -74,8 +97,13 @@ export function RunTree(props: {
             const width = node.worlds.length * colW - 4
             const center = x + width / 2
             const y = yFor(t)
-            const happens = trueWorld !== null && node.worlds.includes(trueWorld)
-            const stroke = happens ? ink : inkFaint
+            const happens = happensAt(t, node.worlds)
+            const nodeLit = node.worlds.some(lit)
+            const stroke = happens ? ink : regress === null ? inkFaint : nodeLit ? inkDim : line
+            const labelInk = (world: string) => {
+              if (regress !== null) return lit(world) ? ink : inkFaint
+              return happens ? ink : inkDim
+            }
             return (
               <g key={`${t}-${i}`}>
                 <title>{nodeTitle(level, node.worlds, node.value)}</title>
@@ -106,21 +134,23 @@ export function RunTree(props: {
                     dominantBaseline="central"
                     fontSize={Math.min(FONT.tiny, barH)}
                     fontWeight={world === trueWorld ? 'bold' : 'normal'}
-                    fill={happens ? ink : inkDim}
+                    fill={labelInk(world)}
                   >
                     {world}
                     {world === trueWorld && '*'}
                   </text>
                 ))}
                 {t === last && (
-                  <LeafValue
-                    posteriors={settled[i]}
-                    coord={coord}
-                    x={center}
-                    y={y - barH / 2}
-                    width={width}
-                    inkOf={inkOf}
-                  />
+                  <g opacity={nodeLit ? 1 : 0.4}>
+                    <LeafValue
+                      posteriors={settled[i]}
+                      coord={coord}
+                      x={center}
+                      y={y - barH / 2}
+                      width={width}
+                      inkOf={inkOf}
+                    />
+                  </g>
                 )}
               </g>
             )
@@ -129,11 +159,20 @@ export function RunTree(props: {
       </svg>
       <div style={{ fontSize: '10px', lineHeight: `${FONT.small * 1.4}px`, color: inkMuted }}>
         {branches
-          ? 'each branch is a run that would happen if one of its worlds were true. focus an agent to see which ones it considers possible'
+          ? `each branch is a run that would happen if one of its worlds were true. ${lensHint(focus, regress)}`
           : 'every world gives the same run'}
       </div>
     </div>
   )
+}
+
+// what the lens lights, or how to pick one up
+function lensHint(focus: number | null, regress: FocusRegress | null): string {
+  if (focus === null || regress === null) {
+    return 'focus an agent to see which ones it considers possible'
+  }
+  const own = `lit: what agent ${focus + 1} considers possible`
+  return regress.k === 1 ? own : `${own}, or thinks others might`
 }
 
 // what a run settles on, over its leaf: one value where the agents agree, else
