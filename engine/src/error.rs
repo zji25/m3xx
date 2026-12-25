@@ -59,6 +59,18 @@ pub enum ShiftError {
     Step(#[from] StepError),
 }
 
+/// why a formula can't be read on a model: it names something the model doesn't
+/// have
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum FormulaError {
+    #[error("formula mentions unknown world {0}")]
+    UnknownWorld(String),
+    #[error("agent {agent} does not exist; the model has {num_agents} agents")]
+    UnknownAgent { agent: usize, num_agents: usize },
+    #[error("coordinate {coord} does not exist; the target has {arity}")]
+    UnknownCoordinate { coord: usize, arity: usize },
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum StepError {
     #[error("agent {agent} does not exist; the model has {num_agents} agents")]

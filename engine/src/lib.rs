@@ -2,6 +2,7 @@
 
 pub mod engine;
 pub mod error;
+pub mod formula;
 pub mod frame;
 pub mod metric;
 pub mod model;
@@ -14,7 +15,8 @@ pub mod tree;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
-pub use error::{ModelError, ShiftError, StepError};
+pub use error::{FormulaError, ModelError, ShiftError, StepError};
+pub use formula::{Formula, Runs, Term, Truth};
 pub use frame::{Frame, FrameClass};
 pub use metric::{dist, nearest, nearest_links};
 pub use model::{Model, ModelInput};

@@ -173,15 +173,19 @@ so the possible edits:
 
 temporal logic is a language for talking about whole runs. knowledge compares worlds, time compares rounds, so a statement φ is read at a pair (ω, t):
 - Kᵢφ: agent i knows φ
+- Cφ: φ is common knowledge
 - Xφ: φ holds after the next announcement
 - Gφ: φ holds now and in every later round
 - Fφ: φ holds now or in some later round
+- φ U ψ: ψ holds now or in some later round, and φ in every round until then
 
 combined, they ask what a single round can't show: K₁ F K₂ A reads "agent 1 knows that agent 2 will find out A". answering it takes more than the run at ω*, since agent 1 also considers other worlds possible, and there the announcements could have gone differently
 
 so beside the run at ω* the engine computes the *tree of runs*: every world of S₀ gets the run that would happen if it were true, under the same speaker order, and worlds share a node for as long as their announcements match. the node of ω at round t is the Sₜ of its run, so an announcement carries information exactly where a node splits. the branches are what the agents can't tell apart, not an open future: only the path of ω* happens
 
 read from where agent i stands, the tree gives the *outcomes* i considers possible at round t: the final posteriors of the runs at the worlds of Rᵢ(ω*) ∩ Sₜ. if every outcome is an agreement, i knows that they will agree, and if there is only one, i also knows on what. in the same way K₁ F K₂ A holds when agent 2 ends with posterior 1 for A in each of agent 1's outcomes
+
+the engine also evaluates any such statement directly, at every (ω, t) of the tree. its smallest parts are facts, comparisons of posteriors, "i is silent" and "the run is stable". that answers what the outcomes can't, such as what agent 1 knows about agent 2's view of the end: "agent 1 knows that agent 2 doesn't know how the run will end"
 
 what this language says about the runs above:
 - *equal is not yet agreed.* posteriors can be equal, come apart after the next announcement and meet again on another value. equality lasts once it is common knowledge

@@ -3,11 +3,13 @@
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
+use crate::formula::{Formula, Runs};
 use crate::metric::nearest_links;
-use crate::model::ModelInput;
+use crate::model::{Model, ModelInput};
 use crate::session::{self, StateInput};
 use crate::shift::{self, Shift};
 use crate::trace::Trace;
+use crate::tree::Tree;
 
 #[wasm_bindgen]
 pub fn run_json(model_json: &str) -> Result<String, JsError> {
@@ -36,6 +38,24 @@ pub fn neighbors(model_json: &str) -> Result<String, JsError> {
         .map(|near| near.into_iter().map(|i| input.worlds[i].clone()).collect())
         .collect();
     Ok(serde_json::to_string(&links)?)
+}
+
+/// where each formula of a json array holds in the runs of `tree`, a tree that a
+/// run of the model returned: per formula and round, the worlds as labels
+#[wasm_bindgen]
+pub fn evaluate(model_json: &str, tree_json: &str, formulas_json: &str) -> Result<String, JsError> {
+    console_error_panic_hook::set_once();
+    let input: ModelInput = serde_json::from_str(model_json)?;
+    let tree: Tree = serde_json::from_str(tree_json)?;
+    let formulas: Vec<Formula> = serde_json::from_str(formulas_json)?;
+    let model = Model::from_input(&input)?;
+    let runs = Runs::new(&model, &tree);
+    let mut truths = Vec::with_capacity(formulas.len());
+    for formula in &formulas {
+        let truth = runs.evaluate(formula)?;
+        truths.push(truth.iter().map(|worlds| model.labels_of(worlds)).collect::<Vec<_>>());
+    }
+    Ok(serde_json::to_string(&truths)?)
 }
 
 /// the shifted model and the segment that runs on it
