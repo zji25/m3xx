@@ -1,13 +1,13 @@
 import { asSet } from '../../model/model'
 import { readRound } from '../../model/reading'
 import type { FocusRegress } from '../../model/regress'
+import type { Segment } from '../../model/shift'
 import type { CoordProfile } from '../../model/target'
 import {
   formatVector,
   sameVector,
   type Q,
   type Round,
-  type Tree,
   type TreeLevel,
 } from '../../model/trace'
 import {
@@ -40,11 +40,9 @@ function nodeTitle({ speaker }: TreeLevel, worlds: string[], value: Q[]): string
 // the value of fⱼ its run settles on. under focus the worlds within the lens
 // depth are lit, and the branches that hold none of them dim
 export function RunTree(props: {
-  tree: Tree
-  // the run at ω*, which can end before the tree does
-  rounds: Round[]
+  segment: Segment
   round: Round
-  profile: CoordProfile
+  coords: CoordProfile[]
   coord: number
   // ω*, or null for a viewer who does not know it
   trueWorld: string | null
@@ -52,8 +50,11 @@ export function RunTree(props: {
   focus: number | null
   regress: FocusRegress | null
 }) {
-  const { tree, rounds, round, profile, coord, trueWorld, focus, regress } = props
+  const { segment, round, coords, coord, trueWorld, focus, regress } = props
+  // the run at ω* can end before the tree does
+  const { rounds, tree } = segment
   const { levels, settled } = tree
+  const profile = coords[coord]
   const last = levels.length - 1
 
   // the leaves read in order put the worlds of every node side by side
@@ -158,21 +159,19 @@ export function RunTree(props: {
         )}
       </svg>
       <div style={{ fontSize: '10px', lineHeight: `${FONT.small * 1.4}px`, color: inkMuted }}>
-        {branches
-          ? `each branch is a run that would happen if one of its worlds were true. ${lensHint(focus, regress)}`
-          : 'every world gives the same run'}
+        {branches ? caption(focus, regress) : 'every world gives the same run'}
       </div>
     </div>
   )
 }
 
-// what the lens lights, or how to pick one up
-function lensHint(focus: number | null, regress: FocusRegress | null): string {
+// what the branches are and how to pick up the lens, or what the lens lights
+function caption(focus: number | null, regress: FocusRegress | null): string {
   if (focus === null || regress === null) {
-    return 'focus an agent to see which ones it considers possible'
+    return 'each branch is a run that would happen if one of its worlds were true. focus an agent to see which ones it considers possible'
   }
-  const own = `lit: what agent ${focus + 1} considers possible`
-  return regress.k === 1 ? own : `${own}, or thinks others might`
+  const own = `lit: what agent ${focus + 1} holds possible`
+  return regress.k === 1 ? own : `${own}, or thinks others do`
 }
 
 // what a run settles on, over its leaf: one value where the agents agree, else

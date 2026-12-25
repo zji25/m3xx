@@ -80,10 +80,21 @@ export interface Tree {
   settled: Q[][][]
 }
 
+// how a run can end, as an agent foresees it
+export interface Outcome {
+  // each agent's final posterior, empty for an agent with none
+  posteriors: Q[][]
+  // every agent has one and they are all equal
+  agreed: boolean
+}
+
 export interface Trace {
   rounds: Round[]
   frames: FrameInfo[] // one per agent
   tree: Tree
+  // outcomes[t][i]: the distinct outcomes agent i considers possible at round
+  // t, none where it considers no world possible
+  outcomes: Outcome[][][]
 }
 
 // the slice of a round needed to resume from it

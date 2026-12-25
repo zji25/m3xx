@@ -9,6 +9,7 @@ import { TargetTable } from '../../ui/TargetTable'
 import { CellList } from './CellList'
 import { ConvergenceFunnel } from './convergence/ConvergenceFunnel'
 import { RoundRail } from './convergence/RoundRail'
+import { Foresights } from './Foresights'
 import { RunTree } from './RunTree'
 import { ViewSwitch } from './ViewSwitch'
 
@@ -87,10 +88,9 @@ export function RunControls(props: {
                 <span style={{ fontSize: `${FONT.tiny}px` }}>{coordLabel(coords[coord], coord)}</span>
               </div>
               <RunTree
-                tree={tree}
-                rounds={segment.rounds}
+                segment={segment}
                 round={round}
-                profile={coords[coord]}
+                coords={coords}
                 coord={coord}
                 trueWorld={focus === null ? model.true_world : null}
                 focus={focus}
@@ -139,6 +139,9 @@ export function RunControls(props: {
             })
           )}
         </div>
+        {everyWorld && focus !== null && (
+          <Foresights segment={segment} round={round} coords={coords} coord={coord} focus={focus} />
+        )}
       </div>
 
       <TargetTable

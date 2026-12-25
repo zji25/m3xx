@@ -67,13 +67,7 @@ function emptyDraft(model: ModelInput): ShiftDraft {
 
 // a ground shift's engine result paired with the edits that caused it
 function toSegment(resumed: ShiftResult, batch: Shift[]): Segment {
-  return {
-    model: resumed.model,
-    shifts: batch,
-    rounds: resumed.rounds,
-    frames: resumed.frames,
-    tree: resumed.tree,
-  }
+  return { ...resumed, shifts: batch }
 }
 
 // the segment chain and the error that cut it short, if any
@@ -126,13 +120,7 @@ export function RunPage(props: {
     if (activeShifts.length > 0 && !engine) return null
     if (committed?.shifts === activeShifts) return committed.value
     const segments: Segment[] = [
-      {
-        model: example.model,
-        shifts: [],
-        rounds: trace.rounds,
-        frames: trace.frames,
-        tree: trace.tree,
-      },
+      { ...trace, model: example.model, shifts: [] },
     ]
     let error: string | null = null
     if (engine) {

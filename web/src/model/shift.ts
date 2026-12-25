@@ -2,7 +2,7 @@
 // model (Ω, p, every Pᵢ, f) between runs
 
 import type { ModelInput } from './model'
-import { sameVector, type FrameInfo, type Q, type Round, type Tree } from './trace'
+import { sameVector, type Q, type Trace } from './trace'
 
 // how an update edit (drop, add) moves mass, god's declaration of what kind of
 // change happened. spread keeps ratios — plain conditioning, within gp; morph
@@ -24,20 +24,16 @@ export type Shift =
   | { kind: 'addWorld'; label: string; mass: Q; flow: Flow; target: Q[]; join: (string | null)[] }
 
 // one run segment: the model it ran on, the ground shift that produced it (the
-// batch of edits applied in one go, empty for the opening segment), its rounds
-// and the tree of every world's run
-export interface Segment {
+// batch of edits applied in one go, empty for the opening segment), and its
+// trace
+export interface Segment extends Trace {
   model: ModelInput
   shifts: Shift[]
-  rounds: Round[]
-  // each agent's relation Rᵢ on this segment's model
-  frames: FrameInfo[]
-  tree: Tree
 }
 
 // how a segment ends: the value it settles on, null without agreement, and the
 // words on either side of it
-export interface Outcome {
+export interface OutcomeText {
   before: string
   value: Q[] | null
   after: string
@@ -45,7 +41,7 @@ export interface Outcome {
 
 // the outcome a segment shows at `round`, or null before its stable end. a
 // silent agent has no posterior, so it neither agrees nor disagrees
-export function outcomeAt({ rounds }: Segment, round: number): Outcome | null {
+export function outcomeAt({ rounds }: Segment, round: number): OutcomeText | null {
   const { posteriors, stable, agreed } = rounds[round]
   if (round !== rounds.length - 1 || !stable) return null
   if (posteriors.length === 1) return { before: 'stable at ', value: posteriors[0], after: '' }
@@ -61,7 +57,7 @@ export function outcomeAt({ rounds }: Segment, round: number): Outcome | null {
 
 // equal posteriors that are not Aumann's agreement: nobody can count on them,
 // and they may still come apart. null when the round has none
-export function fragileEqualityAt({ rounds }: Segment, round: number): Outcome | null {
+export function fragileEqualityAt({ rounds }: Segment, round: number): OutcomeText | null {
   const { posteriors, agreed, posteriors_commonly_known } = rounds[round]
   if (!agreed || posteriors_commonly_known) return null
   return { before: 'equal at ', value: posteriors[0], after: ', but not common knowledge yet' }
