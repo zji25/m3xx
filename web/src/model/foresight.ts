@@ -143,7 +143,10 @@ export function foreseeInsight(
       ...unclear.map((j) => `¬Kw${sub(agent + 1)} ${seesEnd(j)}`),
     ].join(' ∧ '),
     shorthands: [
-      'Kvⱼ q∞ = ∨ᵥ Kⱼ FG q = v: j knows the final posteriors',
+      // a reflexive j is never silent
+      know
+        ? 'Kvⱼ q∞ = ∨ᵥ Kⱼ FG q = v: j knows the final posteriors'
+        : "Kvⱼ q∞ = ¬Kⱼ ⊥ ∧ ∨ᵥ Kⱼ FG q = v: j isn't silent and knows the final posteriors",
       ...(unclear.length > 0 ? ['Kwᵢ φ = Kᵢ φ ∨ Kᵢ ¬φ: i knows whether φ'] : []),
     ],
   }
