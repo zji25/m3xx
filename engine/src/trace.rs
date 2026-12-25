@@ -1,6 +1,8 @@
 //! the json output: a run as rounds, each carrying every quantity the model
 //! defines at that round
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use crate::engine::{self, RawAnnouncement, State, Step};
@@ -16,6 +18,26 @@ pub struct Trace {
     pub frames: Vec<FrameInfo>,
     /// the runs of every world of this run's S₀, under the same speaker order
     pub tree: Tree,
+    /// `outcomes[t][i]` = the outcomes agent i considers possible at (ω*, t),
+    /// in the order of the tree's leaves
+    pub outcomes: Vec<Vec<Vec<Outcome>>>,
+}
+
+/// how a run can end, as an agent foresees it (invented name). agent i
+/// considers an outcome possible at (ω*, t) when the run at some world of
+/// Rᵢ(ω*) ∩ Sₜ settles on it. so i knows that the run will end a certain way
+/// iff every one of its outcomes does, and with a single outcome it knows every
+/// final posterior. runs that settle on the same posteriors are one outcome,
+/// even where they leave different worlds
+///
+/// an agent with Rᵢ(ω*) ∩ Sₜ empty has no outcomes. off reflexive frames the
+/// outcome of the run at ω* may be missing from the list
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Outcome {
+    /// each agent's final posterior, empty for an agent with none
+    pub posteriors: Vec<Vec<Q>>,
+    /// every agent has one and they are all equal
+    pub agreed: bool,
 }
 
 /// an agent's relation Rᵢ, its properties and the class they name. in json the
@@ -176,14 +198,43 @@ pub fn build_round(model: &Model, step: &Step) -> Round {
     }
 }
 
+/// the outcomes `agent` considers possible at ω* in `state`, a round of the run
+/// at ω* in `tree`
+fn outcomes(model: &Model, tree: &Tree, state: &State, agent: usize) -> Vec<Outcome> {
+    let possible: BTreeSet<&String> = engine::info_cell(model, state, agent, model.true_world)
+        .into_iter()
+        .map(|w| &model.labels[w])
+        .collect();
+    let leaves = tree.levels.last().map_or(&[][..], |level| &level.nodes);
+    let mut out: Vec<Outcome> = Vec::new();
+    for (leaf, settled) in leaves.iter().zip(&tree.settled) {
+        if leaf.worlds.iter().any(|w| possible.contains(w))
+            && out.iter().all(|outcome| outcome.posteriors != *settled)
+        {
+            out.push(Outcome {
+                posteriors: settled.clone(),
+                agreed: agreed(settled),
+            });
+        }
+    }
+    out
+}
+
 /// the run from `start` = S₀ under round robin, beginning with `first_speaker`
 pub fn build_trace(model: &Model, start: &State, first_speaker: usize) -> Trace {
+    let steps = engine::run_to_end(model, start, first_speaker);
+    let tree = tree_of_runs(model, start, first_speaker);
     Trace {
-        rounds: engine::run_to_end(model, start, first_speaker)
-            .iter()
-            .map(|step| build_round(model, step))
-            .collect(),
+        rounds: steps.iter().map(|step| build_round(model, step)).collect(),
         frames: frames(model),
-        tree: tree_of_runs(model, start, first_speaker),
+        outcomes: steps
+            .iter()
+            .map(|step| {
+                (0..model.num_agents())
+                    .map(|agent| outcomes(model, &tree, &step.state, agent))
+                    .collect()
+            })
+            .collect(),
+        tree,
     }
 }

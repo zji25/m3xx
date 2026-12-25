@@ -181,6 +181,8 @@ combined, they ask what a single round can't show: K₁ F K₂ A reads "agent 1 
 
 so beside the run at ω* the engine computes the *tree of runs*: every world of S₀ gets the run that would happen if it were true, under the same speaker order, and worlds share a node for as long as their announcements match. the node of ω at round t is the Sₜ of its run, so an announcement carries information exactly where a node splits. the branches are what the agents can't tell apart, not an open future: only the path of ω* happens
 
+read from where agent i stands, the tree gives the *outcomes* i considers possible at round t: the final posteriors of the runs at the worlds of Rᵢ(ω*) ∩ Sₜ. if every outcome is an agreement, i knows that they will agree, and if there is only one, i also knows on what. in the same way K₁ F K₂ A holds when agent 2 ends with posterior 1 for A in each of agent 1's outcomes
+
 what this language says about the runs above:
 - *equal is not yet agreed.* posteriors can be equal, come apart after the next announcement and meet again on another value. equality lasts once it is common knowledge
 - *common knowledge makes posteriors final.* once every agent's posterior is constant on Mₜ(ω*), no later announcement changes any of them, on any frame: none can remove a world of Mₜ(ω*), and every cell met there lies inside it. this can come before the run is stable

@@ -1,4 +1,6 @@
-use m3xx_engine::{run, Engine, Flow, ModelInput, Round, Shift, StateInput, Tree, Q};
+use m3xx_engine::{
+    run, Engine, Flow, ModelInput, Outcome, Round, Shift, StateInput, Trace, Tree, Q,
+};
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use proptest::prelude::*;
@@ -157,6 +159,88 @@ fn silence_at_every_world_of_a_node_does_not_split_it() {
     assert_eq!(settled(&tree), vec![vec!["0", ""], vec!["1/2", "1/2"]]);
 }
 
+fn outcomes(trace: &Trace, round: usize, agent: usize) -> Vec<(Vec<String>, bool)> {
+    trace.outcomes[round][agent]
+        .iter()
+        .map(|o| (o.posteriors.iter().map(|q| show(q)).collect(), o.agreed))
+        .collect()
+}
+
+fn outcome(posteriors: &[&str], agreed: bool) -> (Vec<String>, bool) {
+    (posteriors.iter().map(|q| q.to_string()).collect(), agreed)
+}
+
+#[test]
+fn an_agent_can_know_that_they_will_agree_but_not_on_what() {
+    let trace = run(&model(EXAMPLE_C)).unwrap();
+    assert_eq!(outcomes(&trace, 0, 0), [outcome(&["1/2", "1/2"], true)]);
+    let open = [outcome(&["1/2", "1/2"], true), outcome(&["1", "1"], true)];
+    assert_eq!(outcomes(&trace, 0, 1), open);
+    assert_eq!(outcomes(&trace, 2, 1), open);
+    assert_eq!(outcomes(&trace, 3, 1), [outcome(&["1/2", "1/2"], true)]);
+}
+
+const ONE_ANNOUNCEMENT: &str = r#"{
+    "worlds": ["1","2","3","4"],
+    "prior": ["1/4","1/4","1/4","1/4"],
+    "partitions": [
+        [["1","2"],["3","4"]],
+        [["1","2","3"],["4"]]
+    ],
+    "target": [["1"],["1"],["0"],["0"]],
+    "true_world": "1"
+}"#;
+
+#[test]
+fn an_agent_can_know_that_another_will_find_out_what_the_other_cannot_foresee() {
+    let trace = run(&model(ONE_ANNOUNCEMENT)).unwrap();
+    assert_eq!(show(&trace.rounds[0].posteriors[1]), "2/3");
+    assert_eq!(outcomes(&trace, 0, 0), [outcome(&["1", "1"], true)]);
+    assert_eq!(
+        outcomes(&trace, 0, 1),
+        [outcome(&["1", "1"], true), outcome(&["0", "0"], true)]
+    );
+}
+
+const IRREGULAR: &str = r#"{
+    "worlds": ["1","2","3","4","5","6","7","8","9"],
+    "prior": ["1/9","1/9","1/9","1/9","1/9","1/9","1/9","1/9","1/9"],
+    "partitions": [
+        [["1","4","7"],["2","5","8"],["3","6","9"]],
+        [["1","4","6","9"],["2","3","5","7","8"]],
+        [["1","3","8"],["2","4","6","9"],["5","7"]]
+    ],
+    "target": [["0"],["1"],["1"],["0"],["0"],["1"],["1"],["0"],["0"]],
+    "true_world": "1"
+}"#;
+
+#[test]
+fn runs_that_settle_on_the_same_posteriors_are_one_outcome() {
+    let trace = run(&model(IRREGULAR)).unwrap();
+    let possible = &trace.rounds[1].info_cells[2];
+    let leaves = trace.tree.levels.last().unwrap().nodes.iter();
+    assert_eq!(leaves.filter(|n| n.worlds.iter().any(|w| possible.contains(w))).count(), 2);
+    assert_eq!(trace.outcomes[1][2].len(), 1);
+}
+
+#[test]
+fn a_false_belief_can_foresee_an_agreement_that_never_comes() {
+    let trace = run(&model(REFUTED_BELIEF)).unwrap();
+    assert_eq!(outcomes(&trace, 0, 0), [outcome(&["0", ""], false)]);
+    assert_eq!(outcomes(&trace, 0, 1), [outcome(&["1/2", "1/2"], true)]);
+    assert_eq!(outcomes(&trace, 1, 1), []);
+}
+
+#[test]
+fn an_agent_can_foresee_silence() {
+    let trace = run(&model(BELIEF_CHAIN)).unwrap();
+    assert_eq!(outcomes(&trace, 0, 0), [outcome(&["", "1"], false)]);
+    assert_eq!(
+        outcomes(&trace, 0, 1),
+        [outcome(&["", "1"], false), outcome(&["", "0"], false)]
+    );
+}
+
 type Links = Vec<Vec<bool>>;
 
 fn s4_closure(mut links: Links) -> Links {
@@ -272,8 +356,9 @@ fn public_set_after<'a>(start: &'a [String], run: &'a [Round], round: usize) -> 
 fn check_against_runs(
     input: &ModelInput,
     start: &[String],
-    tree: &Tree,
+    trace: &Trace,
 ) -> Result<(), TestCaseError> {
+    let tree = &trace.tree;
     let runs: Vec<(&String, Vec<Round>)> =
         start.iter().map(|w| (w, run_at(input, start, w))).collect();
     let longest = runs.iter().map(|(_, run)| run.len()).max().unwrap();
@@ -310,6 +395,23 @@ fn check_against_runs(
         }
         prop_assert!(rest.is_empty());
     }
+
+    prop_assert_eq!(trace.outcomes.len(), trace.rounds.len());
+    for (round, by_agent) in trace.rounds.iter().zip(&trace.outcomes) {
+        prop_assert_eq!(by_agent.len(), round.info_cells.len());
+        for (cell, possible) in round.info_cells.iter().zip(by_agent) {
+            let mut expected: Vec<Outcome> = Vec::new();
+            for world in order.iter().filter(|w| cell.contains(w)) {
+                let (_, run) = runs.iter().find(|(w, _)| w == world).unwrap();
+                let end = run.last().unwrap();
+                let outcome = Outcome { posteriors: end.posteriors.clone(), agreed: end.agreed };
+                if !expected.contains(&outcome) {
+                    expected.push(outcome);
+                }
+            }
+            prop_assert_eq!(possible, &expected);
+        }
+    }
     Ok(())
 }
 
@@ -319,14 +421,14 @@ fn check_every_segment(
 ) -> Result<(), TestCaseError> {
     let engine = Engine::new(input).unwrap();
     let trace = engine.run();
-    check_against_runs(input, &input.worlds, &trace.tree)?;
+    check_against_runs(input, &input.worlds, &trace)?;
     for world in &input.worlds {
         prop_assert_eq!(&run(&at(input, world)).unwrap().tree, &trace.tree);
     }
     let public_set = &pick.get(&trace.rounds).public_set;
     for shift in shifts(input, pick) {
         let (next, segment) = engine.resume_shifted(public_set, &[shift]).unwrap();
-        check_against_runs(&next, &segment.rounds[0].public_set, &segment.tree)?;
+        check_against_runs(&next, &segment.rounds[0].public_set, &segment)?;
     }
     Ok(())
 }

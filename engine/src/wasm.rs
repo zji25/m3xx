@@ -89,7 +89,7 @@ impl WasmEngine {
 
     /// resumes after a batch of ground shifts. takes the Sₜ the previous run
     /// ended on, as a json array of labels, and a json array of shifts. returns
-    /// `{ model, rounds, frames, tree }`
+    /// `{ model, rounds, frames, tree, outcomes }`
     #[wasm_bindgen(js_name = resumeShifted)]
     pub fn resume_shifted(
         &self,
