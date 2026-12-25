@@ -14,9 +14,8 @@ pub struct Trace {
     pub rounds: Vec<Round>,
     /// one per agent, in agent order
     pub frames: Vec<FrameInfo>,
-    /// the runs of every world of this run's S₀, under the same speaker order.
-    /// null when they form no tree
-    pub tree: Option<Tree>,
+    /// the runs of every world of this run's S₀, under the same speaker order
+    pub tree: Tree,
 }
 
 /// an agent's relation Rᵢ, its properties and the class they name. in json the

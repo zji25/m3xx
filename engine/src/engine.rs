@@ -23,7 +23,7 @@ pub struct State {
 pub struct RawAnnouncement {
     pub agent: usize,
     /// the speaker's posterior at ω*, the whole vector announced at once. empty
-    /// when it has no posterior there and stays silent
+    /// when it has none there: what it announces is then its silence
     pub value: Vec<BigRational>,
     pub removed: BTreeSet<usize>,
 }
@@ -122,18 +122,19 @@ pub fn world_posteriors(
         .collect()
 }
 
+/// the worlds of Sₜ where the agent's posterior is `value`, with `None`, having
+/// no posterior, as one of the values
 fn level_set_of(
     state: &State,
     // must come from `world_posteriors` for the same state and agent
     posteriors: &[Option<Vec<BigRational>>],
-    value: &[BigRational],
+    value: Option<&[BigRational]>,
 ) -> BTreeSet<usize> {
     state
         .public_set
         .iter()
         .copied()
-        // a world with no posterior mismatches too, so it is ruled out
-        .filter(|&w| posteriors[w].as_deref() == Some(value))
+        .filter(|&w| posteriors[w].as_deref() == value)
         .collect()
 }
 
@@ -145,12 +146,14 @@ pub fn level_set(
     agent: usize,
     value: &[BigRational],
 ) -> BTreeSet<usize> {
-    level_set_of(state, &world_posteriors(model, state, agent), value)
+    level_set_of(state, &world_posteriors(model, state, agent), Some(value))
 }
 
 /// what `agent` would announce now, its posterior at ω*, and which worlds of Sₜ
-/// that would rule out, without applying it. an agent with no posterior at ω*
-/// has nothing to announce, so it removes nothing. ω* must be in Sₜ
+/// that would rule out, without applying it: those where it would announce
+/// something else. whether an agent has a posterior at ω is a fact about ω, so
+/// speech rules out the worlds where it would be silent, and silence those
+/// where it would speak. ω* must be in Sₜ
 pub fn preview(model: &Model, state: &State, agent: usize) -> RawAnnouncement {
     preview_from(model, state, agent, &world_posteriors(model, state, agent))
 }
@@ -164,25 +167,19 @@ pub fn preview_from(
     posteriors: &[Option<Vec<BigRational>>],
 ) -> RawAnnouncement {
     debug_assert!(state.public_set.contains(&model.true_world));
-    let Some(value) = posteriors[model.true_world].clone() else {
-        return RawAnnouncement {
-            agent,
-            value: Vec::new(),
-            removed: BTreeSet::new(),
-        };
-    };
-    let kept = level_set_of(state, posteriors, &value);
+    let value = &posteriors[model.true_world];
+    let kept = level_set_of(state, posteriors, value.as_deref());
     RawAnnouncement {
         agent,
-        value,
+        value: value.clone().unwrap_or_default(),
         removed: state.public_set.difference(&kept).copied().collect(),
     }
 }
 
 /// `agent` announces its posterior at ω*. returns the state at round t + 1,
-/// with Sₜ₊₁ the level set of the announced value, and the announcement, which
-/// equals `preview` for the same inputs. ω* always survives, since the value
-/// announced is its own
+/// with Sₜ₊₁ the worlds where it would announce the same, and the announcement,
+/// which equals `preview` for the same inputs. ω* always survives, since the
+/// value announced is its own
 pub fn announce(model: &Model, state: &State, agent: usize) -> (State, RawAnnouncement) {
     let announcement = preview(model, state, agent);
     let next = State {
@@ -197,9 +194,9 @@ pub fn announce(model: &Model, state: &State, agent: usize) -> (State, RawAnnoun
 }
 
 /// true when no announcement by any agent would remove a world, so the state is
-/// a fixed point of the dynamics. for partitions this is each agent's posterior
-/// taking a single value on Sₜ; the agents' values may differ from each other.
-/// Sₜ must contain the true world
+/// a fixed point of the dynamics. this is each agent's posterior taking a
+/// single value on Sₜ, where having none counts as a value; the agents' values
+/// may differ from each other. Sₜ must contain the true world
 pub fn is_stable(model: &Model, state: &State) -> bool {
     (0..model.num_agents()).all(|agent| preview(model, state, agent).removed.is_empty())
 }

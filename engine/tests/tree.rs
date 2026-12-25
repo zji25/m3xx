@@ -49,7 +49,7 @@ const EXAMPLE_C: &str = r#"{
 
 #[test]
 fn example_c_branches_where_an_announcement_tells_worlds_apart() {
-    let tree = run(&model(EXAMPLE_C)).unwrap().tree.unwrap();
+    let tree = run(&model(EXAMPLE_C)).unwrap().tree;
     assert_eq!(
         levels(&tree),
         vec![
@@ -95,8 +95,7 @@ fn children_sit_together_even_when_their_worlds_interleave() {
         }"#,
     ))
     .unwrap()
-    .tree
-    .unwrap();
+    .tree;
     assert_eq!(levels(&tree)[1], pairs(&[("13", "1"), ("24", "2")]));
     assert_eq!(
         levels(&tree)[2],
@@ -117,9 +116,19 @@ const BELIEF_CHAIN: &str = r#"{
 }"#;
 
 #[test]
-fn silence_at_some_worlds_of_a_node_leaves_no_tree() {
-    for world in ["1", "2", "3"] {
-        assert_eq!(run(&at(&model(BELIEF_CHAIN), world)).unwrap().tree, None);
+fn silence_at_some_worlds_of_a_node_splits_it() {
+    let tree = run(&model(BELIEF_CHAIN)).unwrap().tree;
+    assert_eq!(
+        levels(&tree),
+        vec![
+            pairs(&[("123", "")]),
+            pairs(&[("1", "1"), ("2", "0"), ("3", "")]),
+            pairs(&[("1", ""), ("2", "1"), ("3", "0")]),
+        ]
+    );
+    assert_eq!(settled(&tree), vec![vec!["", ""], vec!["", "1"], vec!["", "0"]]);
+    for world in ["2", "3"] {
+        assert_eq!(run(&at(&model(BELIEF_CHAIN), world)).unwrap().tree, tree);
     }
 }
 
@@ -135,8 +144,8 @@ const REFUTED_BELIEF: &str = r#"{
 }"#;
 
 #[test]
-fn silence_at_every_world_of_a_node_keeps_the_tree() {
-    let tree = run(&model(REFUTED_BELIEF)).unwrap().tree.unwrap();
+fn silence_at_every_world_of_a_node_does_not_split_it() {
+    let tree = run(&model(REFUTED_BELIEF)).unwrap().tree;
     assert_eq!(
         levels(&tree),
         vec![
@@ -263,22 +272,11 @@ fn public_set_after<'a>(start: &'a [String], run: &'a [Round], round: usize) -> 
 fn check_against_runs(
     input: &ModelInput,
     start: &[String],
-    tree: &Option<Tree>,
+    tree: &Tree,
 ) -> Result<(), TestCaseError> {
     let runs: Vec<(&String, Vec<Round>)> =
         start.iter().map(|w| (w, run_at(input, start, w))).collect();
     let longest = runs.iter().map(|(_, run)| run.len()).max().unwrap();
-
-    let runs_share_nodes = (0..=longest).all(|t| {
-        runs.iter().all(|(_, run)| {
-            let node = public_set_after(start, run, t);
-            runs.iter()
-                .filter(|(w, _)| node.contains(w))
-                .all(|(_, other)| public_set_after(start, other, t) == node)
-        })
-    });
-    prop_assert_eq!(tree.is_some(), runs_share_nodes);
-    let Some(tree) = tree else { return Ok(()) };
 
     prop_assert_eq!(tree.levels.len(), longest + 1);
     let last = tree.levels.last().unwrap();
@@ -318,11 +316,9 @@ fn check_against_runs(
 fn check_every_segment(
     input: &ModelInput,
     pick: prop::sample::Index,
-    always_a_tree: bool,
 ) -> Result<(), TestCaseError> {
     let engine = Engine::new(input).unwrap();
     let trace = engine.run();
-    prop_assert!(trace.tree.is_some() || !always_a_tree);
     check_against_runs(input, &input.worlds, &trace.tree)?;
     for world in &input.worlds {
         prop_assert_eq!(&run(&at(input, world)).unwrap().tree, &trace.tree);
@@ -330,7 +326,6 @@ fn check_every_segment(
     let public_set = &pick.get(&trace.rounds).public_set;
     for shift in shifts(input, pick) {
         let (next, segment) = engine.resume_shifted(public_set, &[shift]).unwrap();
-        prop_assert!(segment.tree.is_some() || !always_a_tree);
         check_against_runs(&next, &segment.rounds[0].public_set, &segment.tree)?;
     }
     Ok(())
@@ -342,7 +337,7 @@ proptest! {
         input in models(s5_closure),
         pick in any::<prop::sample::Index>(),
     ) {
-        check_every_segment(&input, pick, true)?;
+        check_every_segment(&input, pick)?;
     }
 
     #[test]
@@ -350,14 +345,14 @@ proptest! {
         input in models(s4_closure),
         pick in any::<prop::sample::Index>(),
     ) {
-        check_every_segment(&input, pick, true)?;
+        check_every_segment(&input, pick)?;
     }
 
     #[test]
-    fn a_tree_exists_exactly_when_the_runs_share_their_nodes(
+    fn every_path_is_a_run_on_any_frame(
         input in models(|links| links),
         pick in any::<prop::sample::Index>(),
     ) {
-        check_every_segment(&input, pick, false)?;
+        check_every_segment(&input, pick)?;
     }
 }

@@ -122,7 +122,7 @@ generally an agent is given a relation (a list of (ω, ω′) pairs) in place of
 | transitive     | 4: Kφ→KKφ   | if i know φ, i know that i know it              | positive introspection                                                          |
 | euclidean      | 5: ¬Kφ→K¬Kφ | if i don't know φ, i know that i don't know it  | negative introspection                                                          |
 | symmetric      | B: φ→K¬K¬φ  | if φ is true, i know i consider it possible     | the link graph is undirected; the meet is a partition                           |
-| serial         | D: Kφ→¬K¬φ  | if i know φ, i don't also know ¬φ               | every world has a successor, so at the start every agent has something to say   |
+| serial         | D: Kφ→¬K¬φ  | if i know φ, i don't also know ¬φ               | every world has a successor, so at the start every agent has a posterior        |
 
 the engine derives a *frame class* from each agent's relation: 
 
@@ -138,9 +138,7 @@ the model reads Rᵢ as before, with the successor set Rᵢ(ω) = { ω′ : ω R
 its reflexive-transitive closure (⋃ᵢ Rᵢ)* is *the common knowledge*;  
 Mₜ(ω) is ω's forward cone under it
 - belief about other agent j: the composition (Rᵢ ∘ Rⱼ)(ω) = ⋃_{ω′ ∈ Rᵢ(ω)} Rⱼ(ω′) — for each world ω′ that i considers possible, a candidate for j's info cell Rⱼ(ω′)
-- where Rᵢ(ω) ∩ Sₜ = ∅, nothing i considers possible is left, and i is silent at ω
-  - if i speaks at ω*, such worlds are ruled out with the other mismatches
-  - if ω* is such a world, i's turn passes and removes nothing
+- where Rᵢ(ω) ∩ Sₜ = ∅, i considers nothing possible: it has no posterior and is silent at ω. its turn follows the same rule, with silence as one of the values: speech rules out the worlds where i would be silent, and silence those where i would speak
 
 *every run settles, on any frame. it is guaranteed to settle in agreement when every Rᵢ is reflexive and transitive (so S4 or S5).* this is sufficient, not necessary: other frames may still agree, so each run is checked for it
 
@@ -157,7 +155,7 @@ each Rᵢ is a directed graph on Ω — a Kripke frame
 ### ground shifts (~Katsuno and Mendelzon) [in progress]
 
 add a ground shift as a meta-step between runs: once a run terminates it rewrites the shared model (Ω, p, every Pᵢ, f) and starts a new *segment*, a fresh dynamics run with t reset to 0  
-each segment is an ordinary run on a dynamic model, so it still ends in agreement, possibly on a new value. a shift is one *edit*, or several grouped into a single segment: the engine applies them in order — apply one edit, carry Sₜ, repeat — then runs the dynamics once on the result
+each segment is an ordinary run on a dynamic model, so it still ends in agreement when every Rᵢ is S4 or S5, possibly on a new value. a shift is one *edit*, or several grouped into a single segment: the engine applies them in order — apply one edit, carry Sₜ, repeat — then runs the dynamics once on the result
 
 carrying current Sₜ across a shift is a belief update in the sense of Katsuno and Mendelzon, and the edit fixes which kind:
 - reprice the shared p is a *revision*: the worlds are fixed and god restates the shared belief about them. a revision can overturn a certainty, so earlier removals — level sets under the old p — are not sound under the new one, and Sₜ resets to Ω
@@ -182,8 +180,6 @@ temporal logic is a language for talking about whole runs. knowledge compares wo
 combined, they ask what a single round can't show: K₁ F K₂ A reads "agent 1 knows that agent 2 will find out A". answering it takes more than the run at ω*, since agent 1 also considers other worlds possible, and there the announcements could have gone differently
 
 so beside the run at ω* the engine computes the *tree of runs*: every world of S₀ gets the run that would happen if it were true, under the same speaker order, and worlds share a node for as long as their announcements match. the node of ω at round t is the Sₜ of its run, so an announcement carries information exactly where a node splits. the branches are what the agents can't tell apart, not an open future: only the path of ω* happens
-
-when every Rᵢ is reflexive there is always a tree. without that, an agent can be silent at some worlds of a node and speak at others. silence rules nothing out, so the runs no longer split into nodes, and there is no tree
 
 what this language says about the runs above:
 - *equal is not yet agreed.* posteriors can be equal, come apart after the next announcement and meet again on another value. equality lasts once it is common knowledge

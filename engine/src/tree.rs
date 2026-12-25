@@ -56,13 +56,7 @@ pub struct Node {
 
 /// the tree of runs from `start` = S₀ under round robin, beginning with
 /// `first_speaker`
-///
-/// `None` when, at some node, the speaker is silent at some worlds and speaks
-/// at others. its silence removes nothing, so the run of a silent world keeps
-/// the worlds where it would have spoken, while their runs rule the silent
-/// world out: the runs no longer split S₀ into nodes. it can't happen when
-/// every Rᵢ is reflexive, since such an agent always has a posterior
-pub fn tree_of_runs(model: &Model, start: &State, first_speaker: usize) -> Option<Tree> {
+pub fn tree_of_runs(model: &Model, start: &State, first_speaker: usize) -> Tree {
     let mut states = vec![start.clone()];
     let mut levels = vec![Level {
         speaker: None,
@@ -73,13 +67,13 @@ pub fn tree_of_runs(model: &Model, start: &State, first_speaker: usize) -> Optio
         }],
     }];
     let mut speaker = first_speaker;
-    // within num_agents rounds a node that isn't stable splits or mixes silence
-    // with speech, and there are at most |S₀| − 1 splits
+    // within num_agents rounds a node that isn't stable splits, and there are
+    // at most |S₀| − 1 splits
     loop {
         let mut nodes = Vec::new();
         let mut next = Vec::new();
         for (parent, state) in states.iter().enumerate() {
-            for (value, worlds) in split(model, state, speaker)? {
+            for (value, worlds) in split(model, state, speaker) {
                 nodes.push(Node {
                     worlds: model.labels_of(&worlds),
                     parent: Some(parent),
@@ -99,7 +93,7 @@ pub fn tree_of_runs(model: &Model, start: &State, first_speaker: usize) -> Optio
         });
         if unsplit {
             if let Some(settled) = states.iter().map(|s| settled_at(model, s)).collect() {
-                return Some(Tree { levels, settled });
+                return Tree { levels, settled };
             }
         }
         speaker = engine::round_robin(speaker, model.num_agents());
@@ -109,8 +103,8 @@ pub fn tree_of_runs(model: &Model, start: &State, first_speaker: usize) -> Optio
 type Posterior = Option<Vec<BigRational>>;
 
 /// Sₜ grouped by what `agent` would announce at each world, ordered by smallest
-/// world. `None` when it is silent at some worlds and speaks at others
-fn split(model: &Model, state: &State, agent: usize) -> Option<Vec<(Posterior, BTreeSet<usize>)>> {
+/// world. the worlds where it would be silent form one group
+fn split(model: &Model, state: &State, agent: usize) -> Vec<(Posterior, BTreeSet<usize>)> {
     let posteriors = engine::world_posteriors(model, state, agent);
     let mut groups: Vec<(Posterior, BTreeSet<usize>)> = Vec::new();
     for &w in &state.public_set {
@@ -121,8 +115,7 @@ fn split(model: &Model, state: &State, agent: usize) -> Option<Vec<(Posterior, B
             None => groups.push((posteriors[w].clone(), BTreeSet::from([w]))),
         }
     }
-    let mixed = groups.len() > 1 && groups.iter().any(|(value, _)| value.is_none());
-    (!mixed).then_some(groups)
+    groups
 }
 
 /// each agent's posterior on a node where all of them are constant. `None` when
@@ -130,7 +123,7 @@ fn split(model: &Model, state: &State, agent: usize) -> Option<Vec<(Posterior, B
 fn settled_at(model: &Model, state: &State) -> Option<Vec<Vec<Q>>> {
     (0..model.num_agents())
         .map(|agent| {
-            let mut groups = split(model, state, agent)?;
+            let mut groups = split(model, state, agent);
             let (value, _) = groups.pop()?;
             groups.is_empty().then(|| vector(value))
         })

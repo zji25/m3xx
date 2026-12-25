@@ -448,21 +448,21 @@ fn a_false_belief_is_harmless_where_it_happens_to_be_true() {
     }
 }
 
+const BELIEF_CHAIN: &str = r#"{
+    "worlds": ["1","2","3"],
+    "prior": ["1/3","1/3","1/3"],
+    "partitions": [[], []],
+    "relations": [
+        [["1","2"],["2","3"]],
+        [["1","2"],["1","3"],["2","2"],["2","3"],["3","2"],["3","3"]]
+    ],
+    "target": [["0"],["1"],["0"]],
+    "true_world": "1"
+}"#;
+
 #[test]
 fn a_belief_chain_and_a_false_believer_both_fall_silent() {
-    let input = model(
-        r#"{
-            "worlds": ["1","2","3"],
-            "prior": ["1/3","1/3","1/3"],
-            "partitions": [[], []],
-            "relations": [
-                [["1","2"],["2","3"]],
-                [["1","2"],["1","3"],["2","2"],["2","3"],["3","2"],["3","3"]]
-            ],
-            "target": [["0"],["1"],["0"]],
-            "true_world": "1"
-        }"#,
-    );
+    let input = model(BELIEF_CHAIN);
     assert_eq!(classes(&input), vec![FrameClass::K, FrameClass::KD45]);
     let trace = run(&input).unwrap();
     assert_eq!(show(&trace.rounds[0].posteriors[0]), ["1"]);
@@ -470,6 +470,30 @@ fn a_belief_chain_and_a_false_believer_both_fall_silent() {
     assert_eq!(last.public_set, labels(&["1"]));
     assert!(last.posteriors.iter().all(|p| p.is_empty()));
     assert!(!trace.rounds.last().unwrap().agreed);
+}
+
+#[test]
+fn silence_rules_out_the_worlds_where_the_speaker_would_have_spoken() {
+    let trace = run(&model_with_true(&model(BELIEF_CHAIN), "3")).unwrap();
+    let r0 = &trace.rounds[0];
+    assert_eq!(r0.public_set, labels(&["1", "2", "3"]));
+    assert!(r0.posteriors[0].is_empty());
+    assert_eq!(show(&r0.posteriors[1]), ["1/2"]);
+    assert!(!r0.stable);
+
+    let r1 = &trace.rounds[1];
+    let silent = r1.announcement.as_ref().unwrap();
+    assert_eq!(silent.agent, 0);
+    assert!(silent.value.is_empty());
+    assert_eq!(silent.removed, labels(&["1", "2"]));
+    assert_eq!(r0.previews[0], *silent);
+    assert_eq!(r1.public_set, labels(&["3"]));
+    assert_eq!(show(&r1.posteriors[1]), ["0"]);
+
+    let last = trace.rounds.last().unwrap();
+    assert!(last.stable);
+    assert!(last.posteriors[0].is_empty());
+    assert!(!last.agreed);
 }
 
 #[test]
@@ -826,6 +850,11 @@ mod random {
                     prop_assert_eq!(&pair[0].posteriors, &pair[1].posteriors);
                 }
             }
+        }
+
+        #[test]
+        fn posteriors_end_up_common_knowledge(input in two_relations(|links| links)) {
+            prop_assert!(run(&input).unwrap().rounds.last().unwrap().posteriors_commonly_known);
         }
 
         #[test]
