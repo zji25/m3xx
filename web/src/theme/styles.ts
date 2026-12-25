@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { accent, ink, inkDim, inkFaint, line, softHue } from './colors'
+import { accent, ink, inkDim, inkFaint, inkMuted, line, softHue } from './colors'
 
 // dimmed style marking out-of-scope "(tbd)" placeholders
 export const placeholderStyle: CSSProperties = { opacity: 0.5 }
@@ -51,6 +51,19 @@ export const FONT = {
   small: 11, // svg annotations, chart captions, secondary text lines
   label: 12, // prominent labels and readouts: cells, event A, the qᵢ value
 } as const
+
+// sentences about the model, under the tree and in the axiom matrix
+export const sentenceText: CSSProperties = {
+  fontSize: '10px',
+  lineHeight: `${FONT.small * 1.4}px`,
+  color: inkMuted,
+}
+// words with their formula beside them, or under them where both don't fit
+export const withFormula: CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  columnGap: '12px',
+}
 
 // empty space below each scrolling column's content, so neither the scene nor
 // the controls ends flush at the bottom edge

@@ -11,11 +11,9 @@ import type { Segment } from '../../model/shift'
 import type { CoordProfile } from '../../model/target'
 import { formatVector, type Round } from '../../model/trace'
 import { evaluate } from '../../model/useEngine'
-import { ink, inkMuted } from '../../theme/colors'
-import { FONT } from '../../theme/styles'
+import { ink } from '../../theme/colors'
+import { sentenceText, withFormula } from '../../theme/styles'
 import { Posterior } from '../../ui/Posterior'
-
-const lineHeight = `${FONT.small * 1.4}px`
 
 // what the focused agent makes of the ends it considers possible, under the tree
 export function Foresights(props: {
@@ -33,7 +31,7 @@ export function Foresights(props: {
     foreseeFindings(segment, round, focus, coord, coords[coord]) ??
     foreseeInsight(segment, round, focus, insights)
   return (
-    <div style={{ fontSize: '10px', lineHeight, color: inkMuted }}>
+    <div style={sentenceText}>
       <ForesightLine foresight={foreseeAgreement(segment, round, focus)} coords={coords} />
       {second && <ForesightLine foresight={second} coords={coords} />}
     </div>
@@ -45,14 +43,14 @@ function separator(i: number, count: number): string {
   return i === count - 1 ? ' or ' : ', '
 }
 
-// one sentence with its formula beside it, or under it where both don't fit
+// one sentence and its formula
 function ForesightLine(props: { foresight: Foresight; coords: CoordProfile[] }) {
   const { text, values, formula, shorthands = [] } = props.foresight
   const spoken = values.map((v, i) => separator(i, values.length) + formatVector(v)).join('')
   return (
     <div
       title={[`${text}${spoken}`, formula, ...shorthands].join('\n')}
-      style={{ display: 'flex', flexWrap: 'wrap', columnGap: '12px' }}
+      style={withFormula}
     >
       <span style={{ color: ink }}>
         {text}

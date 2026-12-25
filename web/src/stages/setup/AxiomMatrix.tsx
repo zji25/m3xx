@@ -1,7 +1,7 @@
 import { ink, inkMuted } from '../../theme/colors'
-import { AXIOMS } from '../../model/frame'
+import { AXIOMS, type Axiom } from '../../model/frame'
 import type { FrameInfo } from '../../model/trace'
-import { FONT, agentColumns, tableLead } from '../../theme/styles'
+import { FONT, agentColumns, sentenceText, tableLead, withFormula } from '../../theme/styles'
 import { Reserve } from '../../lens/Reserve'
 
 // the axiom matrix: which axioms each agent's relation Rᵢ holds and which it
@@ -9,8 +9,10 @@ import { Reserve } from '../../lens/Reserve'
 // above name its columns
 export function AxiomMatrix(props: { frames: FrameInfo[]; focus: number | null }) {
   const { frames, focus } = props
-  // an axiom's name dims when no agent in view holds it
+  // an axiom's words dim when no agent in view holds it
   const inView = focus === null ? frames : [frames[focus]]
+  const wordInk = (property: Axiom['property']) =>
+    inView.some((frame) => frame[property]) ? ink : inkMuted
 
   return (
     <div
@@ -20,7 +22,7 @@ export function AxiomMatrix(props: { frames: FrameInfo[]; focus: number | null }
         display: 'grid',
         alignContent: 'start',
         ...agentColumns(frames.length),
-        rowGap: '10px',
+        rowGap: '8px',
         alignItems: 'baseline',
       }}
     >
@@ -36,7 +38,7 @@ export function AxiomMatrix(props: { frames: FrameInfo[]; focus: number | null }
         </Reserve>
       ))}
       <span />
-      {AXIOMS.map(({ property, letter, reads }) => (
+      {AXIOMS.map(({ property, letter, formula, condition, reads }) => (
         <div key={property} style={{ display: 'contents' }}>
           {frames.map((frame, a) => (
             <Reserve key={a} focus={focus} owner={a}>
@@ -53,12 +55,17 @@ export function AxiomMatrix(props: { frames: FrameInfo[]; focus: number | null }
               </div>
             </Reserve>
           ))}
-          <div style={{ color: inkMuted, paddingLeft: '10px' }}>
-            [{letter}]{' '}
-            <span style={{ color: inView.some((frame) => frame[property]) ? ink : inkMuted }}>
-              {property}
-            </span>
-            <div>{reads}</div>
+          <div
+            title={`${property}: ${condition}`}
+            style={{ ...sentenceText, paddingLeft: '10px' }}
+          >
+            <div style={withFormula}>
+              <span>
+                [{letter}] <span style={{ color: wordInk(property) }}>{property}</span>
+              </span>
+              <span>{formula}</span>
+            </div>
+            <div style={{ color: wordInk(property) }}>{reads}</div>
           </div>
         </div>
       ))}

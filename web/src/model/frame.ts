@@ -8,10 +8,13 @@
 
 import { type FrameInfo, type Q, type Round } from './trace'
 
-// a property of Rᵢ, the frame condition of one modal axiom
+// a property of Rᵢ, the frame condition of one modal axiom. Rᵢ has it when the
+// axiom's formula, with K short for Kᵢ, holds for every statement φ
 export interface Axiom {
   property: 'reflexive' | 'symmetric' | 'transitive' | 'euclidean' | 'serial'
+  condition: string
   letter: string
+  formula: string
   gives: string
   reads: string
 }
@@ -19,31 +22,41 @@ export interface Axiom {
 export const AXIOMS: Axiom[] = [
   {
     property: 'reflexive',
+    condition: 'ω Rᵢ ω, for every ω',
     letter: 'T',
+    formula: 'Kφ → φ',
     gives: 'what i knows is true',
     reads: 'if i know something, it is true',
   },
   {
     property: 'symmetric',
+    condition: 'if ω Rᵢ ω′, then ω′ Rᵢ ω',
     letter: 'B',
+    formula: 'φ → K¬K¬φ',
     gives: 'the link graph is undirected',
     reads: "if it's true, i know i consider it possible",
   },
   {
     property: 'transitive',
+    condition: 'if ω Rᵢ ω′ and ω′ Rᵢ ω″, then ω Rᵢ ω″',
     letter: '4',
+    formula: 'Kφ → KKφ',
     gives: 'positive introspection',
     reads: 'if i know something, i know that i know it',
   },
   {
     property: 'euclidean',
+    condition: 'if ω Rᵢ ω′ and ω Rᵢ ω″, then ω′ Rᵢ ω″',
     letter: '5',
+    formula: '¬Kφ → K¬Kφ',
     gives: 'negative introspection',
     reads: "if i don't know something, i know that i don't",
   },
   {
     property: 'serial',
+    condition: 'every ω has some ω′ with ω Rᵢ ω′',
     letter: 'D',
+    formula: 'Kφ → ¬K¬φ',
     gives: 'beliefs are consistent',
     reads: 'what i know never contradicts itself',
   },

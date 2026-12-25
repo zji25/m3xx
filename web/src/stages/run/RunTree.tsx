@@ -19,7 +19,7 @@ import {
   surface,
   surfaceState,
 } from '../../theme/colors'
-import { FONT, agentTagPad } from '../../theme/styles'
+import { FONT, agentTagPad, sentenceText } from '../../theme/styles'
 import { valueInk } from '../../theme/tint'
 import { AgentTag } from '../../ui/AgentTag'
 import { rowGeom } from './convergence/chart'
@@ -158,7 +158,7 @@ export function RunTree(props: {
           }),
         )}
       </svg>
-      <div style={{ fontSize: '10px', lineHeight: `${FONT.small * 1.4}px`, color: inkMuted }}>
+      <div style={sentenceText}>
         {branches ? caption(focus, regress) : 'every world gives the same run'}
       </div>
     </div>
